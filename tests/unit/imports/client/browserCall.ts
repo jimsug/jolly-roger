@@ -307,4 +307,101 @@ describe("browserCall", function () {
     assert.isTrue(first.isOwner);
     assert.equal(mirror.getSnapshot()?.state.puzzleTitle, "First");
   });
+
+  describe("find-me", function () {
+    class FakeNotification {
+      static permission: NotificationPermission = "granted";
+
+      static instances: FakeNotification[] = [];
+
+      private readonly clickListeners: (() => void)[] = [];
+
+      close = sinon.fake();
+
+      addEventListener(_type: "click", listener: () => void) {
+        this.clickListeners.push(listener);
+      }
+
+      click() {
+        this.clickListeners.forEach((listener) => listener());
+      }
+
+      constructor(
+        readonly title: string,
+        readonly options: NotificationOptions | undefined,
+      ) {
+        FakeNotification.instances.push(this);
+      }
+    }
+
+    const original = Object.getOwnPropertyDescriptor(window, "Notification");
+    let focus: sinon.SinonStub;
+
+    beforeEach(function () {
+      FakeNotification.instances = [];
+      FakeNotification.permission = "granted";
+      Object.defineProperty(window, "Notification", {
+        value: FakeNotification,
+        configurable: true,
+        writable: true,
+      });
+      focus = sinon.stub(window, "focus");
+    });
+
+    afterEach(function () {
+      focus.restore();
+      if (original) {
+        Object.defineProperty(window, "Notification", original);
+      } else {
+        delete (window as { Notification?: unknown }).Notification;
+      }
+    });
+
+    it("raises a notification in the owning tab whose click focuses it", function () {
+      const { tab: owner } = tab("owner");
+      const { tab: mirror } = tab("mirror");
+      owner.claimCall(callState(), (command) => {
+        if (command.command === "find-me") {
+          raiseFindMeNotification(
+            "Your call on Thermodynamic Pastries is in this tab",
+            "Click to go to it.",
+          );
+        }
+      });
+
+      mirror.send({ command: "find-me" });
+      assert.lengthOf(FakeNotification.instances, 1);
+      const notification = FakeNotification.instances[0]!;
+      assert.equal(
+        notification.title,
+        "Your call on Thermodynamic Pastries is in this tab",
+      );
+      assert.equal(notification.options?.body, "Click to go to it.");
+
+      notification.click();
+      assert.isTrue(focus.calledOnce);
+      assert.isTrue(notification.close.calledOnce);
+    });
+
+    it("raises nothing without permission", function () {
+      FakeNotification.permission = "denied";
+      assert.isUndefined(raiseFindMeNotification("title", "body"));
+      assert.lengthOf(FakeNotification.instances, 0);
+    });
+
+    it("raises nothing where the constructor throws, as on Android", function () {
+      Object.defineProperty(window, "Notification", {
+        value: class {
+          static permission: NotificationPermission = "granted";
+
+          constructor() {
+            throw new TypeError("Illegal constructor");
+          }
+        },
+        configurable: true,
+        writable: true,
+      });
+      assert.isUndefined(raiseFindMeNotification("title", "body"));
+    });
+  });
 });

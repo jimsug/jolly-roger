@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 import { logger as defaultLogger } from "../../Logger";
 import { groupedBy } from "../../lib/listUtils";
 import MeteorUsers from "../../lib/models/MeteorUsers";
@@ -33,6 +34,7 @@ import type {
   BrowserCallPerson,
   BrowserCallState,
 } from "../browserCall";
+import { raiseFindMeNotification } from "../browserCall";
 import { PREFERRED_AUDIO_DEVICE_STORAGE_KEY } from "../components/AudioConfig";
 import getAudioStream from "../getAudioStream";
 import { trace } from "../tracing";
@@ -1379,6 +1381,7 @@ const useCallState = ({
   // the commands the other tabs send back.
   const inCall = state.callState === CallJoinState.IN_CALL;
   const browserCallTab = useBrowserCallTab();
+  const { t } = useTranslation();
   const puzzleTitle = useTracker(
     () => Puzzles.findOne(puzzleId)?.title,
     [puzzleId],
@@ -1477,29 +1480,50 @@ const useCallState = ({
   browserCallStateRef.current = browserCallState;
   const speakingKeysRef = useRef(speakingKeys);
   speakingKeysRef.current = speakingKeys;
-  const onBrowserCallCommand = useCallback((command: BrowserCallCommand) => {
-    const current = stateRef.current;
-    if (current.callState !== CallJoinState.IN_CALL) {
-      return;
-    }
-    switch (command.command) {
-      case "set-muted":
-        // Unmuting undeafens too, as the panel's own mute button does
-        if (!command.muted && current.audioControls.deafened) {
-          dispatch({ type: "set-deafened", deafened: false });
-        }
-        dispatch({ type: "set-muted", muted: command.muted });
-        break;
-      case "set-deafened":
-        dispatch({ type: "set-deafened", deafened: command.deafened });
-        break;
-      case "leave":
-        dispatch({ type: "leave-call" });
-        break;
-      default:
-        break;
-    }
-  }, []);
+  // The find-me notification showing, if any, so it can go when the call
+  // does
+  const findMeNotification = useRef<Notification>(undefined);
+  const onBrowserCallCommand = useCallback(
+    (command: BrowserCallCommand) => {
+      const current = stateRef.current;
+      if (current.callState !== CallJoinState.IN_CALL) {
+        return;
+      }
+      switch (command.command) {
+        case "set-muted":
+          // Unmuting undeafens too, as the panel's own mute button does
+          if (!command.muted && current.audioControls.deafened) {
+            dispatch({ type: "set-deafened", deafened: false });
+          }
+          dispatch({ type: "set-muted", muted: command.muted });
+          break;
+        case "set-deafened":
+          dispatch({ type: "set-deafened", deafened: command.deafened });
+          break;
+        case "leave":
+          dispatch({ type: "leave-call" });
+          break;
+        case "find-me":
+          findMeNotification.current?.close();
+          findMeNotification.current = raiseFindMeNotification(
+            t(
+              "callChip.findMe.title",
+              "Your call on {{puzzle}} is in this tab",
+              {
+                puzzle:
+                  browserCallStateRef.current.puzzleTitle ??
+                  t("callChip.thisPuzzle", "this puzzle"),
+              },
+            ),
+            t("callChip.findMe.body", "Click to go to it."),
+          );
+          break;
+        default:
+          break;
+      }
+    },
+    [t],
+  );
   const onBrowserCallCommandRef = useRef(onBrowserCallCommand);
   onBrowserCallCommandRef.current = onBrowserCallCommand;
 
@@ -1517,6 +1541,8 @@ const useCallState = ({
     );
     return () => {
       browserCallTab.releaseCall();
+      findMeNotification.current?.close();
+      findMeNotification.current = undefined;
     };
   }, [inCall, browserCallTab, speaking]);
   // Published on every change of the call, and again whenever the set of

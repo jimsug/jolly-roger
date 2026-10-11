@@ -89,6 +89,12 @@
       "muted": "已关麦",
       "deafened": "已静音",
       "speaking": "正在说话"
+    },
+    "goToCall": "前往通话",
+    "notificationsDenied": "前往通话需要通知权限，而本站未获准显示通知。关麦和退出通话仍可在此操作。",
+    "findMe": {
+      "title": "你在 {{puzzle}} 的通话在这个标签页",
+      "body": "点击前往。"
     }
   },
   "chat": {

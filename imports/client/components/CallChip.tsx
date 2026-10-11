@@ -3,6 +3,7 @@ import { faCaretDown } from "@fortawesome/free-solid-svg-icons/faCaretDown";
 import { faMicrophone } from "@fortawesome/free-solid-svg-icons/faMicrophone";
 import { faMicrophoneSlash } from "@fortawesome/free-solid-svg-icons/faMicrophoneSlash";
 import { faPhoneSlash } from "@fortawesome/free-solid-svg-icons/faPhoneSlash";
+import { faUpRightFromSquare } from "@fortawesome/free-solid-svg-icons/faUpRightFromSquare";
 import { faVolumeMute } from "@fortawesome/free-solid-svg-icons/faVolumeMute";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ComponentPropsWithRef, FC } from "react";
@@ -171,6 +172,16 @@ const ElsewhereNote = styled.div`
   font-size: 12px;
 `;
 
+const GoToCall = styled.div`
+  margin-top: 8px;
+`;
+
+const GoToCallNote = styled.p`
+  margin: 8px 0 0;
+  color: ${({ theme }) => theme.colors.textSecondary};
+  font-size: 12px;
+`;
+
 const personStatus = (
   person: BrowserCallPerson,
   t: ReturnType<typeof useTranslation>["t"],
@@ -190,11 +201,12 @@ const personStatus = (
 // The call this browser is in, in the navbar of every tab: a live dot, the
 // puzzle, who's on the call (a ring on whoever's speaking), one-tap mute,
 // and a popover with the people and leave, plus deafen in development as
-// on the call panel. A mirror says the call
-// is in another tab. The owning tab's own
-// puzzle page hides it while the full panel is there in the chat sidebar.
+// on the call panel. A mirror says the call is in another tab and offers
+// to bring the user to it. The owning tab's own puzzle page hides it while
+// the full panel is there in the chat sidebar.
 const CallChip = () => {
-  const { call, setMuted, setDeafened, leave } = useBrowserCall();
+  const { call, setMuted, setDeafened, leave, goToCall, findMe } =
+    useBrowserCall();
   const { t } = useTranslation();
   const theme = useTheme();
   const id = useId();
@@ -226,6 +238,10 @@ const CallChip = () => {
     hidePopover();
     leave();
   }, [hidePopover, leave]);
+  const onGoToCall = useCallback(() => {
+    hidePopover();
+    void goToCall();
+  }, [hidePopover, goToCall]);
 
   if (!call || (call.isOwner && call.state.panelVisible)) {
     return null;
@@ -362,6 +378,26 @@ const CallChip = () => {
                 {t("audio.leave", "Leave call")}
               </Button>
             </Actions>
+            {!call.isOwner && findMe === "available" && (
+              <GoToCall>
+                <Button
+                  variant="outline-primary"
+                  size="sm"
+                  onClick={onGoToCall}
+                >
+                  <FontAwesomeIcon icon={faUpRightFromSquare} />{" "}
+                  {t("callChip.goToCall", "Go to the call")}
+                </Button>
+              </GoToCall>
+            )}
+            {!call.isOwner && findMe === "denied" && (
+              <GoToCallNote>
+                {t(
+                  "callChip.notificationsDenied",
+                  "Going to the call needs notifications, which this site isn't allowed to show. Mute and leave still work from here.",
+                )}
+              </GoToCallNote>
+            )}
           </Popover.Body>
         </Popover>
       </Overlay>

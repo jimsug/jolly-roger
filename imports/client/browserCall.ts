@@ -435,3 +435,28 @@ export const getBrowserCallTab = () => {
   defaultTab ??= new BrowserCallTab();
   return defaultTab;
 };
+
+// Raised in the owning tab when a mirror asks where the call is. A click on
+// it focuses this tab, which the browser allows because the click is the
+// user's gesture here; nothing else a page does can raise another tab.
+export const raiseFindMeNotification = (title: string, body: string) => {
+  if (globalThis.Notification?.permission !== "granted") {
+    return undefined;
+  }
+  let notification: Notification;
+  try {
+    notification = new Notification(title, {
+      body,
+      tag: "jolly-roger-call",
+    });
+  } catch {
+    // Chrome on Android has the constructor but throws from it; only a
+    // service worker may show notifications there
+    return undefined;
+  }
+  notification.addEventListener("click", () => {
+    window.focus();
+    notification.close();
+  });
+  return notification;
+};
