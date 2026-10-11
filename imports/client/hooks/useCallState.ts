@@ -38,6 +38,7 @@ import getAudioStream from "../getAudioStream";
 import { trace } from "../tracing";
 import useBlockUpdate from "./useBlockUpdate";
 import { useBrowserCallTab } from "./useBrowserCall";
+import useMediaSessionMute from "./useMediaSessionMute";
 import useSpeakingPeers from "./useSpeakingPeers";
 
 const logger = defaultLogger.child({ label: "useCallState" });
@@ -1529,6 +1530,18 @@ const useCallState = ({
     publish();
     return speaking.subscribe(publish);
   }, [browserCallTab, browserCallState, speakingKeys, speaking]);
+
+  // The keyboard's play/pause key toggles mute while in a call
+  const onToggleMute = useCallback(() => {
+    if (stateRef.current.callState === CallJoinState.IN_CALL) {
+      dispatch({ type: "toggle-mute" });
+    }
+  }, []);
+  useMediaSessionMute({
+    inCall,
+    title: puzzleTitle ?? t("callChip.thisPuzzle", "this puzzle"),
+    onToggleMute,
+  });
 
   return {
     state,

@@ -82,6 +82,7 @@ import "./unit/imports/client/typedSubscribe";
 import "./unit/imports/client/uploadChatImage";
 import "./unit/imports/client/useCallState";
 import "./unit/imports/client/useKeyboardInset";
+import "./unit/imports/client/useMediaSessionMute";
 import "./unit/imports/client/usePushToTalk";
 import "./unit/imports/client/useWhiteboardLive";
 import "./unit/imports/client/useWhiteboardOthersEditing";
