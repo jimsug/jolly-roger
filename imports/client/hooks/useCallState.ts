@@ -12,6 +12,7 @@ import {
 } from "react";
 import { logger as defaultLogger } from "../../Logger";
 import { groupedBy } from "../../lib/listUtils";
+import MeteorUsers from "../../lib/models/MeteorUsers";
 import ConnectAcks from "../../lib/models/mediasoup/ConnectAcks";
 import Consumers from "../../lib/models/mediasoup/Consumers";
 import type { PeerType } from "../../lib/models/mediasoup/Peers";
@@ -21,15 +22,23 @@ import type { RouterType } from "../../lib/models/mediasoup/Routers";
 import Routers from "../../lib/models/mediasoup/Routers";
 import type { TransportType } from "../../lib/models/mediasoup/Transports";
 import Transports from "../../lib/models/mediasoup/Transports";
+import Puzzles from "../../lib/models/Puzzles";
 import mediasoupAckConsumer from "../../methods/mediasoupAckConsumer";
 import mediasoupAckPeerRemoteMute from "../../methods/mediasoupAckPeerRemoteMute";
 import mediasoupConnectTransport from "../../methods/mediasoupConnectTransport";
 import mediasoupSetPeerState from "../../methods/mediasoupSetPeerState";
 import mediasoupSetProducerPaused from "../../methods/mediasoupSetProducerPaused";
+import type {
+  BrowserCallCommand,
+  BrowserCallPerson,
+  BrowserCallState,
+} from "../browserCall";
 import { PREFERRED_AUDIO_DEVICE_STORAGE_KEY } from "../components/AudioConfig";
 import getAudioStream from "../getAudioStream";
 import { trace } from "../tracing";
 import useBlockUpdate from "./useBlockUpdate";
+import { useBrowserCallTab } from "./useBrowserCall";
+import useSpeakingPeers from "./useSpeakingPeers";
 
 const logger = defaultLogger.child({ label: "useCallState" });
 
@@ -137,6 +146,7 @@ export type Action =
   // dispatch independently and may land after the call has ended
   | { type: "set-muted"; muted: boolean }
   | { type: "toggle-deafen" }
+  | { type: "set-deafened"; deafened: boolean }
   | { type: "dismiss-peer-state-notification" }
   | { type: "set-remote-muted"; remoteMutedBy: string }
   | { type: "dismiss-remote-muted" }
@@ -276,6 +286,23 @@ function reducer(state: CallState, action: Action): CallState {
         allowInitialPeerStateNotification: false,
         remoteMutedBy: undefined,
       };
+    case "set-deafened": {
+      if (
+        state.callState !== CallJoinState.IN_CALL ||
+        state.audioControls.deafened === action.deafened
+      ) {
+        return state;
+      }
+      return {
+        ...state,
+        audioControls: {
+          muted: state.audioControls.muted,
+          deafened: action.deafened,
+        },
+        allowInitialPeerStateNotification: false,
+        remoteMutedBy: undefined,
+      };
+    }
     case "dismiss-peer-state-notification":
       return {
         ...state,
@@ -545,14 +572,38 @@ type ConsumerState = {
   peerId: string;
 };
 
+// The state to publish, with each person's speaking flag read from the
+// store; keys line up with people by index
+const withSpeaking = (
+  state: BrowserCallState,
+  speakingKeys: string[],
+  speaking: ReadonlySet<string>,
+): BrowserCallState => {
+  if (speaking.size === 0) {
+    return state;
+  }
+  return {
+    ...state,
+    people: state.people.map((person, i) =>
+      !person.muted && speaking.has(speakingKeys[i]!)
+        ? { ...person, speaking: true }
+        : person,
+    ),
+  };
+};
+
 const useCallState = ({
   huntId,
   puzzleId,
   tabId,
+  panelVisible = true,
 }: {
   huntId: string;
   puzzleId: string;
   tabId: string;
+  // Whether the full call panel is on screen in this tab, so the navbar's
+  // chip knows to stay out of its way
+  panelVisible?: boolean;
 }): {
   state: CallState;
   dispatch: React.Dispatch<Action>;
@@ -1320,6 +1371,164 @@ const useCallState = ({
       }
     })();
   }, []);
+
+  // ==========================================================================
+  // The browser's other tabs: while in a call, this tab owns the call channel
+  // (browserCall.ts). It publishes the call on every change and carries out
+  // the commands the other tabs send back.
+  const inCall = state.callState === CallJoinState.IN_CALL;
+  const browserCallTab = useBrowserCallTab();
+  const puzzleTitle = useTracker(
+    () => Puzzles.findOne(puzzleId)?.title,
+    [puzzleId],
+  );
+
+  const selfStream = state.audioState?.mediaSource;
+  const speakingStreams = useMemo(() => {
+    const streams = new Map<string, MediaStream>();
+    if (inCall && selfStream) {
+      streams.set("self", selfStream);
+    }
+    state.peerStreams.forEach((stream, peerId) => {
+      streams.set(peerId, stream);
+    });
+    return streams;
+  }, [inCall, selfStream, state.peerStreams]);
+  const speaking = useSpeakingPeers({
+    audioContext: inCall ? state.audioState.audioContext : undefined,
+    streams: speakingStreams,
+  });
+
+  const effectivelyMuted =
+    state.audioControls.muted || state.audioControls.deafened;
+  const { deafened } = state.audioControls;
+  // The people on the call, each with the key their stream has in the
+  // speaking store; the speaking flags themselves are filled in at publish
+  // time so an utterance doesn't re-render the page
+  const { people, speakingKeys } = useTracker((): {
+    people: BrowserCallPerson[];
+    speakingKeys: string[];
+  } => {
+    if (!inCall) {
+      return { people: [], speakingKeys: [] };
+    }
+    const self = Meteor.user();
+    const selfPerson: BrowserCallPerson[] = self
+      ? [
+          {
+            userId: self._id,
+            displayName: self.displayName ?? "",
+            discordAccount: self.discordAccount,
+            isSelf: true,
+            muted: effectivelyMuted,
+            deafened,
+            speaking: false,
+          },
+        ]
+      : [];
+    const others = state.otherPeers.map((peer): BrowserCallPerson => {
+      const user = MeteorUsers.findOne(peer.createdBy);
+      return {
+        userId: peer.createdBy,
+        displayName: user?.displayName ?? "",
+        discordAccount: user?.discordAccount,
+        isSelf: false,
+        muted: peer.muted,
+        deafened: peer.deafened,
+        speaking: false,
+      };
+    });
+    return {
+      people: [...selfPerson, ...others],
+      speakingKeys: [
+        ...selfPerson.map(() => "self"),
+        ...state.otherPeers.map((peer) => peer._id),
+      ],
+    };
+  }, [inCall, state.otherPeers, effectivelyMuted, deafened]);
+
+  const browserCallState = useMemo(
+    (): BrowserCallState => ({
+      huntId,
+      puzzleId,
+      puzzleTitle,
+      people,
+      muted: effectivelyMuted,
+      deafened,
+      panelVisible,
+    }),
+    [
+      huntId,
+      puzzleId,
+      puzzleTitle,
+      people,
+      effectivelyMuted,
+      deafened,
+      panelVisible,
+    ],
+  );
+
+  // The channel's callbacks read through refs so the claim isn't redone on
+  // every change
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const browserCallStateRef = useRef(browserCallState);
+  browserCallStateRef.current = browserCallState;
+  const speakingKeysRef = useRef(speakingKeys);
+  speakingKeysRef.current = speakingKeys;
+  const onBrowserCallCommand = useCallback((command: BrowserCallCommand) => {
+    const current = stateRef.current;
+    if (current.callState !== CallJoinState.IN_CALL) {
+      return;
+    }
+    switch (command.command) {
+      case "set-muted":
+        // Unmuting undeafens too, as the panel's own mute button does
+        if (!command.muted && current.audioControls.deafened) {
+          dispatch({ type: "set-deafened", deafened: false });
+        }
+        dispatch({ type: "set-muted", muted: command.muted });
+        break;
+      case "set-deafened":
+        dispatch({ type: "set-deafened", deafened: command.deafened });
+        break;
+      case "leave":
+        dispatch({ type: "leave-call" });
+        break;
+      default:
+        break;
+    }
+  }, []);
+  const onBrowserCallCommandRef = useRef(onBrowserCallCommand);
+  onBrowserCallCommandRef.current = onBrowserCallCommand;
+
+  useEffect(() => {
+    if (!inCall) {
+      return undefined;
+    }
+    browserCallTab.claimCall(
+      withSpeaking(
+        browserCallStateRef.current,
+        speakingKeysRef.current,
+        speaking.get(),
+      ),
+      (command) => onBrowserCallCommandRef.current(command),
+    );
+    return () => {
+      browserCallTab.releaseCall();
+    };
+  }, [inCall, browserCallTab, speaking]);
+  // Published on every change of the call, and again whenever the set of
+  // people speaking changes
+  useEffect(() => {
+    const publish = () => {
+      browserCallTab.publish(
+        withSpeaking(browserCallState, speakingKeys, speaking.get()),
+      );
+    };
+    publish();
+    return speaking.subscribe(publish);
+  }, [browserCallTab, browserCallState, speakingKeys, speaking]);
 
   return {
     state,

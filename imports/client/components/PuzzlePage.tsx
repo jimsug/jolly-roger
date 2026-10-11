@@ -3210,7 +3210,17 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     state: callState,
     dispatch,
     joinCall,
-  } = useCallState({ huntId, puzzleId, tabId });
+  } = useCallState({
+    huntId,
+    puzzleId,
+    tabId,
+    // The chat holds the full call panel, so the navbar chip stands in only
+    // while that's off screen: minimised on desktop, or behind the board in
+    // the narrow layout
+    panelVisible: isDesktop
+      ? !isChatMinimized
+      : !content || narrowPane === "chat",
+  });
 
   const onResize = useCallback(() => {
     setIsDesktop(window.innerWidth >= MinimumDesktopWidth);

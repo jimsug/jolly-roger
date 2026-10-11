@@ -186,6 +186,13 @@ describe("useCallState reducer", function () {
       );
     });
 
+    it("leaves the call muted when told twice", function () {
+      const once = reducer(join(), { type: "set-muted", muted: true });
+      const twice = reducer(once, { type: "set-muted", muted: true });
+      assert.strictEqual(twice, once);
+      assert.isTrue(twice.audioControls.muted);
+    });
+
     it("is a no-op outside a call, unlike toggle-mute", function () {
       // A push-to-talk keyup can land after a navigation has reset the call
       const reset = reducer(join(true), { type: "reset" });
@@ -237,5 +244,34 @@ describe("useCallState reducer", function () {
     assert.equal(state.callState, CallJoinState.CHAT_ONLY);
     assert.isFalse(state.initialMuted);
     assert.isFalse(state.audioControls.muted);
+  });
+  describe("set-deafened", function () {
+    it("deafens and undeafens without touching the mute", function () {
+      const deafened = reducer(join(true), {
+        type: "set-deafened",
+        deafened: true,
+      });
+      assert.isTrue(deafened.audioControls.deafened);
+      assert.isTrue(deafened.audioControls.muted);
+      assert.isFalse(deafened.allowInitialPeerStateNotification);
+      const undeafened = reducer(deafened, {
+        type: "set-deafened",
+        deafened: false,
+      });
+      assert.isFalse(undeafened.audioControls.deafened);
+      assert.isTrue(undeafened.audioControls.muted);
+    });
+
+    it("is a no-op when already in the requested state, and outside a call", function () {
+      const joined = join();
+      assert.strictEqual(
+        reducer(joined, { type: "set-deafened", deafened: false }),
+        joined,
+      );
+      assert.strictEqual(
+        reducer(INITIAL_STATE, { type: "set-deafened", deafened: true }),
+        INITIAL_STATE,
+      );
+    });
   });
 });
