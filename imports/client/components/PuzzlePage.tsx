@@ -153,6 +153,7 @@ import {
 import HighlightsPanel from "./HighlightsPanel";
 import InlineChatEditor from "./InlineChatEditor";
 import InsertImage from "./InsertImage";
+import JoinCallElsewhereModal from "./JoinCallElsewhereModal";
 import Markdown from "./Markdown";
 import MinimizedChatInfo from "./MinimizedChatInfo";
 import type { ModalFormHandle } from "./ModalForm";
@@ -3210,6 +3211,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     state: callState,
     dispatch,
     joinCall,
+    joinElsewhere,
   } = useCallState({
     huntId,
     puzzleId,
@@ -3591,6 +3593,8 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
       replacedBy={activePuzzle.replacedBy}
     />
   );
+  // Every Join on the page goes through the hook, so one modal serves them
+  const joinElsewhereModal = <JoinCallElsewhereModal prompt={joinElsewhere} />;
 
   let debugPane: React.ReactNode | undefined;
   if (DEBUG_SHOW_CALL_STATE) {
@@ -3696,6 +3700,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     return (
       <>
         {deletedModal}
+        {joinElsewhereModal}
         {ticker}
         <FixedLayout ref={puzzlePageDivRef}>
           <SplitPaneMinus
@@ -3733,6 +3738,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   if (content) {
     return (
       <FixedLayout $narrow>
+        {joinElsewhereModal}
         <NarrowPaneToggle>
           <ButtonGroup size="sm">
             <Button
@@ -3763,6 +3769,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   return (
     <>
       {deletedModal}
+      {joinElsewhereModal}
       <FixedLayout $narrow>
         {metadata}
         {showMetadataButton}

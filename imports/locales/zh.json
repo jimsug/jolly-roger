@@ -61,6 +61,11 @@
     "undeafen": "取消静音",
     "mutedOnJoin": "鉴于通话人数较多，我们暂时帮你静音了。你可以随时取消静音。",
     "mutedBySomeone": "你被 {{mutedBy}} 静音了。这通常发生在你离开电脑但麦克风仍然开启的时候。你可以随时取消静音。",
+    "joinElsewhere": {
+      "title": "加入这个通话？",
+      "body": "你正在另一个标签页参与 {{puzzle}} 的通话。退出那个通话并加入这个？",
+      "confirm": "退出并加入"
+    },
     "tooltip": {
       "inTheCall": "你加入了通话。",
       "selfMuted": "你现在是关麦模式。",

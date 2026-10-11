@@ -32,6 +32,7 @@ if (Meteor.isClient) {
   const huntId = FixtureHunt._id;
   const puzzle = FixtureHunt.puzzles[0]!;
   const puzzlePath = `/hunts/${huntId}/puzzles/${puzzle._id}`;
+  const otherPuzzle = FixtureHunt.puzzles[1]!;
 
   // The test runs in one browser page, so the "other tab" is a second copy
   // of the app rendered in the same document with a channel end of its own.
@@ -160,6 +161,92 @@ if (Meteor.isClient) {
         { timeout: 20000 },
       );
       await waitFor(() => assert.isNull(chipIn(mirror.container)));
+    });
+
+    it("asks before joining from the minimised bar while another tab holds a call", async function () {
+      this.timeout(60000);
+
+      const owner = render(
+        <MemoryRouter initialEntries={[puzzlePath]}>
+          <Routes />
+        </MemoryRouter>,
+      );
+      await settle();
+      await click(
+        await within(owner.container).findByRole(
+          "button",
+          { name: "Start audio call" },
+          { timeout: 20000 },
+        ),
+      );
+      await within(owner.container).findByRole(
+        "button",
+        { name: "Leave call" },
+        { timeout: 20000 },
+      );
+
+      // Another tab on a different puzzle, with its chat minimised so the
+      // only Join is the one on the minimised bar
+      otherTab = new BrowserCallTab();
+      const mirror = render(
+        <BrowserCallTabContext value={otherTab}>
+          <MemoryRouter
+            initialEntries={[`/hunts/${huntId}/puzzles/${otherPuzzle._id}`]}
+          >
+            <Routes />
+          </MemoryRouter>
+        </BrowserCallTabContext>,
+      );
+      await settle();
+      await within(mirror.container).findByRole(
+        "region",
+        { name: "Call controls" },
+        { timeout: 20000 },
+      );
+      await click(
+        await within(mirror.container).findByRole(
+          "button",
+          { name: "Minimize chat" },
+          { timeout: 20000 },
+        ),
+      );
+      const join = await within(mirror.container).findByRole("button", {
+        name: "Start audio call",
+      });
+
+      // Join asks first; cancelling leaves the call where it is
+      await click(join);
+      const prompt = (await screen.findByText("Join this call?")).closest(
+        ".modal",
+      );
+      assert.exists(prompt);
+      assert.include(
+        within(prompt as HTMLElement).getByText(/in another tab/).textContent,
+        puzzle.title,
+      );
+      await click(
+        within(prompt as HTMLElement).getByRole("button", { name: "Cancel" }),
+      );
+      await waitFor(() => assert.isNull(screen.queryByText("Join this call?")));
+      assert.exists(
+        within(owner.container).getByRole("button", { name: "Leave call" }),
+      );
+      assert.exists(
+        within(mirror.container).getByRole("button", {
+          name: "Start audio call",
+        }),
+      );
+
+      // Confirming hangs the other tab's call up
+      await click(join);
+      await click(
+        await screen.findByRole("button", { name: "Leave it and join" }),
+      );
+      await within(owner.container).findByRole(
+        "button",
+        { name: "Start audio call" },
+        { timeout: 20000 },
+      );
     });
   });
 }

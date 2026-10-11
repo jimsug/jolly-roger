@@ -127,6 +127,14 @@ export type JoinCallOptions = {
   muted?: boolean;
 };
 
+// A join asked for while another tab of this browser holds a call: the page
+// shows it, and the user confirms (hanging that call up first) or cancels
+export type JoinElsewherePrompt = {
+  call: BrowserCallState;
+  confirm: () => void;
+  cancel: () => void;
+};
+
 export type Action =
   | { type: "request-capture" }
   | { type: "capture-error"; error: Error }
@@ -611,6 +619,7 @@ const useCallState = ({
   state: CallState;
   dispatch: React.Dispatch<Action>;
   joinCall: (options?: JoinCallOptions) => void;
+  joinElsewhere: JoinElsewherePrompt | undefined;
 } => {
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
 
@@ -1557,6 +1566,39 @@ const useCallState = ({
     return speaking.subscribe(publish);
   }, [browserCallTab, browserCallState, speakingKeys, speaking]);
 
+  // One call per browser: a join while another tab holds a call waits on
+  // the user's say-so, whatever button asked for it
+  const [pendingJoin, setPendingJoin] = useState<{
+    options: JoinCallOptions | undefined;
+    call: BrowserCallState;
+  }>();
+  const requestJoin = useCallback(
+    (options?: JoinCallOptions) => {
+      const view = browserCallTab.getSnapshot();
+      if (view && !view.isOwner) {
+        setPendingJoin({ options, call: view.state });
+        return;
+      }
+      joinCall(options);
+    },
+    [browserCallTab, joinCall],
+  );
+  const joinElsewhere = useMemo(
+    (): JoinElsewherePrompt | undefined =>
+      pendingJoin && {
+        call: pendingJoin.call,
+        confirm: () => {
+          setPendingJoin(undefined);
+          browserCallTab.send({ command: "leave" });
+          joinCall(pendingJoin.options);
+        },
+        cancel: () => {
+          setPendingJoin(undefined);
+        },
+      },
+    [pendingJoin, browserCallTab, joinCall],
+  );
+
   // The keyboard's play/pause key toggles mute while in a call
   const onToggleMute = useCallback(() => {
     if (stateRef.current.callState === CallJoinState.IN_CALL) {
@@ -1572,7 +1614,8 @@ const useCallState = ({
   return {
     state,
     dispatch,
-    joinCall,
+    joinCall: requestJoin,
+    joinElsewhere,
   };
 };
 
