@@ -120,7 +120,7 @@ const AvatarStack = ({
   max?: number;
   withTooltip?: boolean;
   plain?: boolean;
-  color?: (userId: string) => string;
+  color?: (userId: string) => string | undefined;
   onPick?: (userId: string, target: HTMLElement) => void;
   canPick?: (userId: string) => boolean;
   pickLabel?: (user: AvatarStackUser) => string;

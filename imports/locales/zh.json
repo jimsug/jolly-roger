@@ -79,6 +79,18 @@
       "areYouSure": "你确定要将 {{name}} 关麦吗？"
     }
   },
+  "callChip": {
+    "label": "通话控制",
+    "details": "通话详情",
+    "thisPuzzle": "此题",
+    "inAnotherTab": "在另一个标签页",
+    "you": "{{name}}（你）",
+    "status": {
+      "muted": "已关麦",
+      "deafened": "已静音",
+      "speaking": "正在说话"
+    }
+  },
   "chat": {
     "hooks": {
       "feederSolved": "本 meta 下面的小题 {{puzzle}} 被解出来了： `{{answer}}`",

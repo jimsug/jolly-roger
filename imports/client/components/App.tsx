@@ -34,6 +34,7 @@ import { userMayWritePuzzlesForHunt } from "../../lib/permission_stubs";
 import { useBreadcrumbItems } from "../hooks/breadcrumb";
 import { type AppThemeState, useAppThemeState } from "../hooks/persisted-state";
 import lookupUrl from "../lookupUrl";
+import CallChip from "./CallChip";
 import ConnectionStatus from "./ConnectionStatus";
 import HuntNav from "./HuntNav";
 import {
@@ -319,6 +320,7 @@ const AppNavbar = ({
         </HuntNavWrapper>
       )}
       <Nav className="ml-auto">
+        <CallChip />
         <Dropdown as={NavItem}>
           <DropdownToggle as={NavLink}>
             <FontAwesomeIcon icon={faUser} />{" "}

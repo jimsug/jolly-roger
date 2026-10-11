@@ -1,0 +1,165 @@
+import { promisify } from "node:util";
+import { Meteor } from "meteor/meteor";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { assert } from "chai";
+import { MemoryRouter } from "react-router";
+import FixtureHunt from "../../imports/FixtureHunt";
+import Peers from "../../imports/lib/models/mediasoup/Peers";
+import addHuntUser from "../../imports/methods/addHuntUser";
+import createFixtureHunt from "../../imports/methods/createFixtureHunt";
+import provisionFirstUser from "../../imports/methods/provisionFirstUser";
+import resetDatabase from "../lib/resetDatabase";
+import { stabilize, USER_EMAIL, USER_PASSWORD } from "./lib";
+
+if (Meteor.isClient) {
+  const Routes: typeof import("../../imports/client/components/Routes").default =
+    require("../../imports/client/components/Routes").default;
+  const {
+    BrowserCallTab,
+  }: typeof import("../../imports/client/browserCall") = require("../../imports/client/browserCall");
+  const {
+    BrowserCallTabContext,
+  }: typeof import("../../imports/client/hooks/useBrowserCall") = require("../../imports/client/hooks/useBrowserCall");
+
+  const huntId = FixtureHunt._id;
+  const puzzle = FixtureHunt.puzzles[0]!;
+  const puzzlePath = `/hunts/${huntId}/puzzles/${puzzle._id}`;
+
+  // The test runs in one browser page, so the "other tab" is a second copy
+  // of the app rendered in the same document with a channel end of its own.
+  // The two ends are real BroadcastChannels, which deliver to every other
+  // channel object in the document as they would to another tab.
+  describe("call controls in every tab", function () {
+    let otherTab: InstanceType<typeof BrowserCallTab> | undefined;
+
+    before(async function () {
+      this.timeout(10000);
+      await resetDatabase("call controls");
+      await provisionFirstUser.callPromise({
+        email: USER_EMAIL,
+        password: USER_PASSWORD,
+      });
+      await promisify(Meteor.loginWithPassword)(USER_EMAIL, USER_PASSWORD);
+      await createFixtureHunt.callPromise();
+      await addHuntUser.callPromise({ huntId, email: USER_EMAIL });
+    });
+
+    beforeEach(function () {
+      // The test browser has no microphone, so joining captures a silent
+      // stream instead
+      Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+        value: () =>
+          Promise.resolve(
+            new AudioContext().createMediaStreamDestination().stream,
+          ),
+        configurable: true,
+        writable: true,
+      });
+    });
+
+    afterEach(function () {
+      cleanup();
+      delete (navigator.mediaDevices as { getUserMedia?: unknown })
+        .getUserMedia;
+      otherTab?.close();
+      otherTab = undefined;
+    });
+
+    const settle = () =>
+      act(async () => {
+        await stabilize();
+      });
+    const click = (element: Element) =>
+      act(async () => {
+        fireEvent.click(element);
+        await stabilize();
+      });
+    const chipIn = (container: HTMLElement) =>
+      within(container).queryByRole("region", { name: "Call controls" });
+
+    it("mutes and hangs up from another tab", async function () {
+      this.timeout(60000);
+
+      // The owning tab: the puzzle page that joins the call
+      const owner = render(
+        <MemoryRouter initialEntries={[puzzlePath]}>
+          <Routes />
+        </MemoryRouter>,
+      );
+      await settle();
+      await click(
+        await within(owner.container).findByRole(
+          "button",
+          { name: "Start audio call" },
+          { timeout: 20000 },
+        ),
+      );
+      await within(owner.container).findByRole(
+        "button",
+        { name: "Leave call" },
+        { timeout: 20000 },
+      );
+      // Its full panel is in the chat sidebar, so no chip there
+      assert.isNull(chipIn(owner.container));
+
+      // Another tab of the same browser, on the hunt's puzzle list
+      otherTab = new BrowserCallTab();
+      const mirror = render(
+        <BrowserCallTabContext value={otherTab}>
+          <MemoryRouter initialEntries={[`/hunts/${huntId}/puzzles`]}>
+            <Routes />
+          </MemoryRouter>
+        </BrowserCallTabContext>,
+      );
+      await settle();
+      const chip = await within(mirror.container).findByRole(
+        "region",
+        { name: "Call controls" },
+        { timeout: 20000 },
+      );
+      assert.equal(
+        within(chip)
+          .getByRole("link", { name: puzzle.title })
+          .getAttribute("href"),
+        puzzlePath,
+      );
+
+      // Mute from the mirror: the owner carries it out and the mirror shows
+      // the result once the owner's state comes back
+      await click(within(chip).getByRole("button", { name: "Mute" }));
+      await within(chip).findByRole("button", { name: "Unmute" });
+      await waitFor(
+        async () => {
+          const peer = await Peers.findOneAsync({ call: puzzle._id });
+          assert.isTrue(peer?.muted);
+        },
+        { timeout: 10000 },
+      );
+
+      // The chip and its popover say where the call is, and the popover
+      // hangs it up
+      assert.exists(within(chip).getByText("In another tab"));
+      await click(within(chip).getByRole("button", { name: "Call details" }));
+      const popover = await screen.findByRole("dialog", {
+        name: puzzle.title,
+      });
+      assert.exists(within(popover).getByText("In another tab"));
+      assert.exists(within(popover).getByText(/\(you\)$/));
+      await click(within(popover).getByRole("button", { name: "Leave call" }));
+      await within(owner.container).findByRole(
+        "button",
+        { name: "Start audio call" },
+        { timeout: 20000 },
+      );
+      await waitFor(() => assert.isNull(chipIn(mirror.container)));
+    });
+  });
+}

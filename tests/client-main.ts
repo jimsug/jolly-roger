@@ -98,6 +98,7 @@ import "./unit/imports/client/whiteboardTouch";
 
 import "./acceptance/authentication";
 import "./acceptance/board";
+import "./acceptance/callControls";
 import "./acceptance/chatEditing";
 import "./acceptance/chatHooks";
 import "./acceptance/chatMessages";
