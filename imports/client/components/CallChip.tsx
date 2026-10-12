@@ -10,14 +10,14 @@ import type { ComponentPropsWithRef, FC } from "react";
 import { useCallback, useId, useRef, useState } from "react";
 import Button from "react-bootstrap/Button";
 import Overlay from "react-bootstrap/Overlay";
+import OverlayTrigger from "react-bootstrap/OverlayTrigger";
 import Popover from "react-bootstrap/Popover";
+import Tooltip from "react-bootstrap/Tooltip";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
-import styled, { css, keyframes, useTheme } from "styled-components";
+import styled, { css } from "styled-components";
 import type { BrowserCallPerson } from "../browserCall";
 import useBrowserCall from "../hooks/useBrowserCall";
 import Avatar from "./Avatar";
-import AvatarStack from "./AvatarStack";
 import { mediaBreakpointDown } from "./styling/responsive";
 
 const Chip = styled.section`
@@ -27,7 +27,7 @@ const Chip = styled.section`
   gap: 6px;
   height: 32px;
   margin: 0 8px;
-  padding: 0 4px 0 10px;
+  padding: 0 4px;
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: 16px;
   background-color: ${({ theme }) => theme.colors.background};
@@ -39,79 +39,6 @@ const Chip = styled.section`
     "sm",
     css`
       margin: 0 4px;
-      padding-left: 8px;
-    `,
-  )}
-`;
-
-const pulse = keyframes`
-  from {
-    box-shadow: 0 0 0 0 currentcolor;
-  }
-
-  to {
-    box-shadow: 0 0 0 5px transparent;
-  }
-`;
-
-const LiveDot = styled.span`
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  color: ${({ theme }) => theme.colors.presence.online};
-  background-color: currentcolor;
-
-  @media (prefers-reduced-motion: no-preference) {
-    animation: ${pulse} 2s ease-out infinite;
-  }
-`;
-
-const PuzzleLink = styled(Link)`
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: inherit;
-
-  ${mediaBreakpointDown(
-    "sm",
-    css`
-      display: none;
-    `,
-  )}
-`;
-
-// A mirror says so beside the puzzle, where there's room
-const Elsewhere = styled.span`
-  color: ${({ theme }) => theme.colors.textSecondary};
-  font-size: 12px;
-
-  ${mediaBreakpointDown(
-    "sm",
-    css`
-      display: none;
-    `,
-  )}
-`;
-
-// On a phone the navbar has no room for the row, so only the first avatar
-// shows and the popover carries the rest. That avatar keeps the overlap
-// margin meant for the one after it, which would tuck the mute button
-// under it, so it loses it.
-const Avatars = styled.span`
-  display: inline-flex;
-  line-height: 0;
-
-  ${mediaBreakpointDown(
-    "sm",
-    css`
-      & > * > *:first-child {
-        margin-right: 0;
-      }
-
-      & > * > *:not(:first-child) {
-        display: none;
-      }
     `,
   )}
 `;
@@ -198,19 +125,18 @@ const personStatus = (
   return "";
 };
 
-// The call this browser is in, in the navbar of every tab: a live dot, the
-// puzzle, who's on the call (a ring on whoever's speaking), one-tap mute,
-// and a popover with the people and leave, plus deafen in development as
-// on the call panel. A mirror says the call is in another tab and offers
+// The call this browser is in, in the navbar of every tab: a pill naming
+// the puzzle on hover, with mute, leave and a popover listing the people,
+// plus deafen in development as on the call panel. A mirror says the call is in another tab and offers
 // to bring the user to it. The owning tab's own puzzle page hides it while
 // the full panel is there in the chat sidebar.
 const CallChip = () => {
   const { call, setMuted, setDeafened, leave, goToCall, findMe } =
     useBrowserCall();
   const { t } = useTranslation();
-  const theme = useTheme();
   const id = useId();
   const popoverId = `${id}-call`;
+  const tooltipId = `${id}-call-where`;
   const headerId = `${id}-call-title`;
   const caretRef = useRef<HTMLButtonElement>(null);
   const popoverContainerRef = useRef<HTMLSpanElement>(null);
@@ -250,9 +176,6 @@ const CallChip = () => {
   const { state } = call;
   const puzzleTitle =
     state.puzzleTitle ?? t("callChip.thisPuzzle", "this puzzle");
-  const speaking = new Set(
-    state.people.filter((person) => person.speaking).map((p) => p.userId),
-  );
   const muteLabel = state.muted
     ? t("audio.unmute", "Unmute")
     : t("audio.muteSelf", "Mute");
@@ -261,147 +184,155 @@ const CallChip = () => {
     : t("audio.deafenSelf", "Deafen");
 
   return (
-    <Chip aria-label={t("callChip.label", "Call controls")}>
-      <LiveDot aria-hidden="true" />
-      <PuzzleLink
-        to={`/hunts/${state.huntId}/puzzles/${state.puzzleId}`}
-        title={puzzleTitle}
+    <OverlayTrigger
+      placement="bottom"
+      overlay={
+        <Tooltip id={tooltipId}>
+          {puzzleTitle}
+          {!call.isOwner && (
+            <>
+              <br />
+              {t("callChip.inAnotherTab", "In another tab")}
+            </>
+          )}
+        </Tooltip>
+      }
+    >
+      <Chip
+        aria-label={
+          call.isOwner
+            ? t("callChip.labelFor", "Call controls for {{title}}", {
+                title: puzzleTitle,
+              })
+            : t(
+                "callChip.labelForElsewhere",
+                "Call controls for {{title}}, in another tab",
+                { title: puzzleTitle },
+              )
+        }
       >
-        {puzzleTitle}
-      </PuzzleLink>
-      {!call.isOwner && (
-        <Elsewhere>{t("callChip.inAnotherTab", "In another tab")}</Elsewhere>
-      )}
-      <Avatars>
-        <AvatarStack
-          users={state.people.map((person) => ({
-            _id: person.userId,
-            displayName: person.displayName,
-            discordAccount: person.discordAccount,
-          }))}
-          size={22}
-          max={4}
-          withTooltip={false}
-          plain
-          color={(userId) =>
-            speaking.has(userId) ? theme.colors.presence.online : undefined
-          }
-        />
-      </Avatars>
-      <ChipButton
-        variant={state.muted ? "secondary" : "light"}
-        size="sm"
-        onClick={() => setMuted(!state.muted)}
-        aria-label={muteLabel}
-        aria-pressed={state.muted}
-        title={muteLabel}
-      >
-        <FontAwesomeIcon
-          icon={state.muted ? faMicrophoneSlash : faMicrophone}
-        />
-      </ChipButton>
-      <ChipButton
-        ref={caretRef}
-        variant="light"
-        size="sm"
-        onClick={togglePopover}
-        aria-label={t("callChip.details", "Call details")}
-        aria-haspopup="dialog"
-        aria-expanded={showPopover}
-        aria-controls={showPopover ? popoverId : undefined}
-      >
-        <FontAwesomeIcon icon={faCaretDown} />
-      </ChipButton>
-      <PopoverHost ref={popoverContainerRef} />
-      <Overlay
-        target={caretRef.current}
-        container={popoverContainerRef}
-        show={showPopover}
-        placement="bottom-end"
-        rootClose
-        onHide={hidePopover}
-        onEntered={focusPopover}
-      >
-        <Popover
-          id={popoverId}
-          // Popover's root is a div, so the role goes on as an attribute
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-          role="dialog"
-          aria-labelledby={headerId}
+        <ChipButton
+          variant={state.muted ? "secondary" : "light"}
+          size="sm"
+          onClick={() => setMuted(!state.muted)}
+          aria-label={muteLabel}
+          aria-pressed={state.muted}
+          title={muteLabel}
         >
-          <Popover.Header as="h3" id={headerId}>
-            {puzzleTitle}
-          </Popover.Header>
-          <Popover.Body>
-            {!call.isOwner && (
-              <ElsewhereNote>
-                {t("callChip.inAnotherTab", "In another tab")}
-              </ElsewhereNote>
-            )}
-            <PeopleList>
-              {state.people.map((person) => (
-                <PersonRow key={person.userId + (person.isSelf ? "-self" : "")}>
-                  <Avatar
-                    _id={person.userId}
-                    displayName={person.displayName}
-                    discordAccount={person.discordAccount}
-                    size={24}
-                    isSelf={person.isSelf}
-                    rounded
-                  />
-                  <PersonName>
-                    {person.isSelf
-                      ? t("callChip.you", "{{name}} (you)", {
-                          name: person.displayName,
-                        })
-                      : person.displayName}
-                  </PersonName>
-                  <PersonStatus $speaking={person.speaking && !person.muted}>
-                    {personStatus(person, t)}
-                  </PersonStatus>
-                </PersonRow>
-              ))}
-            </PeopleList>
-            <Actions>
-              {Meteor.isDevelopment && (
-                <Button
-                  variant={state.deafened ? "secondary" : "light"}
-                  size="sm"
-                  onClick={() => setDeafened(!state.deafened)}
-                  aria-pressed={state.deafened}
-                >
-                  <FontAwesomeIcon icon={faVolumeMute} /> {deafenLabel}
-                </Button>
+          <FontAwesomeIcon
+            icon={state.muted ? faMicrophoneSlash : faMicrophone}
+          />
+        </ChipButton>
+        <ChipButton
+          variant="danger"
+          size="sm"
+          onClick={onLeave}
+          aria-label={t("audio.leave", "Leave call")}
+          title={t("audio.leave", "Leave call")}
+        >
+          <FontAwesomeIcon icon={faPhoneSlash} />
+        </ChipButton>
+        <ChipButton
+          ref={caretRef}
+          variant="light"
+          size="sm"
+          onClick={togglePopover}
+          aria-label={t("callChip.details", "Call details")}
+          aria-haspopup="dialog"
+          aria-expanded={showPopover}
+          aria-controls={showPopover ? popoverId : undefined}
+        >
+          <FontAwesomeIcon icon={faCaretDown} />
+        </ChipButton>
+        <PopoverHost ref={popoverContainerRef} />
+        <Overlay
+          target={caretRef.current}
+          container={popoverContainerRef}
+          show={showPopover}
+          placement="bottom-end"
+          rootClose
+          onHide={hidePopover}
+          onEntered={focusPopover}
+        >
+          <Popover
+            id={popoverId}
+            // Popover's root is a div, so the role goes on as an attribute
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+            role="dialog"
+            aria-labelledby={headerId}
+          >
+            <Popover.Header as="h3" id={headerId}>
+              {puzzleTitle}
+            </Popover.Header>
+            <Popover.Body>
+              {!call.isOwner && (
+                <ElsewhereNote>
+                  {t("callChip.inAnotherTab", "In another tab")}
+                </ElsewhereNote>
               )}
-              <Button variant="danger" size="sm" onClick={onLeave}>
-                <FontAwesomeIcon icon={faPhoneSlash} />{" "}
-                {t("audio.leave", "Leave call")}
-              </Button>
-            </Actions>
-            {!call.isOwner && findMe === "available" && (
-              <GoToCall>
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  onClick={onGoToCall}
-                >
-                  <FontAwesomeIcon icon={faUpRightFromSquare} />{" "}
-                  {t("callChip.goToCall", "Go to the call")}
-                </Button>
-              </GoToCall>
-            )}
-            {!call.isOwner && findMe === "denied" && (
-              <GoToCallNote>
-                {t(
-                  "callChip.notificationsDenied",
-                  "Going to the call needs notifications, which this site isn't allowed to show. Mute and leave still work from here.",
+              <PeopleList>
+                {state.people.map((person) => (
+                  <PersonRow
+                    key={person.userId + (person.isSelf ? "-self" : "")}
+                  >
+                    <Avatar
+                      _id={person.userId}
+                      displayName={person.displayName}
+                      discordAccount={person.discordAccount}
+                      size={24}
+                      isSelf={person.isSelf}
+                      rounded
+                    />
+                    <PersonName>
+                      {person.isSelf
+                        ? t("callChip.you", "{{name}} (you)", {
+                            name: person.displayName,
+                          })
+                        : person.displayName}
+                    </PersonName>
+                    <PersonStatus $speaking={person.speaking && !person.muted}>
+                      {personStatus(person, t)}
+                    </PersonStatus>
+                  </PersonRow>
+                ))}
+              </PeopleList>
+              <Actions>
+                {Meteor.isDevelopment && (
+                  <Button
+                    variant={state.deafened ? "secondary" : "light"}
+                    size="sm"
+                    onClick={() => setDeafened(!state.deafened)}
+                    aria-pressed={state.deafened}
+                  >
+                    <FontAwesomeIcon icon={faVolumeMute} /> {deafenLabel}
+                  </Button>
                 )}
-              </GoToCallNote>
-            )}
-          </Popover.Body>
-        </Popover>
-      </Overlay>
-    </Chip>
+              </Actions>
+              {!call.isOwner && findMe === "available" && (
+                <GoToCall>
+                  <Button
+                    variant="outline-primary"
+                    size="sm"
+                    onClick={onGoToCall}
+                  >
+                    <FontAwesomeIcon icon={faUpRightFromSquare} />{" "}
+                    {t("callChip.goToCall", "Go to the call")}
+                  </Button>
+                </GoToCall>
+              )}
+              {!call.isOwner && findMe === "denied" && (
+                <GoToCallNote>
+                  {t(
+                    "callChip.notificationsDenied",
+                    "Going to the call needs notifications, which this site isn't allowed to show. Mute and leave still work from here.",
+                  )}
+                </GoToCallNote>
+              )}
+            </Popover.Body>
+          </Popover>
+        </Overlay>
+      </Chip>
+    </OverlayTrigger>
   );
 };
 

@@ -84,7 +84,7 @@ if (Meteor.isClient) {
         await stabilize();
       });
     const chipIn = (container: HTMLElement) =>
-      within(container).queryByRole("region", { name: "Call controls" });
+      within(container).queryByRole("region", { name: /^Call controls for/ });
 
     it("mutes and hangs up from another tab", async function () {
       this.timeout(60000);
@@ -123,16 +123,9 @@ if (Meteor.isClient) {
       await settle();
       const chip = await within(mirror.container).findByRole(
         "region",
-        { name: "Call controls" },
+        { name: /^Call controls for/ },
         { timeout: 20000 },
       );
-      assert.equal(
-        within(chip)
-          .getByRole("link", { name: puzzle.title })
-          .getAttribute("href"),
-        puzzlePath,
-      );
-
       // Mute from the mirror: the owner carries it out and the mirror shows
       // the result once the owner's state comes back
       await click(within(chip).getByRole("button", { name: "Mute" }));
@@ -145,16 +138,21 @@ if (Meteor.isClient) {
         { timeout: 10000 },
       );
 
-      // The chip and its popover say where the call is, and the popover
-      // hangs it up
-      assert.exists(within(chip).getByText("In another tab"));
+      // The pill's tooltip and the popover say where the call is
+      fireEvent.mouseOver(chip);
+      const tip = await screen.findByRole("tooltip");
+      assert.include(tip.textContent, puzzle.title);
+      assert.include(tip.textContent, "In another tab");
+      fireEvent.mouseOut(chip);
       await click(within(chip).getByRole("button", { name: "Call details" }));
       const popover = await screen.findByRole("dialog", {
         name: puzzle.title,
       });
       assert.exists(within(popover).getByText("In another tab"));
       assert.exists(within(popover).getByText(/\(you\)$/));
-      await click(within(popover).getByRole("button", { name: "Leave call" }));
+      await click(within(chip).getByRole("button", { name: "Call details" }));
+      // The pill's own button hangs up
+      await click(within(chip).getByRole("button", { name: "Leave call" }));
       await within(owner.container).findByRole(
         "button",
         { name: "Start audio call" },
@@ -200,7 +198,7 @@ if (Meteor.isClient) {
       await settle();
       await within(mirror.container).findByRole(
         "region",
-        { name: "Call controls" },
+        { name: /^Call controls for/ },
         { timeout: 20000 },
       );
       await click(

@@ -89,6 +89,8 @@
     "details": "通话详情",
     "thisPuzzle": "此题",
     "inAnotherTab": "在另一个标签页",
+    "labelFor": "{{title}}的通话控制",
+    "labelForElsewhere": "{{title}}的通话控制，在另一个标签页",
     "you": "{{name}}（你）",
     "status": {
       "muted": "已关麦",
