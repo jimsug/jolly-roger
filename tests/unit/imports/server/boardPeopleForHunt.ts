@@ -79,6 +79,7 @@ describe("boardPeopleForHunt", function () {
       const hunt = await Hunts.findOneAsync(huntId);
       assert.deepEqual(sub.published("board_hunts").get(huntId), {
         name: hunt!.name,
+        allowUnlockablePuzzles: hunt!.allowUnlockablePuzzles,
       });
     } finally {
       await sub.stopAsync();

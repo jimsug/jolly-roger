@@ -10,6 +10,17 @@ const PERSON_FIELDS = {
   customAvatar: 1,
 } as const;
 
+// The hunt fields the board reads: Hunts adds deleted to every projection
+const huntFields = ({
+  name,
+  allowUnlockablePuzzles,
+}: Partial<{ name: string; allowUnlockablePuzzles: boolean }>) =>
+  Object.fromEntries(
+    Object.entries({ name, allowUnlockablePuzzles }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  );
+
 definePublication(boardPeopleForHunt, {
   validate(arg) {
     check(arg, { huntId: String });
@@ -49,13 +60,15 @@ definePublication(boardPeopleForHunt, {
         this.removed("board_people", key(userId));
       },
     });
-    // Just the name: Hunts adds deleted to every projection
     const hunt = await Hunts.find(huntId, {
-      projection: { name: 1 },
+      projection: { name: 1, allowUnlockablePuzzles: 1 },
     }).observeChangesAsync({
-      added: (id, { name }) => this.added("board_hunts", id, { name }),
-      changed: (id, { name }) => {
-        if (name !== undefined) this.changed("board_hunts", id, { name });
+      added: (id, fields) => this.added("board_hunts", id, huntFields(fields)),
+      changed: (id, fields) => {
+        const changed = huntFields(fields);
+        if (Object.keys(changed).length > 0) {
+          this.changed("board_hunts", id, changed);
+        }
       },
       removed: (id) => this.removed("board_hunts", id),
     });
