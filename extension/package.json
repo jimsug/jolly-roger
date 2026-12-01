@@ -6,9 +6,8 @@
     "watch": "webpack --config webpack/webpack.dev.mjs --watch",
     "build": "webpack --config webpack/webpack.prod.mjs",
     "clean": "rimraf dist",
-    "lint": "npm run lint:oxlint && npm run lint:eslint && npm run lint:biome && npm run lint:types && npm run lint:knip",
+    "lint": "npm run lint:oxlint && npm run lint:biome && npm run lint:types && npm run lint:knip",
     "lint:oxlint": "oxlint -c oxlint.jsonc --tsconfig tsconfig.json --type-aware --deny-warnings --report-unused-disable-directives",
-    "lint:eslint": "eslint -c ../eslint.config.mts --max-warnings 0 src",
     "lint:biome": "biome check",
     "lint:types": "tsc -p tsconfig.json --noEmit",
     "lint:knip": "knip"

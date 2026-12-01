@@ -31,7 +31,7 @@ permissions:
 env:
   # The Node version bundled with the Meteor release in .meteor/release. The
   # VPS must have the same version installed through nvm (see Deploy).
-  NODE_VERSION: "22.22.1"
+  NODE_VERSION: "26.13.1"
 
 jobs:
   deploy:
