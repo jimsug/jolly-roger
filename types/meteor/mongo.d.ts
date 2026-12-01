@@ -42,9 +42,13 @@ declare module "meteor/mongo" {
       // way every write made through a Mongo.Collection does. Call committed()
       // once the write is done and observers have been told about it.
       // Model.insertManyAsync uses it to mirror MongoConnection's insertAsync
-      // in mongo@2.3.0 (Meteor 3.4.1); it's internal, so re-check this on
+      // in mongo@2.6.1 (Meteor 3.6.1); it's internal, so re-check this on
       // Meteor upgrades.
       _maybeBeginWrite(): { committed(): Promise<void> | void };
+      // Tells this connection's writes apart on a write fence, which keys the
+      // cluster time change stream observers wait for by connection and
+      // collection. Internal, as above.
+      _csConnectionId?: number;
     }
   }
 }

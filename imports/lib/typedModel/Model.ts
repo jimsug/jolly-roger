@@ -130,6 +130,43 @@ export function formatValidationError(error: unknown) {
 
 export const AllModels = new Set<Model<any, any>>();
 
+type FenceWriteTargets = {
+  _csTargetTsByCollection?: Record<string, NpmModuleMongodb.Timestamp>;
+};
+
+// What mongo@2.6.1's _annotateFenceWithWriteTs does after each write: keep
+// the latest cluster time written to each (connection, collection) on the
+// current write fence, so a change stream observer holds the fence until its
+// stream has caught up to the write. ddp-server is only on the server, as
+// insertManyAsync is, so it's looked up rather than imported.
+function recordWriteOnFence(
+  mongo: MongoInternals.MongoConnection,
+  collectionName: string,
+  writeTs: NpmModuleMongodb.Timestamp | undefined,
+) {
+  const ddpServer = (
+    (globalThis as { Package?: Record<string, unknown> }).Package?.[
+      "ddp-server"
+    ] as
+      | { DDPServer: { _getCurrentFence(): FenceWriteTargets | undefined } }
+      | undefined
+  )?.DDPServer;
+  const fence = ddpServer?._getCurrentFence();
+  if (!fence || !writeTs || mongo._csConnectionId === undefined) return;
+  const targets = (fence._csTargetTsByCollection ??= {});
+  // As fenceWriteTsKey builds it: NUL can't appear in a collection name
+  const key = `${mongo._csConnectionId}\u0000${collectionName}`;
+  const previous = targets[key];
+  if (
+    !previous ||
+    new NpmModuleMongodb.Timestamp(writeTs).compare(
+      new NpmModuleMongodb.Timestamp(previous),
+    ) > 0
+  ) {
+    targets[key] = writeTs;
+  }
+}
+
 class Model<
   Schema extends z.ZodType,
   IdSchema extends z.ZodType<string> = typeof stringId,
@@ -248,20 +285,24 @@ class Model<
     }
 
     // The raw driver skips Meteor's write bookkeeping, so do it here the way
-    // MongoConnection's insertAsync does in mongo@2.3.0 (Meteor 3.4.1): count
+    // MongoConnection's insertAsync does in mongo@2.6.1 (Meteor 3.6.1): count
     // the write against the current write fence (so a method's result waits
-    // for observers to see the rows) and tell the invalidation crossbar,
-    // which is how observers learn about writes when there is no oplog to
-    // tail. Both are Meteor internals, so re-check this on Meteor upgrades.
-    const write =
-      MongoInternals.defaultRemoteCollectionDriver().mongo._maybeBeginWrite();
+    // for observers to see the rows), record the write's cluster time on the
+    // fence (which change stream observers wait to see), and tell the
+    // invalidation crossbar (which polling observers go by). All of it is
+    // Meteor internals, so re-check this on Meteor upgrades.
+    const mongo = MongoInternals.defaultRemoteCollectionDriver().mongo;
+    const write = mongo._maybeBeginWrite();
+    const session = mongo.client.startSession();
     try {
-      await this.collection.rawCollection().insertMany(finalDocs);
+      await this.collection.rawCollection().insertMany(finalDocs, { session });
+      recordWriteOnFence(mongo, this.name, session.operationTime);
       await Meteor.refresh({ collection: this.name });
     } catch (error) {
       formatValidationError(error);
       throw error;
     } finally {
+      await session.endSession();
       await write.committed();
     }
     return finalDocs.map((doc) => doc._id as output<IdSchema>);
