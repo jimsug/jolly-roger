@@ -17,9 +17,9 @@ import isReaction from "../../lib/isReaction";
 import { indexedById } from "../../lib/listUtils";
 import type { ChatMessageType } from "../../lib/models/ChatMessages";
 import nodeIsMention from "../../lib/nodeIsMention";
+import BoardFocusContext from "./board/BoardFocusContext";
 import ChatMessage from "./ChatMessage";
 import { PuzzlePagePadding } from "./styling/constants";
-import BoardFocusContext from "./whiteboard/BoardFocusContext";
 
 type HighlightMessage = Pick<
   ChatMessageType,

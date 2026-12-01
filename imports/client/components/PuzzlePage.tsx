@@ -65,6 +65,7 @@ import {
 import chatMessagePlainText from "../../lib/chatMessagePlainText";
 import { messageDingsUser } from "../../lib/dingwordLogic";
 import isReaction from "../../lib/isReaction";
+import isWhiteboardPuzzle from "../../lib/isWhiteboardPuzzle";
 import { indexedById, sortedBy } from "../../lib/listUtils";
 import Bookmarks from "../../lib/models/Bookmarks";
 import type { ChatMessageType } from "../../lib/models/ChatMessages";
@@ -91,7 +92,6 @@ import puzzleForPuzzlePage from "../../lib/publications/puzzleForPuzzlePage";
 import puzzleInterestsForHunt from "../../lib/publications/puzzleInterestsForHunt";
 import shareableUrl from "../../lib/shareableUrl";
 import { computeSolvedness } from "../../lib/solvedness";
-import isWhiteboardPuzzle from "../../lib/whiteboard/isWhiteboardPuzzle";
 import addPuzzleAnswer from "../../methods/addPuzzleAnswer";
 import addPuzzleTag from "../../methods/addPuzzleTag";
 import createGuess from "../../methods/createGuess";
@@ -128,8 +128,12 @@ import indexedDisplayNames from "../indexedDisplayNames";
 import { trace } from "../tracing";
 import type { ChatImageUploadFailure } from "../uploadChatImage";
 import { chatImageFailureReason } from "../uploadChatImage";
-import whiteboardPath, { isServiceBoardChat } from "../whiteboardPath";
+import whiteboardPath from "../whiteboardPath";
 import BookmarkButton from "./BookmarkButton";
+import type { BoardFocus } from "./board/BoardFocusContext";
+import BoardFocusContext from "./board/BoardFocusContext";
+import describeCommentTarget from "./board/describeCommentTarget";
+import ShowOnBoardLink, { useHuntHasWhiteboard } from "./board/ShowOnBoardLink";
 import ChatMessage from "./ChatMessage";
 import ChatMessageReactions from "./ChatMessageReactions";
 import ChatPeople from "./ChatPeople";
@@ -172,13 +176,6 @@ import { MonospaceFontFamily } from "./styling/constants";
 import FixedLayout from "./styling/FixedLayout";
 import { mediaBreakpointDown } from "./styling/responsive";
 import TagList from "./TagList";
-import type { BoardFocus } from "./whiteboard/BoardFocusContext";
-import BoardFocusContext from "./whiteboard/BoardFocusContext";
-import ChatLoadedContext from "./whiteboard/ChatLoadedContext";
-import describeCommentTarget from "./whiteboard/describeCommentTarget";
-import ShowOnBoardLink, {
-  useHuntHasWhiteboard,
-} from "./whiteboard/ShowOnBoardLink";
 
 // Shows a state dump as an in-page overlay when enabled.
 const DEBUG_SHOW_CALL_STATE = false;
@@ -690,29 +687,14 @@ export const ChatHistoryMessage = React.memo(
     // board.
     const boardFocus = useContext(BoardFocusContext);
     const commentThread = message.comment ? message._id : message.thread;
-    const commentNode = message.comment?.node;
     const cardPuzzle = message.comment?.puzzle;
     const isComment = !!message.comment;
     const commentTarget = useTracker(
       () =>
         boardFocus && isComment
-          ? describeCommentTarget(
-              commentNode,
-              t,
-              isServiceBoardChat(message.hunt, message.puzzle)
-                ? { cardPuzzle }
-                : undefined,
-            )
+          ? describeCommentTarget(cardPuzzle, t)
           : undefined,
-      [
-        boardFocus,
-        isComment,
-        commentNode,
-        cardPuzzle,
-        message.hunt,
-        message.puzzle,
-        t,
-      ],
+      [boardFocus, isComment, cardPuzzle, t],
     );
     const showOnBoard = useCallback(() => {
       if (commentThread) {
@@ -3208,7 +3190,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   useBreadcrumb({
     title,
     path: isWhiteboard
-      ? whiteboardPath(huntId, puzzleId)
+      ? whiteboardPath(huntId)
       : `/hunts/${huntId}/puzzles/${puzzleId}`,
   });
 
@@ -3559,7 +3541,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   // The whiteboard's puzzle lives on the whiteboard page (or the board
   // page, for a service board's).
   if (isWhiteboard && !content) {
-    return <Navigate to={whiteboardPath(huntId, puzzleId)} replace />;
+    return <Navigate to={whiteboardPath(huntId)} replace />;
   }
   const metadata =
     isMetadataMinimized || content ? null : (
@@ -3600,9 +3582,6 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
       />
     </BoardFocusContext>
   );
-  const shownContent = content ? (
-    <ChatLoadedContext value={!chatDataLoading}>{content}</ChatLoadedContext>
-  ) : undefined;
   const deletedModal = activePuzzle.deleted && (
     <PuzzleDeletedModal
       puzzleId={puzzleId}
@@ -3735,7 +3714,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
               {metadata}
               {showMetadataButton}
               <PuzzlePane>
-                {shownContent ?? (
+                {content ?? (
                   <PuzzlePageMultiplayerDocument
                     document={document}
                     selfUser={selfUser}
@@ -3777,7 +3756,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
           </ButtonGroup>
         </NarrowPaneToggle>
         <NarrowPanes>
-          {narrowPane === "content" && <NarrowPane>{shownContent}</NarrowPane>}
+          {narrowPane === "content" && <NarrowPane>{content}</NarrowPane>}
           <NarrowPane $hidden={narrowPane !== "chat"}>{chat}</NarrowPane>
         </NarrowPanes>
       </FixedLayout>

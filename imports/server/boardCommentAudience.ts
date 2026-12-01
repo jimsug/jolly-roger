@@ -4,7 +4,6 @@ import type { ChatMessageType } from "../lib/models/ChatMessages";
 import MeteorUsers from "../lib/models/MeteorUsers";
 import Peers from "../lib/models/mediasoup/Peers";
 import Puzzles from "../lib/models/Puzzles";
-import WhiteboardNodes from "../lib/models/WhiteboardNodes";
 import { PASSIVE_VIEWER_WINDOW_MS } from "../lib/presenceStatus";
 import { puzzleViewerInputs } from "../lib/puzzleViewers";
 import Subscribers from "./models/Subscribers";
@@ -26,18 +25,11 @@ export default async function boardCommentAudience(
   if (!node) {
     return undefined;
   }
-  // A service board's pin says which card's puzzle it's on (only the service
-  // knows its nodes); the in-repo whiteboard's is looked up
-  let cardPuzzle = message.comment?.puzzle;
+  // The pin says which card's puzzle it's on (only the board service knows
+  // its nodes)
+  const cardPuzzle = message.comment?.puzzle;
   if (cardPuzzle === undefined) {
-    const card = await WhiteboardNodes.findOneAsync(
-      { _id: node, hunt: message.hunt },
-      { projection: { type: 1, puzzle: 1 } },
-    );
-    if (card?.type !== "puzzle" || !card.puzzle) {
-      return undefined;
-    }
-    cardPuzzle = card.puzzle;
+    return undefined;
   }
   const puzzle = await Puzzles.findOneAsync(
     { _id: cardPuzzle, hunt: message.hunt },

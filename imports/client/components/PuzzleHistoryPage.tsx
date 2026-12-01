@@ -452,7 +452,7 @@ const PuzzleHistoryRow = ({
           <Link
             to={
               historyItem.whiteboard
-                ? whiteboardPath(historyItem.huntId, historyItem.puzzleId)
+                ? whiteboardPath(historyItem.huntId)
                 : `/hunts/${historyItem.huntId}/puzzles/${historyItem.puzzleId}`
             }
           >

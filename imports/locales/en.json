@@ -15,7 +15,6 @@
     "callersContext_0": "no callers",
     "callersContext": "{{count}} caller",
     "callersContext_other": "{{count}} callers",
-
     "caller_one": "caller",
     "caller_other": "callers"
   },
@@ -23,7 +22,6 @@
     "viewersContext_0": "No viewers",
     "viewersContext": "{{count}} viewer",
     "viewersContext_other": "{{count}} viewers",
-
     "viewer_one": "viewer",
     "viewer_other": "viewers",
     "newMessages_one": "{{shown}} new message",
@@ -80,28 +78,6 @@
         "body_one": "This removes the saved table and its {{count}} rule, and goes back to the rules Jolly Roger comes with. It can't be undone.",
         "body_other": "This removes the saved table and its {{count}} rules, and goes back to the rules Jolly Roger comes with. It can't be undone."
       }
-    }
-  },
-  "whiteboard": {
-    "comments": {
-      "replies_one": "{{count}} reply",
-      "replies_other": "{{count}} replies"
-    },
-    "follow": {
-      "followingYou_one": "{{name}} is following you",
-      "followingYou_other": "{{count}} people are following you"
-    },
-    "frame": {
-      "comments_one": "{{count}} comment",
-      "comments_other": "{{count}} comments",
-      "finishedUnsolved_one": "Finished, {{count}} unsolved",
-      "finishedUnsolved_other": "Finished, {{count}} unsolved",
-      "items_one": "{{count}} item",
-      "items_other": "{{count}} items"
-    },
-    "history": {
-      "changes_one": "{{count}} change",
-      "changes_other": "{{count}} changes"
     }
   }
 }

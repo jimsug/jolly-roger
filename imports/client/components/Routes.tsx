@@ -49,7 +49,6 @@ const HuntEditPage = React.lazy(() => import("./HuntEditPage"));
 const SetupPage = React.lazy(() => import("./SetupPage"));
 const RTCDebugPage = React.lazy(() => import("./RTCDebugPage"));
 const PuzzleHistoryPage = React.lazy(() => import("./PuzzleHistoryPage"));
-const WhiteboardPage = React.lazy(() => import("./WhiteboardPage"));
 
 /* Authenticated routes - if user not logged in, get redirected to /login */
 export const AuthenticatedRouteList: RouteObject[] = [
@@ -78,7 +77,6 @@ export const AuthenticatedRouteList: RouteObject[] = [
           { path: "puzzles", element: <PuzzleListPage /> },
           { path: "tags", element: <HuntTagManagerPage /> },
           { path: "notes", element: <NotesPage /> },
-          { path: "whiteboard", element: <WhiteboardPage /> },
           { path: "board", element: <BoardPage /> },
           { path: "custom-link", element: <CustomLinkEmbedPage /> },
           { path: "more", element: <MorePage /> },

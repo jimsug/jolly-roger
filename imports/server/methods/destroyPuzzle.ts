@@ -1,16 +1,15 @@
 import { check, Match } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import Flags from "../../Flags";
+import isWhiteboardPuzzle from "../../lib/isWhiteboardPuzzle";
 import Documents from "../../lib/models/Documents";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import { userMayWritePuzzlesForHunt } from "../../lib/permission_stubs";
-import isWhiteboardPuzzle from "../../lib/whiteboard/isWhiteboardPuzzle";
 import destroyPuzzle from "../../methods/destroyPuzzle";
 import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import { copySheets, makeReadOnly } from "../gdrive";
-import { deferSyncPuzzlesOnBoard } from "../whiteboard";
 import defineMethod from "./defineMethod";
 
 defineMethod(destroyPuzzle, {
@@ -96,9 +95,6 @@ defineMethod(destroyPuzzle, {
         title: puzzle.title,
       },
     });
-    // The card goes to the replacement, or is hidden until the puzzle comes
-    // back.
-    deferSyncPuzzlesOnBoard(puzzle.hunt, [puzzleId]);
 
     if (await Flags.activeAsync("disable.google")) {
       return;

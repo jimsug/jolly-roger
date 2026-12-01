@@ -69,6 +69,10 @@ import {
   puzzlesMatchingSearchString,
   puzzlesMatchingSolvedFilter,
 } from "../search";
+import {
+  HuntHasWhiteboardContext,
+  useHuntHasWhiteboard,
+} from "./board/ShowOnBoardLink";
 import HuntNav from "./HuntNav";
 import PressEnterHint from "./PressEnterHint";
 import PuzzleList from "./PuzzleList";
@@ -82,10 +86,6 @@ import RelatedPuzzleList from "./RelatedPuzzleList";
 import ResponsiveToggleButtonGroup from "./styling/ResponsiveToggleButtonGroup";
 import { mediaBreakpointDown } from "./styling/responsive";
 import { TAG_KIND_ICONS } from "./tagKindIcons";
-import {
-  HuntHasWhiteboardContext,
-  useHuntHasWhiteboard,
-} from "./whiteboard/ShowOnBoardLink";
 
 const ViewControls = styled.div<{ $canAdd?: boolean; $toggles: number }>`
   display: grid;

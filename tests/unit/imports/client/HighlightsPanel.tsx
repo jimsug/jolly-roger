@@ -9,8 +9,8 @@ import {
 import { assert } from "chai";
 import sinon from "sinon";
 import { ThemeProvider } from "styled-components";
+import BoardFocusContext from "../../../../imports/client/components/board/BoardFocusContext";
 import HighlightsPanel from "../../../../imports/client/components/HighlightsPanel";
-import BoardFocusContext from "../../../../imports/client/components/whiteboard/BoardFocusContext";
 import { lightTheme } from "../../../../imports/client/theme";
 
 const SELF = "highlightsSelf";

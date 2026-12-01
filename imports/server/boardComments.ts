@@ -19,12 +19,12 @@ import {
   assertStoredChatImages,
   parseChatMessageContent,
 } from "./chatMessageContent";
+import { deleteComment, setCommentResolved } from "./commentThreads";
 import deleteChatMessageAs from "./deleteChatMessageAs";
 import editChatMessageAs from "./editChatMessageAs";
 import { isDuplicateKeyError } from "./ignoringDuplicateKeyErrors";
 import removeChatReactionAs from "./removeChatReactionAs";
 import sendChatMessageInternal from "./sendChatMessageInternal";
-import { deleteComment, setCommentResolved } from "./whiteboardEdits";
 
 // A service board's comments, written by the board service: it calls these
 // for whoever's board token it passes (so a stolen service password alone

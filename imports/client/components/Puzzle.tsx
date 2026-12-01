@@ -50,6 +50,9 @@ import usePuzzleViewerUsers from "../hooks/usePuzzleViewerUsers";
 import useTagSynonyms from "../hooks/useTagSynonyms";
 import AvatarStack from "./AvatarStack";
 import BookmarkButton from "./BookmarkButton";
+import ShowOnBoardLink, {
+  HuntHasWhiteboardContext,
+} from "./board/ShowOnBoardLink";
 import PuzzleActivity from "./PuzzleActivity";
 import PuzzleAnswer from "./PuzzleAnswer";
 import PuzzleDeleteModal from "./PuzzleDeleteModal";
@@ -59,9 +62,6 @@ import PuzzleModalForm from "./PuzzleModalForm";
 import PuzzleUnlockModal from "./PuzzleUnlockModal";
 import { mediaBreakpointDown } from "./styling/responsive";
 import TagList from "./TagList";
-import ShowOnBoardLink, {
-  HuntHasWhiteboardContext,
-} from "./whiteboard/ShowOnBoardLink";
 
 // Shown while the row is hovered or has focus, and always on touch screens,
 // which can't hover.

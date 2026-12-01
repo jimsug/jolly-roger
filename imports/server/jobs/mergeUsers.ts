@@ -53,10 +53,6 @@ import Servers from "../../lib/models/Servers";
 import Settings from "../../lib/models/Settings";
 import Tags from "../../lib/models/Tags";
 import UserStatuses from "../../lib/models/UserStatuses";
-import WhiteboardEdges from "../../lib/models/WhiteboardEdges";
-import WhiteboardNodes from "../../lib/models/WhiteboardNodes";
-import Whiteboards from "../../lib/models/Whiteboards";
-import WhiteboardVersions from "../../lib/models/WhiteboardVersions";
 import { userAvatarKey } from "../../lib/s3";
 import { AllModels } from "../../lib/typedModel/Model";
 import addUsersToDiscordRole from "../addUsersToDiscordRole";
@@ -72,8 +68,6 @@ import LatestDeploymentTimestamps from "../models/LatestDeploymentTimestamps";
 import Locks from "../models/Locks";
 import Subscribers from "../models/Subscribers";
 import UploadTokens from "../models/UploadTokens";
-import WhiteboardPresence from "../models/WhiteboardPresence";
-import WhiteboardVersionChunks from "../models/WhiteboardVersionChunks";
 import defineJob from "./framework/defineJob";
 import PermanentJobError from "./framework/PermanentJobError";
 
@@ -117,10 +111,6 @@ const MODELS_WITH_COMMON: { collection: { rawCollection(): any } }[] = [
   TransportStates,
   Transports,
   UploadTokens,
-  WhiteboardEdges,
-  WhiteboardNodes,
-  Whiteboards,
-  WhiteboardVersions,
 ];
 
 // Models with no user foreign keys (or with non-user FKs we skip).
@@ -136,9 +126,6 @@ const MODELS_EXPLICITLY_SKIPPED = [
   MonitorConnectAcks,
   MonitorConnectRequests,
   Servers,
-  // The user ids inside a version's compressed payload aren't rewritten;
-  // restoring a version maps them through completed merges instead.
-  WhiteboardVersionChunks,
 ];
 
 // Collections with user FK fields beyond createdBy/updatedBy. Each callback
@@ -369,75 +356,6 @@ const ADDITIONAL_FK_UPDATES = new Map<{ name: string }, FKUpdateFn>([
       await UserStatuses.collection
         .rawCollection()
         .deleteMany({ user: source });
-    },
-  ],
-  [
-    WhiteboardNodes,
-    async (source, target) => {
-      // Attribution follows the person, like createdBy does, and so do
-      // their locks.
-      const raw = WhiteboardNodes.collection.rawCollection();
-      await raw.updateMany(
-        { "contributors.user": source },
-        { $set: { "contributors.$[entry].user": target } },
-        { arrayFilters: [{ "entry.user": source }] },
-      );
-      await raw.updateMany(
-        { lockedBy: source },
-        { $set: { lockedBy: target } },
-      );
-    },
-  ],
-  [
-    WhiteboardEdges,
-    async (source, target) => {
-      await WhiteboardEdges.collection
-        .rawCollection()
-        .updateMany(
-          { "contributors.user": source },
-          { $set: { "contributors.$[entry].user": target } },
-          { arrayFilters: [{ "entry.user": source }] },
-        );
-    },
-  ],
-  [
-    Whiteboards,
-    async (source, target) => {
-      // Two updates, since Mongo won't $addToSet and $pull one field at once.
-      const raw = Whiteboards.collection.rawCollection();
-      await raw.updateMany(
-        { editors: source },
-        { $addToSet: { editors: target } },
-      );
-      await raw.updateMany({ editors: source }, { $pull: { editors: source } });
-    },
-  ],
-  [
-    WhiteboardVersions,
-    async (source, target) => {
-      // users[0] started the version, so entries are rewritten in place
-      // rather than moved.
-      await WhiteboardVersions.collection
-        .rawCollection()
-        .updateMany(
-          { "users.user": source },
-          { $set: { "users.$[u].user": target } },
-          { arrayFilters: [{ "u.user": source }] },
-        );
-    },
-  ],
-  [
-    WhiteboardPresence,
-    async (source) => {
-      // Live cursors and drags belong to the source account's sessions,
-      // which the merge has ended, so they go like presence does, and
-      // nobody is following them any more.
-      const raw = WhiteboardPresence.collection.rawCollection();
-      await raw.deleteMany({ user: source });
-      await raw.updateMany(
-        { followedUser: source },
-        { $set: { followedUser: null } },
-      );
     },
   ],
   [

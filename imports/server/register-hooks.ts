@@ -8,7 +8,6 @@ import NewPuzzleNotificationHooks from "./hooks/NewPuzzleNotificationHooks";
 import TagCleanupHooks from "./hooks/TagCleanupHooks";
 import TagNotificationHooks from "./hooks/TagNotificationHooks";
 import UserStatusHooks from "./hooks/UserStatusHooks";
-import WhiteboardHooks from "./hooks/WhiteboardHooks";
 
 // Some hook implementations may themselves need to trigger other hooks. To
 // avoid import cycles, hook registration is isolated to this file which is
@@ -24,4 +23,3 @@ GlobalHooks.addHookSet(TagNotificationHooks);
 GlobalHooks.addHookSet(DocumentCacheHooks);
 GlobalHooks.addHookSet(UserStatusHooks);
 GlobalHooks.addHookSet(NewPuzzleNotificationHooks);
-GlobalHooks.addHookSet(WhiteboardHooks);

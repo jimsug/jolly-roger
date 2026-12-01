@@ -102,7 +102,7 @@ const UserStatusBadge = ({
         className="btn btn-dark btn-sm"
         to={
           puzzleId === whiteboardPuzzle
-            ? whiteboardPath(huntId, puzzleId)
+            ? whiteboardPath(huntId)
             : `/hunts/${huntId}/puzzles/${puzzleId}`
         }
       >
