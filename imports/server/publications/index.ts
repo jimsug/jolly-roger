@@ -41,3 +41,4 @@ import "./whiteboardForHunt";
 import "./whiteboardInk";
 import "./whiteboardPresence";
 import "./whiteboardVersions";
+import "./tagsForHunt";

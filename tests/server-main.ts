@@ -2,6 +2,7 @@ import { Accounts } from "meteor/accounts-base";
 import { Meteor } from "meteor/meteor";
 import * as chai from "chai";
 import chaiAsPromised from "chai-as-promised";
+import { startupHooksComplete } from "../imports/server/runIfLatestBuild";
 
 chai.use(chaiAsPromised);
 
@@ -18,6 +19,7 @@ import "./unit/imports/lib/matchPuzzles";
 import "./unit/imports/lib/permission_stubs";
 import "./unit/imports/lib/planTagSynonymApply";
 import "./unit/imports/lib/presenceStatus";
+import "./unit/imports/lib/inferPuzzleTitle";
 import "./unit/imports/lib/puzzle-sort-and-group";
 import "./unit/imports/lib/puzzleTagStatus";
 import "./unit/imports/lib/puzzleUrl";
@@ -59,6 +61,7 @@ import "./unit/imports/lib/whiteboard-search";
 import "./unit/imports/lib/whiteboard-undo";
 import "./unit/imports/lib/whiteboard-versions";
 import "./unit/imports/Logger";
+import "./unit/imports/methods/TypedMethod";
 
 // Disable rate limiting
 if (!Meteor.isAppTest) {
@@ -86,6 +89,14 @@ import "./unit/imports/server/documentCache";
 import "./unit/imports/server/documentImages";
 import "./unit/imports/server/dropChatMessageAttachments";
 import "./unit/imports/server/dropPuzzleMarkedComplete";
+
+// The mocha driver runs the suite concurrently with Meteor's startup hooks, so
+// wait for schema/index/migration setup before any test hits the database.
+before(async function () {
+  this.timeout(60000);
+  await startupHooksComplete;
+});
+
 import "./unit/imports/server/Flags";
 import "./unit/imports/server/generateTurnConfig";
 import "./unit/imports/server/getOrCreateTagByName";

@@ -114,7 +114,7 @@ const RenameTagSection = ({ huntId }: { huntId: string }) => {
         .map((t) => {
           return { value: t._id, label: t.name };
         })
-        .sort((a, b) =>
+        .toSorted((a, b) =>
           a.label.toLowerCase().localeCompare(b.label.toLowerCase()),
         ),
     [allTags],
@@ -385,7 +385,7 @@ const AliasesSection = ({
       Tags.find({ hunt: huntId })
         .fetch()
         .filter((tag) => (tag.aliases?.length ?? 0) > 0)
-        .sort((a, b) =>
+        .toSorted((a, b) =>
           a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
         ),
     [huntId],
@@ -720,7 +720,7 @@ const BulkAddRemoveSection = ({
         .map((t) => {
           return { value: t._id, label: t.name };
         })
-        .sort((a, b) =>
+        .toSorted((a, b) =>
           a.label.toLowerCase().localeCompare(b.label.toLowerCase()),
         ),
     [allTags],

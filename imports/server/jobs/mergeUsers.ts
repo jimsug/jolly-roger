@@ -1,4 +1,9 @@
 import { Meteor } from "meteor/meteor";
+import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 import Logger from "../../Logger";
 import mergeUsers from "../../lib/jobs/mergeUsers";
 import Announcements from "../../lib/models/Announcements";
@@ -7,7 +12,10 @@ import BlobMappings from "../../lib/models/BlobMappings";
 import BookmarkNotifications from "../../lib/models/BookmarkNotifications";
 import Bookmarks from "../../lib/models/Bookmarks";
 import CallActivities from "../../lib/models/CallActivities";
-import ChatMessages from "../../lib/models/ChatMessages";
+import ChatMessageRevisions from "../../lib/models/ChatMessageRevisions";
+import ChatMessages, {
+  type ChatMessageType,
+} from "../../lib/models/ChatMessages";
 import ChatNotifications from "../../lib/models/ChatNotifications";
 import DiscordCache from "../../lib/models/DiscordCache";
 import DiscordRoleGrants from "../../lib/models/DiscordRoleGrants";
@@ -49,6 +57,7 @@ import WhiteboardEdges from "../../lib/models/WhiteboardEdges";
 import WhiteboardNodes from "../../lib/models/WhiteboardNodes";
 import Whiteboards from "../../lib/models/Whiteboards";
 import WhiteboardVersions from "../../lib/models/WhiteboardVersions";
+import { userAvatarKey } from "../../lib/s3";
 import { AllModels } from "../../lib/typedModel/Model";
 import addUsersToDiscordRole from "../addUsersToDiscordRole";
 import { ensureHuntFolderPermission } from "../gdrive";
@@ -139,6 +148,68 @@ type FKUpdateFn = (
   targetUser: string,
   signal: AbortSignal,
 ) => Promise<void>;
+// Shared helper for collections that store ChatMessageContent (ChatMessages and
+// ChatMessageRevisions). Walks matching documents in a single pass to update
+// createdBy, updatedBy, mentions in content.children, and for ChatMessages
+// sender and comment.resolvedBy,
+// since none of these are indexed, so separate updateMany calls would each
+// do a full collection scan. Instead, scan once and issue targeted updateOne
+// calls per matching document.
+async function updateChatCollectionUserFKs(
+  model: typeof ChatMessages | typeof ChatMessageRevisions,
+  source: string,
+  target: string,
+  signal: AbortSignal,
+) {
+  const raw = model.collection.rawCollection();
+  const orConditions: Record<string, unknown>[] = [
+    { createdBy: source },
+    { updatedBy: source },
+    {
+      "content.children": {
+        $elemMatch: { type: "mention", userId: source },
+      },
+    },
+  ];
+  if (model === ChatMessages) {
+    orConditions.unshift({ sender: source }, { "comment.resolvedBy": source });
+  }
+
+  for await (const msg of raw.find({ $or: orConditions })) {
+    signal.throwIfAborted();
+
+    const $set: Record<string, string> = {};
+    if (model === ChatMessages && (msg as ChatMessageType).sender === source) {
+      $set.sender = target;
+    }
+    if (msg.createdBy === source) $set.createdBy = target;
+    if (msg.updatedBy === source) $set.updatedBy = target;
+    if (
+      model === ChatMessages &&
+      (msg as ChatMessageType).comment?.resolvedBy === source
+    ) {
+      $set["comment.resolvedBy"] = target;
+    }
+    if (Object.keys($set).length > 0) {
+      await raw.updateOne({ _id: msg._id }, { $set });
+    }
+
+    const hasMention = msg.content?.children?.some(
+      (child) =>
+        "type" in child && child.type === "mention" && child.userId === source,
+    );
+    if (hasMention) {
+      await raw.updateOne(
+        { _id: msg._id },
+        { $set: { "content.children.$[elem].userId": target } },
+        {
+          arrayFilters: [{ "elem.type": "mention", "elem.userId": source }],
+        },
+      );
+    }
+  }
+}
+
 const ADDITIONAL_FK_UPDATES = new Map<{ name: string }, FKUpdateFn>([
   [
     Jobs,
@@ -150,57 +221,14 @@ const ADDITIONAL_FK_UPDATES = new Map<{ name: string }, FKUpdateFn>([
     },
   ],
   [
+    ChatMessageRevisions,
+    (source, target, signal) =>
+      updateChatCollectionUserFKs(ChatMessageRevisions, source, target, signal),
+  ],
+  [
     ChatMessages,
-    async (source, target, signal) => {
-      // Single-pass cursor walk: none of sender, createdBy, updatedBy,
-      // comment.resolvedBy or content.children.userId are indexed on their
-      // own on ChatMessages, so separate updateMany calls would each do a
-      // full collection scan. Instead, scan once and issue targeted updateOne
-      // calls per matching document.
-      const raw = ChatMessages.collection.rawCollection();
-      for await (const msg of raw.find({
-        $or: [
-          { sender: source },
-          { createdBy: source },
-          { updatedBy: source },
-          { "comment.resolvedBy": source },
-          {
-            "content.children": {
-              $elemMatch: { type: "mention", userId: source },
-            },
-          },
-        ],
-      })) {
-        signal.throwIfAborted();
-
-        const $set: Record<string, string> = {};
-        if (msg.sender === source) $set.sender = target;
-        if (msg.createdBy === source) $set.createdBy = target;
-        if (msg.updatedBy === source) $set.updatedBy = target;
-        if (msg.comment?.resolvedBy === source) {
-          $set["comment.resolvedBy"] = target;
-        }
-        if (Object.keys($set).length > 0) {
-          await raw.updateOne({ _id: msg._id }, { $set });
-        }
-
-        const hasMention = msg.content?.children?.some(
-          (child) =>
-            "type" in child &&
-            child.type === "mention" &&
-            child.userId === source,
-        );
-        if (hasMention) {
-          await raw.updateOne(
-            { _id: msg._id },
-            { $set: { "content.children.$[elem].userId": target } },
-            {
-              arrayFilters: [{ "elem.type": "mention", "elem.userId": source }],
-            },
-          );
-        }
-      }
-    },
+    (source, target, signal) =>
+      updateChatCollectionUserFKs(ChatMessages, source, target, signal),
   ],
   [
     ChatNotifications,
@@ -801,6 +829,36 @@ defineJob(mergeUsers, {
         { $set: { displayName: source.displayName } },
       );
     }
+    if (source.customAvatar) {
+      const targetUserDoc = await MeteorUsers.findOneAsync(targetUser);
+      if (!targetUserDoc?.customAvatar) {
+        const s3BucketSettings = await Settings.findOneAsync({
+          name: "s3.image_bucket",
+        });
+        if (s3BucketSettings?.value) {
+          try {
+            const s3 = new S3Client({
+              region: s3BucketSettings.value.bucketRegion,
+            });
+            await s3.send(
+              new CopyObjectCommand({
+                Bucket: s3BucketSettings.value.bucketName,
+                CopySource: `${s3BucketSettings.value.bucketName}/${userAvatarKey(sourceUser, source.customAvatar)}`,
+                Key: userAvatarKey(targetUser, source.customAvatar),
+              }),
+            );
+            await MeteorUsers.updateAsync(
+              { _id: targetUser, customAvatar: { $exists: false } },
+              { $set: { customAvatar: source.customAvatar } },
+            );
+          } catch (err) {
+            Logger.warn("Failed to copy avatar in S3 during user merge", {
+              error: err,
+            });
+          }
+        }
+      }
+    }
 
     // Discord OAuth credentials (access token, refresh token, etc.)
     const discordServiceData = source.services?.discord;
@@ -905,6 +963,33 @@ defineJob(mergeUsers, {
     });
 
     // Finalize — delete source user and mark complete.
+    if (source.customAvatar) {
+      const s3BucketSettings = await Settings.findOneAsync({
+        name: "s3.image_bucket",
+      });
+      if (s3BucketSettings?.value) {
+        try {
+          const s3 = new S3Client({
+            region: s3BucketSettings.value.bucketRegion,
+          });
+          await s3.send(
+            new DeleteObjectCommand({
+              Bucket: s3BucketSettings.value.bucketName,
+              Key: userAvatarKey(sourceUser, source.customAvatar),
+            }),
+          );
+        } catch (e) {
+          Logger.warn(
+            "Failed to delete source user avatar from S3 during merge",
+            {
+              sourceUser,
+              error: e,
+            },
+          );
+        }
+      }
+    }
+
     await MeteorUsers.removeAsync(sourceUser);
     await MergeOperations.updateAsync(moId, {
       $set: { completedAt: new Date() },

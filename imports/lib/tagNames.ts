@@ -13,20 +13,21 @@ export function normalizeTagName(name: string): string {
 // edit took off and plus the ones it put on, going by the list it started
 // from (before) and the one it ended with (after). Names match loosely, as
 // above, and ignoring case.
+const tagKey = (name: string) => normalizeTagName(name).toLowerCase();
+
 export function tagsAfterEdit(
   live: readonly string[],
   before: readonly string[],
   after: readonly string[],
 ): string[] {
-  const key = (name: string) => normalizeTagName(name).toLowerCase();
-  const beforeKeys = new Set(before.map(key));
-  const afterKeys = new Set(after.map(key));
+  const beforeKeys = new Set(before.map(tagKey));
+  const afterKeys = new Set(after.map(tagKey));
   const kept = live.filter(
-    (name) => afterKeys.has(key(name)) || !beforeKeys.has(key(name)),
+    (name) => afterKeys.has(tagKey(name)) || !beforeKeys.has(tagKey(name)),
   );
-  const keptKeys = new Set(kept.map(key));
+  const keptKeys = new Set(kept.map(tagKey));
   const added = after.filter(
-    (name) => !beforeKeys.has(key(name)) && !keptKeys.has(key(name)),
+    (name) => !beforeKeys.has(tagKey(name)) && !keptKeys.has(tagKey(name)),
   );
   return [...kept, ...added];
 }

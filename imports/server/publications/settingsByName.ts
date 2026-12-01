@@ -21,6 +21,8 @@ definePublication(settingsByName, {
     // projection, as in settingsAll)
     return Settings.find(
       { name: name as any },
+      // A projection would get deleted: 1 added and Mongo won't mix the two
+      // oxlint-disable-next-line typescript/no-deprecated
       { fields: { "value.secret": 0 } },
     );
   },

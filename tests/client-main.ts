@@ -16,6 +16,7 @@ import "./unit/imports/lib/matchPuzzles";
 import "./unit/imports/lib/permission_stubs";
 import "./unit/imports/lib/planTagSynonymApply";
 import "./unit/imports/lib/presenceStatus";
+import "./unit/imports/lib/inferPuzzleTitle";
 import "./unit/imports/lib/puzzle-sort-and-group";
 import "./unit/imports/lib/puzzleTagStatus";
 import "./unit/imports/lib/puzzleUrl";
@@ -96,6 +97,7 @@ import "./unit/imports/client/whiteboardInkNode";
 import "./unit/imports/client/whiteboardShapeNode";
 import "./unit/imports/client/whiteboardSearch";
 import "./unit/imports/client/whiteboardTouch";
+import "./unit/imports/methods/TypedMethod";
 
 import "./acceptance/authentication";
 import "./acceptance/board";

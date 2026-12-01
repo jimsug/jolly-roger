@@ -46,6 +46,12 @@ declare module "meteor/meteor" {
       // person: kept off profile lists and member counts
       serviceAccount?: boolean;
       mergedInto?: string;
+      /**
+       * The filename of the user's custom avatar stored in S3, formatted as `<contenthash>.jpeg` (where `<contenthash>`
+       * is the hex-encoded SHA-256 hash of the image data). The full S3 object key is
+       * `users/${user._id}/${user.customAvatar}`.
+       */
+      customAvatar?: string;
     }
   }
 }
@@ -86,6 +92,10 @@ export const User = z.object({
   boardCommentNotifications: z.boolean().optional(),
   serviceAccount: z.boolean().optional(),
   mergedInto: foreignKey.optional(),
+  customAvatar: z
+    .string()
+    .regex(/^[a-f0-9]{64}\.jpeg$/)
+    .optional(),
 });
 validateSchema(User);
 
@@ -117,4 +127,5 @@ export type ProfileFields =
   | "googleAccount"
   | "discordAccount"
   | "phoneNumber"
-  | "dingwords";
+  | "dingwords"
+  | "customAvatar";

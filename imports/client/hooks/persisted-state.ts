@@ -437,6 +437,13 @@ export const useWhiteboardCommentsSeen = (boardId: string) => {
   );
 };
 
+export const useAddPuzzleLastSelectedHuntId = () => {
+  return useLocalStorage<string | undefined>(
+    "addPuzzleLastSelectedHuntId",
+    undefined,
+  );
+};
+
 const ADD_PUZZLE_RECENT_TAGS_LIMIT = 10;
 
 const NO_RECENT_TAGS: Record<string /* huntId */, string[]> = {};

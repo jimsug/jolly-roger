@@ -1,6 +1,7 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import isReaction from "../../lib/isReaction";
+import ChatMessageRevisions from "../../lib/models/ChatMessageRevisions";
 import ChatMessages from "../../lib/models/ChatMessages";
 import nodeIsText from "../../lib/nodeIsText";
 import editChatMessage from "../../methods/editChatMessage";
@@ -72,9 +73,18 @@ defineMethod(editChatMessage, {
     // mentions and thread replies don't notify again. Only the content and
     // when it changed are written, so a reply, pin or comment pin stays as
     // it is. A delete that lands first wins.
-    await ChatMessages.updateAsync(
+    const updated = await ChatMessages.updateAsync(
       { _id: messageId, deletedAt: { $exists: false } },
       { $set: { content: contentObj, editedAt: new Date() } },
     );
+    // Keep what it said before, as upstream does. Not on delete: a delete
+    // empties the message so its words don't linger.
+    if (updated > 0) {
+      await ChatMessageRevisions.insertAsync({
+        chatMessage: message._id,
+        hunt: message.hunt,
+        content: message.content,
+      });
+    }
   },
 });

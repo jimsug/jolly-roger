@@ -2,8 +2,12 @@ import { Meteor } from "meteor/meteor";
 import { OAuth } from "meteor/oauth";
 import { useTracker } from "meteor/react-meteor-data";
 import { ServiceConfiguration } from "meteor/service-configuration";
+import { faBookmark } from "@fortawesome/free-solid-svg-icons/faBookmark";
+import { faPencil } from "@fortawesome/free-solid-svg-icons/faPencil";
+import { faSpinner } from "@fortawesome/free-solid-svg-icons/faSpinner";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type React from "react";
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Badge from "react-bootstrap/Badge";
 import Button from "react-bootstrap/Button";
@@ -17,18 +21,24 @@ import FormText from "react-bootstrap/FormText";
 import ListGroup from "react-bootstrap/ListGroup";
 import ListGroupItem from "react-bootstrap/ListGroupItem";
 import { Trans, useTranslation } from "react-i18next";
+import styled from "styled-components";
 import Flags from "../../Flags";
 import { formatDiscordName } from "../../lib/discord";
 import type { APIKeyType } from "../../lib/models/APIKeys";
+import { userMayWritePuzzlesForAnyHunt } from "../../lib/permission_stubs";
 import addUserAccountEmail from "../../methods/addUserAccountEmail";
 import createAPIKey from "../../methods/createAPIKey";
 import linkUserDiscordAccount from "../../methods/linkUserDiscordAccount";
 import makeUserEmailPrimary from "../../methods/makeUserEmailPrimary";
+import removeCustomAvatar from "../../methods/removeCustomAvatar";
 import removeUserAccountEmail from "../../methods/removeUserAccountEmail";
 import sendUserVerificationEmail from "../../methods/sendUserVerificationEmail";
 import unlinkUserDiscordAccount from "../../methods/unlinkUserDiscordAccount";
 import updateProfile from "../../methods/updateProfile";
+import uploadCustomAvatar from "../../methods/uploadCustomAvatar";
+import { processAvatarFile } from "../avatarUtils";
 import { requestDiscordCredential } from "../discord";
+import useS3ImageBucketConfigured from "../hooks/useS3ImageBucketConfigured";
 import useTeamName from "../hooks/useTeamName";
 import ActionButtonRow from "./ActionButtonRow";
 import APIKeysTable from "./APIKeysTable";
@@ -384,6 +394,212 @@ const APIKeysSection = ({ apiKeys }: { apiKeys?: APIKeyType[] }) => {
   );
 };
 
+const AvatarButton = styled.button<{ $interactive: boolean }>`
+  position: relative;
+  display: inline-block;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: ${({ $interactive }) => ($interactive ? "pointer" : "default")};
+  line-height: 0;
+
+  &:hover .avatar-overlay,
+  &:focus-visible .avatar-overlay {
+    opacity: ${({ $interactive }) => ($interactive ? 1 : 0)};
+  }
+`;
+
+const AvatarOverlay = styled.div<{ $visible?: boolean }>`
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgb(0 0 0 / 45%);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  opacity: ${({ $visible }) => ($visible ? 1 : 0)};
+  transition: opacity 0.15s ease-in-out;
+  pointer-events: none;
+`;
+
+const AvatarSection = ({ initialUser }: { initialUser: Meteor.User }) => {
+  const user = useTracker(() => Meteor.user() ?? initialUser, [initialUser]);
+  const { configured: s3Configured } = useS3ImageBucketConfigured();
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | undefined>(undefined);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { t } = useTranslation();
+
+  const onUploadClick = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const onFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setUploading(true);
+    setError(undefined);
+    void (async () => {
+      try {
+        const data = await processAvatarFile(file);
+        await uploadCustomAvatar.callPromise({ data, mimeType: "image/jpeg" });
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to upload avatar",
+        );
+      } finally {
+        setUploading(false);
+      }
+    })();
+  }, []);
+
+  const onRemove = useCallback(() => {
+    setUploading(true);
+    setError(undefined);
+    void (async () => {
+      try {
+        await removeCustomAvatar.callPromise();
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to remove avatar",
+        );
+      } finally {
+        setUploading(false);
+      }
+    })();
+  }, []);
+
+  return (
+    <div className="mb-3">
+      {error && (
+        <Alert variant="danger" dismissible onClose={() => setError(undefined)}>
+          {error}
+        </Alert>
+      )}
+      <div className="d-flex align-items-center">
+        {s3Configured ? (
+          <>
+            <input
+              type="file"
+              ref={fileInputRef}
+              style={{ display: "none" }}
+              accept="image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp,image/svg+xml,.png,.jpg,.jpeg,.gif,.webp,.avif,.bmp,.svg"
+              onChange={onFileChange}
+            />
+            <AvatarButton
+              type="button"
+              $interactive={!uploading}
+              onClick={uploading ? undefined : onUploadClick}
+              disabled={uploading}
+              aria-label={t("profile.avatar.upload", "Change avatar")}
+              title={t("profile.avatar.upload", "Change avatar")}
+            >
+              <Avatar {...user} size={64} />
+              <AvatarOverlay className="avatar-overlay" $visible={uploading}>
+                {uploading ? (
+                  <FontAwesomeIcon icon={faSpinner} spin />
+                ) : (
+                  <FontAwesomeIcon icon={faPencil} />
+                )}
+              </AvatarOverlay>
+            </AvatarButton>
+            {user.customAvatar && (
+              <div className="ms-3">
+                <Button
+                  variant="outline-danger"
+                  size="sm"
+                  onClick={onRemove}
+                  disabled={uploading}
+                >
+                  {t("profile.avatar.remove", "Remove custom avatar")}
+                </Button>
+              </div>
+            )}
+          </>
+        ) : (
+          <Avatar {...user} size={64} />
+        )}
+      </div>
+    </div>
+  );
+};
+
+const BookmarkletSection = () => {
+  const { t } = useTranslation();
+  const canUseBookmarklet = useTracker(() => {
+    return userMayWritePuzzlesForAnyHunt(Meteor.user());
+  }, []);
+
+  const bookmarkletHref = useMemo(() => {
+    const targetUrl = Meteor.absoluteUrl("/hunts/addpuzzle");
+    const code = `
+      (function () {
+        const title = encodeURIComponent(document.title);
+        const url = encodeURIComponent(window.location.href);
+        const target = "${targetUrl}?popup=1&url=" + url + "&title=" + title;
+        window.open(target, "jr_addpuzzle", "width=550,height=700,scrollbars=yes");
+      })();
+    `;
+    return `javascript:${encodeURIComponent(code)}`;
+  }, []);
+
+  // React blocks javascript: URLs in href attributes as a security precaution.
+  // We set the href directly on the DOM element via a ref callback to bypass this.
+  const setLinkRef = useCallback(
+    (node: HTMLAnchorElement | null) => {
+      if (node) {
+        node.setAttribute("href", bookmarkletHref);
+      }
+    },
+    [bookmarkletHref],
+  );
+
+  const preventClick = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>) => e.preventDefault(),
+    [],
+  );
+
+  if (!canUseBookmarklet) {
+    return null;
+  }
+
+  return (
+    <section className="mb-4">
+      <h3>{t("profile.bookmarklet.title", "Add Puzzle Bookmarklet")}</h3>
+      <p>
+        {t(
+          "profile.bookmarklet.help",
+          "Drag this button to your bookmarks bar. When viewing a puzzle on an external site, click the bookmarklet to quickly add it to Jolly Roger with the title and URL prepopulated.",
+        )}
+      </p>
+      <div>
+        {/* The href is set via ref callback to bypass React's javascript: URL blocking.
+            We keep href="#" here so the <a> is valid for a11y linting. */}
+        {/* oxlint-disable-next-line jsx-a11y/anchor-is-valid -- must be an <a> with href for bookmarklet drag-to-bookmarks-bar; onClick only prevents in-page navigation */}
+        <a
+          ref={setLinkRef}
+          href="#"
+          className="btn btn-outline-primary"
+          onClick={preventClick}
+          title={t(
+            "profile.bookmarklet.dragHelp",
+            "Drag me to your bookmarks bar!",
+          )}
+        >
+          <FontAwesomeIcon icon={faBookmark} className="me-2" />
+          {t("profile.bookmarklet.button", "+ Jolly Roger Puzzle")}
+        </a>
+      </div>
+    </section>
+  );
+};
+
 const OwnProfilePage = ({
   initialUser,
   apiKeys,
@@ -514,7 +730,7 @@ const OwnProfilePage = ({
         </Alert>
       ) : null}
       <h1>{t("profile.ownProfileTitle", "Account information")}</h1>
-      <Avatar {...initialUser} size={64} />
+      <AvatarSection initialUser={initialUser} />
       <EmailSection user={initialUser} />
 
       <GoogleLinkBlock user={initialUser} />
@@ -694,6 +910,7 @@ const OwnProfilePage = ({
 
       <section className="mt-3">
         <h2>{t("profile.advanced", "Advanced")}</h2>
+        <BookmarkletSection />
         <APIKeysSection apiKeys={apiKeys} />
       </section>
     </Container>

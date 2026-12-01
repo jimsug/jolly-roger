@@ -474,16 +474,12 @@ const PuzzleListView = ({
   // With the filter narrowed down to one puzzle, Enter opens it
   const singleMatch =
     retainedPuzzles.length === 1 ? retainedPuzzles[0] : undefined;
-  const onSearchKeyDown: NonNullable<FormControlProps["onKeyDown"]> =
-    useCallback(
-      (e) => {
-        if (e.key === "Enter" && singleMatch) {
-          e.preventDefault();
-          void navigate(`/hunts/${huntId}/puzzles/${singleMatch._id}`);
-        }
-      },
-      [singleMatch, navigate, huntId],
-    );
+  const onSearchKeyDown: NonNullable<FormControlProps["onKeyDown"]> = (e) => {
+    if (e.key === "Enter" && singleMatch) {
+      e.preventDefault();
+      void navigate(`/hunts/${huntId}/puzzles/${singleMatch._id}`);
+    }
+  };
   const onSearchFocus = useCallback(() => {
     setSearchFocused(true);
   }, []);

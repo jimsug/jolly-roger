@@ -13,6 +13,10 @@ if (dsn) {
     tracesSampleRate: Meteor.isProduction ? 0.1 : 1,
     release: Meteor.gitCommitHash,
     environment: Meteor.isDevelopment ? "development" : "production",
+    // Deprecated for dataCollection, but dataCollection's defaults collect
+    // cookies, headers and bodies. Keep this until the options are moved over
+    // category by category.
+    // oxlint-disable-next-line typescript/no-deprecated
     sendDefaultPii: false,
     integrations: [
       // A request body can be anything a page sent. Over SockJS's polling

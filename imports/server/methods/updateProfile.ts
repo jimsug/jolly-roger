@@ -66,7 +66,7 @@ defineMethod(updateProfile, {
       // making enrollment resilient to method retries on connection drops.
       const user = await MeteorUsers.findOneAsync(
         { "services.password.enroll.token": enrollmentToken },
-        { fields: { _id: 1 } },
+        { projection: { _id: 1 } },
       );
       if (!user) {
         throw new Meteor.Error(403, "Token expired");
@@ -77,7 +77,7 @@ defineMethod(updateProfile, {
       userId = this.userId;
     }
 
-    if (!displayName || displayName.match(/^\s/)) {
+    if (!displayName || /^\s/.test(displayName)) {
       throw new Meteor.Error(
         400,
         "Display name is required and cannot begin with whitespace",

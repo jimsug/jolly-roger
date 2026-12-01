@@ -3,9 +3,13 @@ import { Meteor } from "meteor/meteor";
 import Logger from "../Logger";
 import ignoringDuplicateKeyErrors from "./ignoringDuplicateKeyErrors";
 import LatestDeploymentTimestamps from "./models/LatestDeploymentTimestamps";
-import { markStartupComplete } from "./startupComplete";
 
 export const hooks = new Set<() => Promise<void>>();
+
+const startupHooks = Promise.withResolvers<void>();
+// Resolves once the startup hooks below have run to completion (or been
+// skipped). Tests await this to keep from racing the setup they perform.
+export const startupHooksComplete = startupHooks.promise;
 
 // runIfLatestBuild registers a hook which runs on server startup, but only if
 // this is the most recent build timestamp that we've observed (otherwise the
@@ -56,6 +60,6 @@ Meteor.startup(async () => {
       );
     }
   } finally {
-    markStartupComplete();
+    startupHooks.resolve();
   }
 });

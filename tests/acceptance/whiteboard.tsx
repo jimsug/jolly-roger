@@ -500,6 +500,9 @@ if (Meteor.isClient) {
       .stub(window, "matchMedia")
       .callsFake((query: string) => {
         if (!/m(in|ax)-width/.test(query)) return realMatchMedia(query);
+        // The cast keeps addListener and removeListener, which are deprecated
+        // but still called, from tripping no-deprecated
+        // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
         return {
           matches: phone !== query.includes("min-width"),
           media: query,
@@ -534,7 +537,9 @@ if (Meteor.isClient) {
     const previous = window.matchMedia;
     window.matchMedia = (query: string) =>
       query === "(pointer: coarse)"
-        ? ({
+        ? // As in simulatePhone, the cast keeps the deprecated members quiet
+          // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
+          ({
             matches: true,
             media: query,
             onchange: null,

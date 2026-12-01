@@ -76,7 +76,6 @@ EOF
 
 # Install app deps
 COPY package.json package-lock.json tsconfig.json /app/
-COPY eslint /app/eslint/
 RUN --mount=type=cache,target=/root/.npm <<'EOF'
 #!/bin/bash
 set -eux
@@ -106,6 +105,8 @@ FROM meteorenv AS build
 COPY --exclude=.git . /app
 ARG METEOR_GIT_COMMIT_HASH
 ENV METEOR_GIT_COMMIT_HASH=${METEOR_GIT_COMMIT_HASH}
+ARG SOURCE_REPOSITORY
+ENV SOURCE_REPOSITORY=${SOURCE_REPOSITORY}
 
 # Generate production build
 RUN --mount=type=cache,target=/app/.meteor/local/ <<'EOF'
@@ -115,7 +116,7 @@ set -o pipefail
 # meteor prints junk about running as root to stdout, so capture this over stderr *sigh*
 NODE_PATH=$(meteor node -e 'console.error(process.execPath);' 2>&1 1>/dev/null)
 export PATH="$(dirname "$NODE_PATH"):$PATH"
-meteor build --directory /built_app --server=http://localhost:3000
+meteor build --directory /built_app --server=http://localhost:3000 --platforms=web.browser
 EOF
 
 # Install server dependencies
@@ -137,6 +138,8 @@ FROM ubuntu:22.04 AS production
 
 ARG METEOR_GIT_COMMIT_HASH
 ENV METEOR_GIT_COMMIT_HASH=${METEOR_GIT_COMMIT_HASH}
+ARG SOURCE_REPOSITORY
+ENV SOURCE_REPOSITORY=${SOURCE_REPOSITORY}
 
 # Install runtime deps
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \

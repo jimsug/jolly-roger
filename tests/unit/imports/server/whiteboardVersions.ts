@@ -1892,7 +1892,7 @@ describe("whiteboard versions", function () {
         { boardId },
       );
     const cursor = await publish(member);
-    if (Array.isArray(cursor)) throw new Error("Published nothing");
+    if (Array.isArray(cursor)) throw new TypeError("Published nothing");
     const published = await cursor.fetchAsync();
     assert.lengthOf(published, 1);
     // without the hash

@@ -81,7 +81,7 @@ export type PuzzleModalFormHandle = {
 };
 
 const sortTagNames = (names: Iterable<string>) =>
-  [...new Set(names)].filter(Boolean).sort(compareTagNames);
+  [...new Set(names)].filter(Boolean).toSorted(compareTagNames);
 
 const PuzzleModalForm = ({
   huntId,

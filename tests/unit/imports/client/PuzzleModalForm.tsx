@@ -67,10 +67,12 @@ const renderForm = async (
   const { rerender } = render(form(editing));
   // Shows the puzzle as it is now, as when someone else changes it
   const updatePuzzle = (updated: PuzzleType) => rerender(form(updated));
-  const title = (await screen.findByLabelText("Title", undefined, {
-    timeout: 5000,
-  })) as HTMLInputElement;
-  const url = screen.getByLabelText("URL") as HTMLInputElement;
+  const title = await screen.findByLabelText<HTMLInputElement>(
+    "Title",
+    undefined,
+    { timeout: 5000 },
+  );
+  const url = screen.getByLabelText<HTMLInputElement>("URL");
   const changeUrl = (value: string) =>
     fireEvent.change(url, { target: { value } });
   return { title, changeUrl, updatePuzzle };

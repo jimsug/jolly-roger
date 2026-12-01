@@ -167,7 +167,7 @@ when a puzzle is renamed.
 Since the document is a core part of the Jolly Roger experience, clients can
 also call `ensureDocument` via the `ensurePuzzleDocument` Meteor method, which
 they call on loading a puzzle page. In order to prevent thundering herds of
-creation attempts, when creating a new puzzle, the document is created *before*
+creation attempts, when creating a new puzzle, the document is created _before_
 saving the puzzle to MongoDB, so that once clients discover the new puzzle, the
 document should already be present.
 
@@ -275,7 +275,7 @@ Drive resources:
 - Allow users to edit files for hunts they are a part of, even if they have not
   linked a Google account.
 - If possible, avoid users showing up as ["Anonymous
-  Animals"][anonymous animals] and attribute their write activity to them.
+Animals"][anonymous animals] and attribute their write activity to them.
 - Prevent users from being able to delete or move files (accidentally or
   otherwise).
 - Avoid various quotas and rate limits imposed by Google. This includes an
@@ -449,7 +449,7 @@ handler to serve a small detection page
 handler uses `Session.getTemporaryActiveUserKey()` to determine if Google can
 identify the accessing user from the HTTP request. While it's intended to be
 effectively a hash of the account that rolls over after some period of time, for
-our purposes we only care if it's empty or not. If it *is* empty, either the
+our purposes we only care if it's empty or not. If it _is_ empty, either the
 user isn't logged into Google in this browser, or something is preventing
 cookies from reaching Google's server (browser-level tracking protection, an
 extension stripping HTTP headers, etc.). Either way, the user would appear

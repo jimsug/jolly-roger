@@ -9,18 +9,20 @@ updates:
     ignore:
       # Keep this pinned to the version of Node that we're running
       - dependency-name: "@types/node"
-        versions: [">=23"]
+        versions: [ ">=23" ]
       # This has tight coupling to the version of SWC, which is provided by
       # Meteor. Assume we'll upgrade this when we take Meteor upgrades.
       - dependency-name: "@swc/plugin-styled-components"
-      # These four all need to stay compatible with the Meteor version.
+      # These all need to stay compatible with the Meteor version.
       # No currently-released Meteor version is compatible with the rspack
       # 2.0 series; Meteor will need to update to correctly consume these
       # deps as ES Modules
       - dependency-name: "@meteorjs/rspack"
-      - dependency-name: "@rspack/cli"
-      - dependency-name: "@rspack/core"
-      - dependency-name: "@rspack/plugin-react-refresh"
+      - dependency-name: "@rspack/*"
+      - dependency-name: "@rsbuild/*"
+        versions: [ ">=2" ]
+      - dependency-name: "@rsdoctor/*"
+        versions: [ ">=2" ]
       # Pinned to the version React Flow's download-image example uses, as
       # later releases broke that export. Recheck when the example moves on.
       - dependency-name: "html-to-image"
@@ -65,10 +67,6 @@ updates:
         patterns:
           - "oxlint"
           - "oxlint-tsgolint"
-      typescript-eslint:
-        patterns:
-          - "typescript-eslint"
-          - "@typescript-eslint/*"
   # The browser extension's own package
   - package-ecosystem: "npm"
     directory: "/extension"

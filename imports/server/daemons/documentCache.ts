@@ -5,7 +5,7 @@ import {
   replenishAllDocumentCaches,
 } from "../documentCache";
 import onExit from "../onExit";
-import { startupComplete } from "../startupComplete";
+import { startupHooksComplete } from "../runIfLatestBuild";
 
 function replenish() {
   replenishAllDocumentCaches().catch((error) => {
@@ -21,7 +21,7 @@ function replenish() {
 if (!Meteor.isTest && !Meteor.isAppTest) {
   Meteor.startup(async () => {
     // Schemas, indexes and migrations first
-    await startupComplete;
+    await startupHooksComplete;
     replenish();
     const handle = Meteor.setInterval(
       replenish,

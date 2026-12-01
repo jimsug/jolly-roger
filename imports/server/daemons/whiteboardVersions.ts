@@ -1,7 +1,7 @@
 import { Meteor } from "meteor/meteor";
 import Logger from "../../Logger";
 import onExit from "../onExit";
-import { startupComplete } from "../startupComplete";
+import { startupHooksComplete } from "../runIfLatestBuild";
 import { pruneWhiteboardVersions } from "../whiteboardVersions";
 
 // Thins every board's history (see versionsToPrune) once an hour. Every
@@ -36,7 +36,7 @@ function prune() {
 if (!Meteor.isTest && !Meteor.isAppTest) {
   Meteor.startup(async () => {
     // Schemas, indexes and migrations first
-    await startupComplete;
+    await startupHooksComplete;
     prune();
     const handle = Meteor.setInterval(prune, PRUNE_INTERVAL_MS);
     onExit(() => Meteor.clearInterval(handle));

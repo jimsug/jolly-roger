@@ -75,7 +75,7 @@ const CursorLayer = ({
   const zoom = useWhiteboardZoom();
   const theme = useTheme();
   const visible = useDocumentVisible();
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   // When each tab's pointer last moved, so idle ones can fade out. Tabs that
   // have gone are forgotten.
   const [lastMoved, setLastMoved] = useState(

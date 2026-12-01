@@ -33,6 +33,8 @@ Atlas](https://www.mongodb.com/atlas/database).
 You can configure development and production Jolly Roger servers with a number
 of environment variables.
 
+- `$BUGSNAG_API_KEY` - the API key for reporting errors to Bugsnag.
+
 - `$CLUSTER_WORKERS_COUNT` - server process count, `"auto"` for the machine's
   core count, 1 by default.
 
@@ -40,20 +42,25 @@ of environment variables.
   `smtps://` URL for sending email, mostly for user signup. If your server has a
   self-signed TLS certificate, add `?tls.rejectUnauthorized=false` to the URL.
 
+- `$MEDIASOUP_ANNOUNCED_IP` - the external IP address (or comma-separated list of
+  IPv4/IPv6 addresses) that Mediasoup should announce in ICE candidates for WebRTC
+  audio calls. If unset, the server attempts to auto-detect its public IP via DNS
+  reflection.
+
 - `$MONGO_URL` ([Meteor
-  core](https://docs.meteor.com/environment-variables#MONGO_URL)) - the [MongoDB
-  server](https://www.mongodb.com/) to use for storing Hunt and user data. This
+core](https://docs.meteor.com/environment-variables#MONGO_URL)) - the [MongoDB
+server](https://www.mongodb.com/) to use for storing Hunt and user data. This
   can be a server you run, or a server hosted on something like [MongoDB
-  Atlas](https://www.mongodb.com/atlas/database). In development, a mini local
+Atlas](https://www.mongodb.com/atlas/database). In development, a mini local
   MongoDB instance is set up for you.
 
 - `$MONGO_OPLOG_URL` ([Meteor
-  core](https://docs.meteor.com/environment-variables#MONGO_OPLOG_URL)) - the
+core](https://docs.meteor.com/environment-variables#MONGO_OPLOG_URL)) - the
   [MongoDB operations log
-  server](https://www.mongodb.com/docs/manual/core/replica-set-oplog/) to use
+server](https://www.mongodb.com/docs/manual/core/replica-set-oplog/) to use
   for change monitoring. Strongly recommended for production, not needed for
   development. Requires the server to be a [replica
-  set](https://www.mongodb.com/docs/manual/replication/) (can be size 1).
+set](https://www.mongodb.com/docs/manual/replication/) (can be size 1).
   Typically this is the `$MONGO_URL` with `/local` replacing the Jolly Roger
   database name.
 
@@ -62,7 +69,7 @@ of environment variables.
   `--port=XXXX` instead.
 
 - `$ROOT_URL` ([Meteor
-  core](https://docs.meteor.com/environment-variables#ROOT_URL)) - the base URL
+core](https://docs.meteor.com/environment-variables#ROOT_URL)) - the base URL
   used to access your server. Not needed for dev servers.
 
 - `$SENTRY_DSN` - a [Sentry](https://sentry.io/) DSN to report server and
@@ -74,9 +81,13 @@ of environment variables.
   anything is sent, tokens in account and invitation links, Google document
   ids, SockJS session ids, the page URL the browser extension and bookmarklet
   pass in `url=`, client IP addresses and logged DDP messages are filtered out.
+- `$SOURCE_REPOSITORY` - the repository URL (e.g. `https://github.com/myteam/jolly-roger`)
+  reported to Bugsnag for linking releases and errors to source code. Set
+  automatically by GitHub Actions Docker builds from `github.repository`. Defaults
+  to `https://github.com/deathandmayhem/jolly-roger`.
 
 - `$TURN_SERVER` - the URL of a [TURN
-  server](https://webrtc.org/getting-started/turn-server) for robust audio chat
+server](https://webrtc.org/getting-started/turn-server) for robust audio chat
   connectivity. To list several URLs, separate them with commas (e.g.
   `turn:turn.example.com:80,turn:turn.example.com:443?transport=tcp`).
 

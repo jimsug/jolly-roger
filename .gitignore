@@ -3,6 +3,7 @@ npm-debug.log
 jsconfig.json
 .vscode/launch.json
 .swc
+*.tsbuildinfo
 
 # Meteor Modern-Tools build context directories
 _build
@@ -13,3 +14,6 @@ _build
 # Browser extension build output
 extension/dist
 extension/tmp
+# Meteor Modern-Tools build context directories
+*/build-assets*
+*/build-chunks*

@@ -57,6 +57,7 @@ interface ViewerSubscriber {
   user: string;
   name: string | undefined;
   discordAccount: DiscordAccountType | undefined;
+  customAvatar: string | undefined;
   tab: string | undefined;
   // Viewers only; callers get no dot
   status?: ViewerStatus;
@@ -93,6 +94,7 @@ const ViewerPersonBox = ({
   user,
   name,
   discordAccount,
+  customAvatar,
   children,
   status,
   popperBoundaryRef,
@@ -134,6 +136,7 @@ const ViewerPersonBox = ({
           _id={user}
           displayName={name}
           discordAccount={discordAccount}
+          customAvatar={customAvatar}
           size={44}
         />
         {children}
@@ -265,6 +268,7 @@ const ChatPeople = ({
         user: user._id,
         name: user.displayName,
         discordAccount: user.discordAccount,
+        customAvatar: user.customAvatar,
         tab: p.tab,
       });
       rtcViewerIndex[user._id] = true;
@@ -286,6 +290,7 @@ const ChatPeople = ({
         user: s.user,
         name: user.displayName,
         discordAccount: user.discordAccount,
+        customAvatar: user.customAvatar,
         tab: undefined,
         status: viewerStatus(s, now),
       });
@@ -433,7 +438,7 @@ const ChatPeople = ({
       case CallJoinState.STREAM_ERROR:
         return <div>{`ERROR GETTING MIC: ${callState.error?.message}`}</div>;
       default:
-        // Unreachable.  TypeScript knows this, but eslint doesn't.
+        // Unreachable.  TypeScript knows this, but oxlint doesn't.
         return <div />;
     }
   })();

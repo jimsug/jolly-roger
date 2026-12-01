@@ -15,6 +15,7 @@ import BlobMappings from "../../lib/models/BlobMappings";
 import BookmarkNotifications from "../../lib/models/BookmarkNotifications";
 import Bookmarks from "../../lib/models/Bookmarks";
 import CallActivities from "../../lib/models/CallActivities";
+import ChatMessageRevisions from "../../lib/models/ChatMessageRevisions";
 import ChatMessages from "../../lib/models/ChatMessages";
 import ChatNotifications from "../../lib/models/ChatNotifications";
 import DiscordCache from "../../lib/models/DiscordCache";
@@ -82,6 +83,7 @@ const COLLECTIONS_TO_PURGE = [
   ChatNotifications,
   PuzzleNotifications,
   PuzzleInterests,
+  ChatMessageRevisions,
   ChatMessages,
   Peers,
   Rooms,

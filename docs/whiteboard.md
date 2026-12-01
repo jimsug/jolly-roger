@@ -296,12 +296,12 @@ Everything the board allows comes from one pure helper, `whiteboardAccess` in
 the client's toolbar and the comment panel all call it, so they can't
 disagree. It returns one of four levels, checked in this order:
 
-| Condition | Access | Reason |
-|---|---|---|
-| no user or hunt, or the user isn't in the hunt | `none` | |
-| the hunt is archived | `view` | `archived` |
-| the board's edit policy leaves the user out | `comment` | the policy |
-| otherwise | `edit` | |
+| Condition                                      | Access    | Reason     |
+| ---------------------------------------------- | --------- | ---------- |
+| no user or hunt, or the user isn't in the hunt | `none`    |            |
+| the hunt is archived                           | `view`    | `archived` |
+| the board's edit policy leaves the user out    | `comment` | the policy |
+| otherwise                                      | `edit`    |            |
 
 `edit` includes commenting, and `comment` includes viewing. Admins pass every
 policy, but like everyone else they have to be in the hunt: every whiteboard
@@ -887,33 +887,33 @@ browser's own. Each tool's tooltip shows its key. All but the clipboard's
 keys are `useBoardKeys` (`imports/client/hooks/`), whose listeners are
 registered once and read what the canvas last rendered.
 
-| Key | Does | Needs |
-|---|---|---|
-| V | Select and move | edit |
-| P | Pen | edit |
-| E | Eraser | edit |
-| L | Line | edit |
-| S | Sticky note | edit |
-| T | Text | edit |
-| F | Frame | edit |
-| R | Shape, a rectangle or an ellipse as picked beside it (see Shapes) | edit |
-| C | Comment | comment |
-| N | Go to the next comment thread with something unread (see Comments) | |
-| 1, 2, 3, 4 | Thin, medium or thick pen, or the highlighter (see Ink) | edit |
-| Ctrl+A (Cmd+A on a Mac) | Select everything but frames (a selected frame carries its contents anyway) and no lines, switching to Select | edit |
-| Escape | Close an open Feeders popover, then an open comment thread, then the Comments list, then leave a preview, then close History or the Outline; with none of those open, drop a comment being started, a line being drawn, a click-to-connect line or an erase, and go back to Select | |
-| / or Ctrl+F (Cmd+F) | Jump to the search field (see Search) | |
-| Delete or Backspace | Delete the selection, leaving out anything locked (see Locks) | edit |
-| Ctrl+C (Cmd+C) | Copy the selection (see Copy, paste and duplicate), unless some text on the page is selected | edit |
-| Ctrl+V (Cmd+V) | Paste a copy from a board, text or an image, at the pointer or the middle of the screen | edit |
-| Ctrl+D (Cmd+D) | Duplicate the selection and select the copy, only with the Select tool; with nothing selected or another tool it's the browser's own | edit |
-| Ctrl+L (Cmd+L) | Lock the selection, or unlock it if it's all locked (see Locks), only with the Select tool; with nothing selected or another tool it's the browser's own | edit |
-| Arrow keys | Move the selection 5 units, 20 with Shift; it joins or leaves a frame as a drop would | edit |
-| Enter | Start editing a focused sticky note or text box, unless someone else is typing in it | edit |
-| Ctrl+Z (Cmd+Z) | Undo your own last edit from this visit (see Undo and redo) | edit |
-| Ctrl+Shift+Z (Cmd+Shift+Z) or Ctrl+Y | Redo the last edit undone | edit |
-| Space (held) | Pan while a drawing tool is picked | |
-| Shift (while drawing a line) | Snap a free end to 15° steps | |
+| Key                                  | Does                                                                                                                                                                                                                                                                               | Needs   |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| V                                    | Select and move                                                                                                                                                                                                                                                                    | edit    |
+| P                                    | Pen                                                                                                                                                                                                                                                                                | edit    |
+| E                                    | Eraser                                                                                                                                                                                                                                                                             | edit    |
+| L                                    | Line                                                                                                                                                                                                                                                                               | edit    |
+| S                                    | Sticky note                                                                                                                                                                                                                                                                        | edit    |
+| T                                    | Text                                                                                                                                                                                                                                                                               | edit    |
+| F                                    | Frame                                                                                                                                                                                                                                                                              | edit    |
+| R                                    | Shape, a rectangle or an ellipse as picked beside it (see Shapes)                                                                                                                                                                                                                  | edit    |
+| C                                    | Comment                                                                                                                                                                                                                                                                            | comment |
+| N                                    | Go to the next comment thread with something unread (see Comments)                                                                                                                                                                                                                 |         |
+| 1, 2, 3, 4                           | Thin, medium or thick pen, or the highlighter (see Ink)                                                                                                                                                                                                                            | edit    |
+| Ctrl+A (Cmd+A on a Mac)              | Select everything but frames (a selected frame carries its contents anyway) and no lines, switching to Select                                                                                                                                                                      | edit    |
+| Escape                               | Close an open Feeders popover, then an open comment thread, then the Comments list, then leave a preview, then close History or the Outline; with none of those open, drop a comment being started, a line being drawn, a click-to-connect line or an erase, and go back to Select |         |
+| / or Ctrl+F (Cmd+F)                  | Jump to the search field (see Search)                                                                                                                                                                                                                                              |         |
+| Delete or Backspace                  | Delete the selection, leaving out anything locked (see Locks)                                                                                                                                                                                                                      | edit    |
+| Ctrl+C (Cmd+C)                       | Copy the selection (see Copy, paste and duplicate), unless some text on the page is selected                                                                                                                                                                                       | edit    |
+| Ctrl+V (Cmd+V)                       | Paste a copy from a board, text or an image, at the pointer or the middle of the screen                                                                                                                                                                                            | edit    |
+| Ctrl+D (Cmd+D)                       | Duplicate the selection and select the copy, only with the Select tool; with nothing selected or another tool it's the browser's own                                                                                                                                               | edit    |
+| Ctrl+L (Cmd+L)                       | Lock the selection, or unlock it if it's all locked (see Locks), only with the Select tool; with nothing selected or another tool it's the browser's own                                                                                                                           | edit    |
+| Arrow keys                           | Move the selection 5 units, 20 with Shift; it joins or leaves a frame as a drop would                                                                                                                                                                                              | edit    |
+| Enter                                | Start editing a focused sticky note or text box, unless someone else is typing in it                                                                                                                                                                                               | edit    |
+| Ctrl+Z (Cmd+Z)                       | Undo your own last edit from this visit (see Undo and redo)                                                                                                                                                                                                                        | edit    |
+| Ctrl+Shift+Z (Cmd+Shift+Z) or Ctrl+Y | Redo the last edit undone                                                                                                                                                                                                                                                          | edit    |
+| Space (held)                         | Pan while a drawing tool is picked                                                                                                                                                                                                                                                 |         |
+| Shift (while drawing a line)         | Snap a free end to 15° steps                                                                                                                                                                                                                                                       |         |
 
 In a text box being edited, Escape cancels, Enter saves a one-line label, and
 leaving the box saves. Escape anywhere in a comment thread's panel closes it,
@@ -2561,26 +2561,26 @@ there are written after the lock is let go. A batch that waits behind a
 long reset or restore and then loses the lock is refused with "The board
 was busy; try again", with nothing written.
 
-| Limit | Value | What it caps |
-|---|---|---|
-| `MAX_BATCH` | 100 | nodes or lines in one write, or one restore of an item |
-| `MAX_NODES_PER_BOARD` | 5,000 | nodes on a board, images and shapes included |
-| `MAX_IMAGES_PER_BOARD` | 100 | images on a board |
-| `MAX_EDGES_PER_BOARD` | 3,000 | lines on a board, feeder arrows included |
-| `MAX_TEXT_LENGTH` | 2,000 | a note's or text box's text |
-| `MAX_LABEL_LENGTH` | 200 | a frame's or line's label |
-| `MAX_INK_POINTS` | 500 | points in one ink segment as sent |
-| `MAX_INK_POINTS_PER_BOARD` | 200,000 | ink points on a board, once simplified (see Ink) |
-| `MAX_COORDINATE` | 1,000,000 | how far from the origin anything can be |
-| `MAX_DIMENSION` | 100,000 | a node's width or height |
-| `MAX_CONTRIBUTORS` | 50 | the names kept in a node's or line's contributors |
-| `MAX_LIVE_DRAG_NODES` | 50 | nodes in one live drag |
-| `MAX_LIVE_SELECTION` | 50 | nodes in a live selection |
-| `LIVE_UPDATES_PER_SECOND`, `LIVE_UPDATE_BURST` | 20, 40 | live updates per connection (see The live channel) |
-| `LIVE_USER_UPDATES_PER_SECOND`, `LIVE_USER_UPDATE_BURST` | 60, 120 | live updates per person, across their connections |
-| `MAX_FEEDERS_PER_META` | 200 | feeders a meta gets arrows from (see Hunt Whiteboard) |
-| `MAX_FRAME_DEPTH` | 64 | frames inside frames |
-| `MAX_WHITEBOARD_EDITORS` | 500 | people the edit policy can name |
+| Limit                                                    | Value     | What it caps                                           |
+| -------------------------------------------------------- | --------- | ------------------------------------------------------ |
+| `MAX_BATCH`                                              | 100       | nodes or lines in one write, or one restore of an item |
+| `MAX_NODES_PER_BOARD`                                    | 5,000     | nodes on a board, images and shapes included           |
+| `MAX_IMAGES_PER_BOARD`                                   | 100       | images on a board                                      |
+| `MAX_EDGES_PER_BOARD`                                    | 3,000     | lines on a board, feeder arrows included               |
+| `MAX_TEXT_LENGTH`                                        | 2,000     | a note's or text box's text                            |
+| `MAX_LABEL_LENGTH`                                       | 200       | a frame's or line's label                              |
+| `MAX_INK_POINTS`                                         | 500       | points in one ink segment as sent                      |
+| `MAX_INK_POINTS_PER_BOARD`                               | 200,000   | ink points on a board, once simplified (see Ink)       |
+| `MAX_COORDINATE`                                         | 1,000,000 | how far from the origin anything can be                |
+| `MAX_DIMENSION`                                          | 100,000   | a node's width or height                               |
+| `MAX_CONTRIBUTORS`                                       | 50        | the names kept in a node's or line's contributors      |
+| `MAX_LIVE_DRAG_NODES`                                    | 50        | nodes in one live drag                                 |
+| `MAX_LIVE_SELECTION`                                     | 50        | nodes in a live selection                              |
+| `LIVE_UPDATES_PER_SECOND`, `LIVE_UPDATE_BURST`           | 20, 40    | live updates per connection (see The live channel)     |
+| `LIVE_USER_UPDATES_PER_SECOND`, `LIVE_USER_UPDATE_BURST` | 60, 120   | live updates per person, across their connections      |
+| `MAX_FEEDERS_PER_META`                                   | 200       | feeders a meta gets arrows from (see Hunt Whiteboard)  |
+| `MAX_FRAME_DEPTH`                                        | 64        | frames inside frames                                   |
+| `MAX_WHITEBOARD_EDITORS`                                 | 500       | people the edit policy can name                        |
 
 History's intervals and caps are in the same file (see Retention and
 storage), as are `BIG_READS_PER_MINUTE` (60 chunks of versions and exports a

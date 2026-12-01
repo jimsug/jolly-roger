@@ -7,7 +7,7 @@
     // knip can't follow dynamic imports
     "tests/**"
   ],
-  "project": ["**/*", "!.meteor/local/**", "!eslint/dist/**"],
+  "project": ["**/*", "!.meteor/local/**"],
   // The browser extension is a separate package with its own build
   "ignore": ["extension/**"],
   "rules": {
@@ -17,18 +17,13 @@
   },
   // We're using SWC, but we don't depend on it directly because it's provided by meteor
   "swc": {},
-  // Because we're using tsgo, knip will by default ignore our tsconfig.json
-  "typescript": {},
   "ignoreBinaries": ["meteor", "ffmpeg"],
   "ignoreDependencies": [
     // Detected and used by Meteor
     "@babel/runtime",
-    "meteor-node-stubs",
     "@rsdoctor/rspack-plugin",
     "@rspack/plugin-react-refresh",
     "react-refresh",
-    // Detected and used by fourseven:scss
-    "sass",
     // Detected and used by mongodb
     "aws4",
     // Needed by styled-components' .d.ts files (dropped from its production deps in 6.4.0)

@@ -90,12 +90,12 @@ jobs:
       - name: Package Chrome Extension
         uses: cardinalby/webext-buildtools-chrome-crx-action@2d3b64d6a82a252eac2dc82ee90760c5217024fa # v2
         with:
-          zipFilePath: 'extension/dist/chrome/jolly-roger-chrome.zip'
-          crxFilePath: 'extension/dist/jolly-roger-chrome.crx'
+          zipFilePath: "extension/dist/chrome/jolly-roger-chrome.zip"
+          crxFilePath: "extension/dist/jolly-roger-chrome.crx"
           privateKey: ${{ secrets.CRX_PRIVATE_KEY }}
           # The extension's manifest points Chrome's update_url at this name
-          updateXmlPath: 'extension/dist/update_manifest.xml'
-          updateXmlCodebaseUrl: 'https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/jolly-roger-chrome.crx'
+          updateXmlPath: "extension/dist/update_manifest.xml"
+          updateXmlCodebaseUrl: "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/jolly-roger-chrome.crx"
 
       - name: Create Release and Upload Artifacts
         uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
@@ -108,5 +108,5 @@ jobs:
             extension/dist/update_manifest.xml
             extension/dist/updates.json
           generateReleaseNotes: true
-          bodyFile: 'extension/UPDATES.md'
+          bodyFile: "extension/UPDATES.md"
           token: ${{ secrets.GITHUB_TOKEN }}

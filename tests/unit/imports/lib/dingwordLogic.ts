@@ -27,12 +27,11 @@ const message = (content: ChatMessageContentType, sender = SENDER) => ({
 const user = (
   dingwords: string[],
   extra: Partial<Meteor.User> = {},
-): Meteor.User =>
-  ({
-    _id: "user1",
-    dingwords,
-    ...extra,
-  }) as Meteor.User;
+): Meteor.User => ({
+  _id: "user1",
+  dingwords,
+  ...extra,
+});
 
 const matches = (
   body: string,

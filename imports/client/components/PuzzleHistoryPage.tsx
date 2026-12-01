@@ -554,10 +554,7 @@ const PuzzleHistoryTable = ({ userId }: { userId: string }) => {
   const theme = useTheme();
   // The graphs come in UTC and are shifted into the browser's timezone (in
   // hours, fractional for a half-hour zone; the graph rounds)
-  const timezoneOffset = useMemo(
-    () => new Date().getTimezoneOffset() / -60,
-    [],
-  );
+  const [timezoneOffset] = useState(() => new Date().getTimezoneOffset() / -60);
 
   const activitySummaryLoading = useTypedSubscribe(activitySummaryForUser);
   const historyLoading = useTypedSubscribe(puzzleHistorySummaryForUser);
