@@ -19,6 +19,8 @@ import addPuzzleAnswer from "../../../../imports/methods/addPuzzleAnswer";
 import addPuzzleTag from "../../../../imports/methods/addPuzzleTag";
 import addUserAccountEmail from "../../../../imports/methods/addUserAccountEmail";
 import applyTagSynonyms from "../../../../imports/methods/applyTagSynonyms";
+import boardServiceComment from "../../../../imports/methods/boardServiceComment";
+import boardServiceSetCommentAnchors from "../../../../imports/methods/boardServiceSetCommentAnchors";
 import boardToken from "../../../../imports/methods/boardToken";
 import bookmarkPuzzle from "../../../../imports/methods/bookmarkPuzzle";
 import bulkAddHuntUsers from "../../../../imports/methods/bulkAddHuntUsers";
@@ -150,6 +152,8 @@ const METHODS = {
   addPuzzleTag,
   applyTagSynonyms,
   addUserAccountEmail,
+  boardServiceComment,
+  boardServiceSetCommentAnchors,
   boardToken,
   bookmarkPuzzle,
   bulkAddHuntUsers,

@@ -5,6 +5,8 @@ import "./addUserAccountEmail";
 import "./addPuzzleAnswer";
 import "./addPuzzleTag";
 import "./applyTagSynonyms";
+import "./boardServiceComment";
+import "./boardServiceSetCommentAnchors";
 import "./boardToken";
 import "./bookmarkPuzzle";
 import "./bulkAddHuntUsers";

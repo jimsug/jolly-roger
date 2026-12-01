@@ -75,6 +75,7 @@ import "./unit/imports/server/answersUpdatedAt";
 import "./unit/imports/server/backfillHuntAdminFields";
 import "./unit/imports/server/backfillPuzzleNotifications";
 import "./unit/imports/server/board";
+import "./unit/imports/server/boardComments";
 import "./unit/imports/server/boardDocuments";
 import "./unit/imports/server/boardPeopleForHunt";
 import "./unit/imports/server/bulkAddHuntUsers";
