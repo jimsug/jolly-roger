@@ -95,6 +95,7 @@ import purgeHunt from "../../../../imports/methods/purgeHunt";
 import purgeHuntDocumentCache from "../../../../imports/methods/purgeHuntDocumentCache";
 import registerPuzzleInterest from "../../../../imports/methods/registerPuzzleInterest";
 import removeChatReaction from "../../../../imports/methods/removeChatReaction";
+import removeCustomAvatar from "../../../../imports/methods/removeCustomAvatar";
 import removePuzzleAnswer from "../../../../imports/methods/removePuzzleAnswer";
 import removePuzzleTag from "../../../../imports/methods/removePuzzleTag";
 import removeTagAlias from "../../../../imports/methods/removeTagAlias";
@@ -124,6 +125,7 @@ import unlockPuzzle from "../../../../imports/methods/unlockPuzzle";
 import updateHunt from "../../../../imports/methods/updateHunt";
 import updateProfile from "../../../../imports/methods/updateProfile";
 import updatePuzzle from "../../../../imports/methods/updatePuzzle";
+import uploadCustomAvatar from "../../../../imports/methods/uploadCustomAvatar";
 import upsertWhiteboardEdges from "../../../../imports/methods/upsertWhiteboardEdges";
 import upsertWhiteboardNodes from "../../../../imports/methods/upsertWhiteboardNodes";
 import userLoginOptions from "../../../../imports/methods/userLoginOptions";
@@ -227,6 +229,7 @@ const METHODS = {
   removePuzzleAnswer,
   removePuzzleTag,
   removeTagAlias,
+  removeCustomAvatar,
   removeUserAccountEmail,
   renameTag,
   resetWhiteboardLayout,
@@ -254,6 +257,7 @@ const METHODS = {
   updatePuzzle,
   upsertWhiteboardEdges,
   upsertWhiteboardNodes,
+  uploadCustomAvatar,
   userLoginOptions,
   withdrawPuzzleInterest,
 };

@@ -66,7 +66,7 @@ defineMethod(createHunt, {
         // here, ready for its first puzzle.
         await replenishDocumentCache(huntId);
       })().catch((error) => {
-        Logger.error("Error setting up new hunt", { hunt: huntId, error });
+        Logger.warn("Unable to finish setting up hunt", { huntId, error });
       });
     });
 

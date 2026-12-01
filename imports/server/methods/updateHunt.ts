@@ -65,7 +65,7 @@ defineMethod(updateHunt, {
           await renameDocument(folderId, await huntFolderName(value.name));
         }
       })().catch((error) => {
-        Logger.error("Error syncing updated hunt", { hunt: huntId, error });
+        Logger.warn("Unable to finish updating hunt", { huntId, error });
       });
     });
   },
