@@ -3,6 +3,7 @@ import "./announcementsForAnnouncementsPage";
 import "./apiKeysForSelf";
 import "./blobMappingsAll";
 import "./boardForHunt";
+import "./boardPeopleForHunt";
 import "./bookmarkNotificationsForSelf";
 import "./chatMessagesForFirehose";
 import "./chatMessagesForPuzzle";

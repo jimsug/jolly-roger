@@ -76,6 +76,7 @@ import "./unit/imports/server/backfillHuntAdminFields";
 import "./unit/imports/server/backfillPuzzleNotifications";
 import "./unit/imports/server/board";
 import "./unit/imports/server/boardDocuments";
+import "./unit/imports/server/boardPeopleForHunt";
 import "./unit/imports/server/bulkAddHuntUsers";
 import "./unit/imports/server/chatMessageEdits";
 import "./unit/imports/server/chatMessagePins";
