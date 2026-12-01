@@ -15,10 +15,16 @@ import { userMayWritePuzzlesForHunt } from "../../lib/permission_stubs";
 import boardForHunt from "../../lib/publications/boardForHunt";
 import deleteBoard from "../../methods/deleteBoard";
 import ensureBoard from "../../methods/ensureBoard";
+import { focusBoardComment } from "../boardFrame";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import DocumentDisplay from "./DocumentDisplay";
+import PuzzlePage from "./PuzzlePage";
 import FixedLayout from "./styling/FixedLayout";
+import type { BoardFocus } from "./whiteboard/BoardFocusContext";
+import BoardFocusContext from "./whiteboard/BoardFocusContext";
+
+const BOARD_FOCUS: BoardFocus = { focusComment: focusBoardComment };
 
 // The hunt's board on the board service, embedded like a puzzle's document.
 // Operators create it (and can remove it); after that every member can
@@ -218,7 +224,7 @@ const BoardPage = () => {
     return <EmptyBoard huntId={huntId} />;
   }
 
-  return (
+  const boardContent = (
     <BoardLayout>
       {canRemove && (
         <OperatorBar>
@@ -229,6 +235,21 @@ const BoardPage = () => {
         <DocumentDisplay document={board} displayMode="embed" user={user} />
       </Frame>
     </BoardLayout>
+  );
+  // A board made before boards had a whiteboard puzzle gets one when its
+  // token is first minted; until then it's shown on its own
+  if (!board.value.chatPuzzle) return boardContent;
+
+  // The whiteboard puzzle's chat and call around the board, as a puzzle's
+  // page has them around its document. Its comments are in that chat, and
+  // "show on board" there asks the board to show one.
+  return (
+    <BoardFocusContext value={BOARD_FOCUS}>
+      <PuzzlePage
+        puzzleIdOverride={board.value.chatPuzzle}
+        content={boardContent}
+      />
+    </BoardFocusContext>
   );
 };
 

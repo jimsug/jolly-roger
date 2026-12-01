@@ -28,6 +28,7 @@ export default async function sendChatMessageInternal({
   pinTs,
   parentId,
   comment,
+  id,
 }: {
   puzzleId: string;
   content: ChatMessageContentType;
@@ -38,7 +39,10 @@ export default async function sendChatMessageInternal({
   parentId?: string;
   // Starts a whiteboard comment thread. The caller checks the anchor (see
   // assertValidCommentAnchor) and that this isn't a reply.
-  comment?: CommentAnchorInput;
+  comment?: CommentAnchorInput & { puzzle?: string };
+  // The message's id, when the caller picks it (the board service, so a
+  // retried post finds the one that already landed)
+  id?: string;
 }) {
   const puzzle = await Puzzles.findOneAsync(puzzleId);
   if (!puzzle) {
@@ -70,6 +74,7 @@ export default async function sendChatMessageInternal({
 
   const insert = () =>
     ChatMessages.insertAsync({
+      ...(id ? { _id: id } : {}),
       puzzle: puzzleId,
       hunt: puzzle.hunt,
       content,

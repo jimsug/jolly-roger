@@ -34,6 +34,7 @@ import useFocusRefOnFindHotkey from "../hooks/useFocusRefOnFindHotkey";
 import useSubscribeDisplayNames from "../hooks/useSubscribeDisplayNames";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
+import whiteboardPath from "../whiteboardPath";
 import EditedMark from "./EditedMark";
 import FixedLayout from "./styling/FixedLayout";
 
@@ -96,7 +97,7 @@ const Message = React.memo(
               <a
                 href={
                   isWhiteboardPuzzle(puzzle)
-                    ? `/hunts/${msg.hunt}/whiteboard`
+                    ? whiteboardPath(msg.hunt, msg.puzzle)
                     : `/hunts/${msg.hunt}/puzzles/${msg.puzzle}`
                 }
                 target="_blank"

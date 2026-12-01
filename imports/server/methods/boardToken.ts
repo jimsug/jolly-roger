@@ -12,6 +12,8 @@ import boardToken from "../../methods/boardToken";
 import {
   BOARD_TOKEN_LIFETIME_MS,
   boardScope,
+  ensureBoard,
+  findBoard,
   requireBoardService,
   signBoardToken,
 } from "../board";
@@ -43,6 +45,14 @@ defineMethod(boardToken, {
       }
     }
     const service = await requireBoardService();
+    // A hunt board made before boards had a whiteboard puzzle gets one the
+    // first time it's opened, so its comments have a chat to live in
+    if (!puzzleId && !hunt.isArchived) {
+      const board = await findBoard(boardScope(huntId));
+      if (board && !board.value.chatPuzzle) {
+        await ensureBoard(hunt, undefined, user._id);
+      }
+    }
 
     return signBoardToken(
       {

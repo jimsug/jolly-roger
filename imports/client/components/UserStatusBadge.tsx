@@ -12,6 +12,7 @@ import type { PresenceStatus } from "../../lib/models/UserStatuses";
 import { hunterStatus, isCurrentActivity } from "../../lib/presenceStatus";
 import { complete } from "../../lib/relativeTimeFormat";
 import type { UserStatusSummary } from "../../lib/summarizeUserStatuses";
+import whiteboardPath from "../whiteboardPath";
 import RelativeTime from "./RelativeTime";
 
 const StatusDiv = styled.div`
@@ -101,7 +102,7 @@ const UserStatusBadge = ({
         className="btn btn-dark btn-sm"
         to={
           puzzleId === whiteboardPuzzle
-            ? `/hunts/${huntId}/whiteboard`
+            ? whiteboardPath(huntId, puzzleId)
             : `/hunts/${huntId}/puzzles/${puzzleId}`
         }
       >

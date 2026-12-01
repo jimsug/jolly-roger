@@ -30,12 +30,22 @@ function snippet(text: string | undefined, t: TFunction): string | undefined {
 }
 
 // What a comment is on, for its panel header and its chat message. Reads
-// Minimongo, so call it inside a tracker.
+// Minimongo, so call it inside a tracker. A service board's nodes aren't
+// here: its pin says which card's puzzle it's on, if any, and anything else
+// it's on is just on the board.
 export default function describeCommentTarget(
   nodeId: string | undefined,
   t: TFunction,
+  service?: { cardPuzzle: string | undefined },
 ): string {
   const board = t("whiteboard.commentTarget.board", "the board");
+  if (service) {
+    if (!service.cardPuzzle) return board;
+    return (
+      Puzzles.findOne(service.cardPuzzle)?.title ??
+      t("whiteboard.commentTarget.puzzle", "a puzzle")
+    );
+  }
   if (!nodeId) return board;
   const node = WhiteboardNodes.findOne(nodeId);
   if (!node || node.hidden) {

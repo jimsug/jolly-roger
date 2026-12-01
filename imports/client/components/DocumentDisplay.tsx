@@ -14,6 +14,7 @@ import type {
   GoogleDocumentType,
 } from "../../lib/models/Documents";
 import boardToken from "../../methods/boardToken";
+import { setBoardFrame } from "../boardFrame";
 
 // Google Sheets steals focus during initialization. The number of times
 // depends on the browser engine: Chromium does it twice, Firefox once, and
@@ -357,6 +358,15 @@ const BoardDocumentDisplay = ({
     [document, initialToken, searchParams],
   );
 
+  // Kept so the page around it can ask the board to show a comment
+  const registerFrame = useCallback(
+    (element: HTMLIFrameElement | null) => {
+      setBoardFrame(element, boardOrigin);
+      return () => setBoardFrame(null, boardOrigin);
+    },
+    [boardOrigin],
+  );
+
   const title = t("board.title", "Board");
   switch (displayMode) {
     case "link":
@@ -380,7 +390,7 @@ const BoardDocumentDisplay = ({
           </DocumentMessage>
         );
       }
-      return <StyledIframe title={title} src={url} />;
+      return <StyledIframe title={title} src={url} ref={registerFrame} />;
     default:
       return (
         <DocumentMessage>Unknown displayMode {displayMode}</DocumentMessage>

@@ -15,12 +15,15 @@ export const GoogleDocumentProvider = z.object({
 });
 
 // A board on the board service (Settings "board.service"): the service's id
-// for it and the page to embed.
+// for it and the page to embed. A hunt's board has a hidden whiteboard
+// puzzle (chatPuzzle) whose chat holds its comments and whose call is the
+// board's; a puzzle's board uses the puzzle's own.
 export const BoardDocumentProvider = z.object({
   provider: z.literal("board"),
   value: z.object({
     id: nonEmptyString,
     url: z.string().regex(Url),
+    chatPuzzle: foreignKey.optional(),
   }),
 });
 

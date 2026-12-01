@@ -39,6 +39,6 @@ defineMethod(ensureBoardMethod, {
     }
 
     this.unblock();
-    return ensureBoard(hunt, puzzleId);
+    return ensureBoard(hunt, puzzleId, this.userId);
   },
 });

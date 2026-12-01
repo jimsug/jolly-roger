@@ -68,6 +68,10 @@ const CommentAnchor = z.object({
   detachedFrom: foreignKey.optional(),
   x: z.number(),
   y: z.number(),
+  // On a service board, the puzzle of the card the pin is on, set by the
+  // service (which knows its nodes) so a comment can tell that puzzle's
+  // people
+  puzzle: foreignKey.optional(),
   resolvedAt: z.date().optional(),
   resolvedBy: foreignKey.optional(),
 });
