@@ -128,6 +128,7 @@ import indexedDisplayNames from "../indexedDisplayNames";
 import { trace } from "../tracing";
 import type { ChatImageUploadFailure } from "../uploadChatImage";
 import { chatImageFailureReason } from "../uploadChatImage";
+import whiteboardPath, { isServiceBoardChat } from "../whiteboardPath";
 import BookmarkButton from "./BookmarkButton";
 import ChatMessage from "./ChatMessage";
 import ChatMessageReactions from "./ChatMessageReactions";
@@ -690,13 +691,28 @@ export const ChatHistoryMessage = React.memo(
     const boardFocus = useContext(BoardFocusContext);
     const commentThread = message.comment ? message._id : message.thread;
     const commentNode = message.comment?.node;
+    const cardPuzzle = message.comment?.puzzle;
     const isComment = !!message.comment;
     const commentTarget = useTracker(
       () =>
         boardFocus && isComment
-          ? describeCommentTarget(commentNode, t)
+          ? describeCommentTarget(
+              commentNode,
+              t,
+              isServiceBoardChat(message.hunt, message.puzzle)
+                ? { cardPuzzle }
+                : undefined,
+            )
           : undefined,
-      [boardFocus, isComment, commentNode, t],
+      [
+        boardFocus,
+        isComment,
+        commentNode,
+        cardPuzzle,
+        message.hunt,
+        message.puzzle,
+        t,
+      ],
     );
     const showOnBoard = useCallback(() => {
       if (commentThread) {
@@ -3192,7 +3208,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   useBreadcrumb({
     title,
     path: isWhiteboard
-      ? `/hunts/${huntId}/whiteboard`
+      ? whiteboardPath(huntId, puzzleId)
       : `/hunts/${huntId}/puzzles/${puzzleId}`,
   });
 
@@ -3540,9 +3556,10 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
       </FixedLayout>
     );
   }
-  // The whiteboard's puzzle lives on the whiteboard page.
+  // The whiteboard's puzzle lives on the whiteboard page (or the board
+  // page, for a service board's).
   if (isWhiteboard && !content) {
-    return <Navigate to={`/hunts/${huntId}/whiteboard`} replace />;
+    return <Navigate to={whiteboardPath(huntId, puzzleId)} replace />;
   }
   const metadata =
     isMetadataMinimized || content ? null : (

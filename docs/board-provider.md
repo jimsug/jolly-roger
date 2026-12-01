@@ -1,13 +1,18 @@
 ---
 files:
+  - imports/client/boardFrame.ts
   - imports/client/components/BoardPage.tsx
   - imports/client/components/DocumentDisplay.tsx
   - imports/client/components/HuntNav.tsx
+  - imports/client/whiteboardPath.ts
+  - imports/lib/models/ChatMessages.ts
   - imports/lib/models/Documents.ts
   - imports/lib/models/FeatureFlags.ts
   - imports/lib/models/Settings.ts
   - imports/lib/models/User.ts
   - imports/lib/publications/boardForHunt.ts
+  - imports/methods/boardServiceComment.ts
+  - imports/methods/boardServiceSetCommentAnchors.ts
   - imports/methods/boardToken.ts
   - imports/methods/configureBoardService.ts
   - imports/methods/configureClearBoardService.ts
@@ -15,8 +20,13 @@ files:
   - imports/methods/ensureBoard.ts
   - imports/methods/rotateBoardServiceCredentials.ts
   - imports/server/board.ts
+  - imports/server/boardChatAccess.ts
+  - imports/server/boardCommentAudience.ts
+  - imports/server/boardComments.ts
   - imports/server/boardServiceAccount.ts
   - imports/server/jobs/purgeHunt.ts
+  - imports/server/methods/boardServiceComment.ts
+  - imports/server/methods/boardServiceSetCommentAnchors.ts
   - imports/server/methods/boardToken.ts
   - imports/server/methods/configureBoardService.ts
   - imports/server/methods/configureClearBoardService.ts
@@ -28,7 +38,7 @@ files:
   - imports/server/publications/settingsAll.ts
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
-updated: 2026-12-01
+updated: 2026-12-01T10:05:59Z
 ---
 
 # The board as a document provider
@@ -38,8 +48,9 @@ the file's id, and puts Google's editor in an iframe. The hunt board works
 the same way with a second provider. A separate service (hunt-board) holds
 the boards; Jolly Roger asks it for one, keeps the board's id and page URL,
 embeds the page, and signs short-lived tokens so the service knows who is
-looking. Nothing on the board (nodes, lines, versions, comments) is known to
-Jolly Roger, and the service writes nothing back. This page covers the Jolly
+looking. Nothing on the board (nodes, lines, versions) is known to Jolly
+Roger. Its comments are the exception: they're chat messages here, which
+the service reads and writes for the people on the board (see Comments). This page covers the Jolly
 Roger side. The in-app whiteboard (`docs/whiteboard.md`) is separate and
 unchanged; the board provider is meant to replace it.
 
@@ -149,6 +160,45 @@ to ask) and, like any other member, the account keeps the purged hunt's id
 in `hunts`, since purging doesn't edit users. The account is never an
 operator or an admin.
 
+## Comments
+
+A board's comments live in Jolly Roger's chat, so the board and the chat
+are two views of the same threads. A hunt board has a hidden whiteboard
+puzzle (`kind: "whiteboard"`), made with the board and kept as
+`value.chatPuzzle` on its document; its chat holds the comments and its
+call is the board's, and the board page shows both around the iframe, as a
+puzzle's page does around its document. A board made before boards had one
+gets one the first time its token is minted. A puzzle's board uses the
+puzzle's own chat. `POST /boards` tells the service a hunt board's chat
+puzzle, which it follows over DDP (`ChatMessages.publications.forPuzzle`),
+copying the comment threads: a root with its pin (`comment`), and the
+replies and reactions in its `thread`.
+
+The service writes through two methods only its account may call
+(`boardComments.ts`):
+
+- `BoardService.methods.comment` acts for a person: post, edit, delete,
+  react, resolve. It takes the person's board token, which this server
+  signed, and checks it (signature, expiry with a minute's grace, the
+  token's hunt and `mayEdit`) before doing anything. The chat comes from
+  the token's scope, never from the service, and the person must still be
+  in the hunt. Each operation goes through the same internals as chat's
+  own methods, so a comment notifies, shows and answers like any message.
+  A post carries the service's id for it, so a retry after a lost answer
+  finds the post that landed.
+- `BoardService.methods.setCommentAnchors` moves pins as the board changes
+  (a node's comments coming off it, going back on a restore, following a
+  card to its replacement), for comment roots in that board's chat only.
+
+The board judges what only it can (its edit policy, whether a pin's node
+is there); this server judges the rest. A pin on a card carries the card's
+puzzle (`comment.puzzle`), which is how `boardCommentAudience` finds the
+people to tell. Chat here answers a service board's comments as it does
+the in-app whiteboard's (`boardChatAccess.ts`): anyone in the hunt until
+it's archived. "Show on board" in that chat posts `{ t: "focus", comment }`
+to the board's iframe (`boardFrame.ts`), which pans to it without
+reloading.
+
 ## Configuration
 
 In Jolly Roger:
@@ -198,6 +248,13 @@ it must be the public one.
   guesses and chat, archived hunts included. It can write what a member
   can: guesses, chat, bookmarks. Rotate the credentials from the Setup page
   if the login leaks, or disconnect the service to stop the tokens.
+- The comment method acts only on a token this server signed, so a leaked
+  service login alone can't speak for anyone; a compromised service host,
+  which also has the shared secret, can. Whatever a token allows, the
+  method writes only to the token's board's chat, as its person, and only
+  if they're still in the hunt and it isn't archived. Content goes through
+  chat's own checks (images from the image bucket, puzzle links in the
+  hunt).
 - Answers from the service are checked before use: `id` must be a
   non-empty string and `url` an http(s) URL, and the `Documents` schema
   enforces the same.
@@ -217,3 +274,7 @@ covers the iframe URL, the passthrough parameters and the renewal message
 (answered at the board's origin, ignored from any other).
 `tests/acceptance/board.tsx` stands up the stub inside the test server and
 drives the page and nav from the browser, with the flag on and off.
+`tests/unit/imports/server/boardComments.ts` covers the two service
+methods: who may call them, the token checks, each operation, a retried
+post landing once, a reply from chat joining the thread, pins moving, and
+the card's puzzle's people being told.

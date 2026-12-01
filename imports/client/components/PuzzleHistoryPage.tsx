@@ -46,6 +46,7 @@ import { useBreadcrumb } from "../hooks/breadcrumb";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import PuzzleHistorySummaries from "../PuzzleHistorySummaries";
+import whiteboardPath from "../whiteboardPath";
 import type { ActivityItem } from "./ContributionGraph";
 import ContributionGraph from "./ContributionGraph";
 import { mediaBreakpointDown } from "./styling/responsive";
@@ -451,7 +452,7 @@ const PuzzleHistoryRow = ({
           <Link
             to={
               historyItem.whiteboard
-                ? `/hunts/${historyItem.huntId}/whiteboard`
+                ? whiteboardPath(historyItem.huntId, historyItem.puzzleId)
                 : `/hunts/${historyItem.huntId}/puzzles/${historyItem.puzzleId}`
             }
           >
