@@ -177,6 +177,13 @@ describe("boards", function () {
     );
   });
 
+  // A board document's whiteboard puzzle (only board documents have one)
+  const chatPuzzleOf = async (id: string) =>
+    (
+      (await Documents.findOneAsync(id))?.value as
+        | { chatPuzzle?: string }
+        | undefined
+    )?.chatPuzzle;
   const ensure = (userId: string, puzzle?: string) =>
     asUser(userId, () =>
       ensureBoard.callPromise({
@@ -199,10 +206,18 @@ describe("boards", function () {
       assert.equal(doc?.provider, "board");
       assert.equal(doc?.hunt, huntId);
       assert.isUndefined(doc?.puzzle);
+      const chatPuzzle = (doc?.value as { chatPuzzle?: string } | undefined)
+        ?.chatPuzzle;
+      assert.isString(chatPuzzle);
       assert.deepEqual(doc?.value, {
         id: `h${huntId}`,
         url: `${base}/boards/h${huntId}`,
+        chatPuzzle,
       });
+      // The board's whiteboard puzzle: hidden, for its chat and call
+      const puzzle = await Puzzles.findOneAsync(chatPuzzle);
+      assert.equal(puzzle?.kind, "whiteboard");
+      assert.equal(puzzle?.hunt, huntId);
 
       const again = await ensure(admin);
       assert.equal(again, first);
@@ -211,9 +226,38 @@ describe("boards", function () {
         method: "POST",
         url: "/boards",
         authorization: `Bearer ${SECRET}`,
-        body: { scope: { hunt: huntId } },
+        body: { scope: { hunt: huntId }, chatPuzzle },
         serviceHunts: [huntId],
       });
+    });
+
+    it("gives a board made before boards had chat a whiteboard puzzle when it's next opened", async function () {
+      const id = await asUser(admin, () =>
+        Documents.insertAsync({
+          hunt: huntId,
+          provider: "board",
+          value: { id: `h${huntId}`, url: `${base}/boards/h${huntId}` },
+        }),
+      );
+      await token(member);
+      const chatPuzzle = await chatPuzzleOf(id);
+      assert.isString(chatPuzzle);
+      assert.equal(
+        (await Puzzles.findOneAsync(chatPuzzle))?.kind,
+        "whiteboard",
+      );
+      assert.deepEqual(requests.at(-1)?.body, {
+        scope: { hunt: huntId },
+        chatPuzzle,
+      });
+      // Only once
+      await token(member);
+      assert.lengthOf(requests, 1);
+    });
+
+    it("doesn't give a puzzle's board a whiteboard puzzle", async function () {
+      const id = await ensure(operator, puzzleId);
+      assert.isUndefined(await chatPuzzleOf(id));
     });
 
     it("leaves the service account's membership and roles alone", async function () {
@@ -311,9 +355,12 @@ describe("boards", function () {
 
     it("deletes the board on the service and drops the document, leaving the service account in the hunt", async function () {
       const id = await ensure(operator);
+      const chatPuzzle = await chatPuzzleOf(id);
       const puzzleBoard = await ensure(operator, puzzleId);
       await remove(operator);
       assert.isUndefined(await Documents.findOneAsync(id));
+      // Its comments were in its whiteboard puzzle's chat, which goes too
+      assert.isUndefined(await Puzzles.findOneAsync(chatPuzzle));
       assert.deepEqual(requests[2], {
         method: "DELETE",
         url: `/boards/h${huntId}`,
