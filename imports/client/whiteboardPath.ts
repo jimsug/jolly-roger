@@ -1,20 +1,9 @@
 import Documents from "../lib/models/Documents";
 
-// Where a hunt's whiteboard puzzle is shown: the board page when it's a
-// service board's chat, else the in-repo whiteboard. The board documents come
-// with HuntNav's subscription, which every hunt page has. Reads reactively
-// inside a tracker.
-export default function whiteboardPath(
-  huntId: string,
-  puzzleId: string | undefined,
-): string {
-  const service =
-    puzzleId !== undefined &&
-    !!Documents.findOne(
-      { hunt: huntId, provider: "board", "value.chatPuzzle": puzzleId },
-      { projection: { _id: 1 } },
-    );
-  return service ? `/hunts/${huntId}/board` : `/hunts/${huntId}/whiteboard`;
+// Where a hunt's whiteboard puzzle is shown: the board page, whose chat it
+// is
+export default function whiteboardPath(huntId: string): string {
+  return `/hunts/${huntId}/board`;
 }
 
 // Whether the hunt has a board on the board service

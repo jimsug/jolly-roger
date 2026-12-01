@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import type { ChatMessageType } from "../../lib/models/ChatMessages";
 import deleteChatMessage from "../../methods/deleteChatMessage";
-import deleteWhiteboardComment from "../../methods/deleteWhiteboardComment";
 import ChatMessage from "./ChatMessage";
 
 const Preview = styled.div`
@@ -71,12 +70,8 @@ const DeleteChatMessageModal = ({
         onHide();
       }
     };
-    if (isComment) {
-      deleteWhiteboardComment.call({ messageId }, done);
-    } else {
-      deleteChatMessage.call({ messageId }, done);
-    }
-  }, [messageId, isComment, onHide]);
+    deleteChatMessage.call({ messageId }, done);
+  }, [messageId, onHide]);
 
   return (
     <Modal show={!!message} onHide={onHide}>

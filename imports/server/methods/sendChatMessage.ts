@@ -9,11 +9,8 @@ import {
   assertStoredChatImages,
   parseChatMessageContent,
 } from "../chatMessageContent";
+import { assertMayReplyInThread } from "../commentThreads";
 import sendChatMessageInternal from "../sendChatMessageInternal";
-import {
-  assertMayReplyInThread,
-  assertValidCommentAnchor,
-} from "../whiteboardEdits";
 import defineMethod from "./defineMethod";
 
 // "/pin <message>" pins the message as it is sent; a bare "/pin" or "/unpin"
@@ -27,17 +24,12 @@ defineMethod(sendChatMessage, {
       puzzleId: String,
       content: String,
       parentId: Match.Optional(String),
-      comment: Match.Optional({
-        node: Match.Optional(String),
-        x: Number,
-        y: Number,
-      }),
     });
 
     return arg;
   },
 
-  async run({ puzzleId, content, parentId, comment }) {
+  async run({ puzzleId, content, parentId }) {
     check(this.userId, String);
 
     const user = await MeteorUsers.findOneAsync(this.userId, {
@@ -59,19 +51,15 @@ defineMethod(sendChatMessage, {
     const contentObj = parseChatMessageContent(content);
     await assertStoredChatImages(contentObj, puzzle.hunt);
 
-    if (comment) {
-      if (parentId !== undefined) {
-        throw new Meteor.Error(400, "A reply can't start a comment thread");
-      }
-      await assertValidCommentAnchor(this.userId, puzzleId, comment);
-    } else if (parentId !== undefined) {
+    // A new board comment starts on the board (see boardComments.ts); here
+    // only replies join a thread
+    if (parentId !== undefined) {
       await assertMayReplyInThread(this.userId, puzzleId, parentId);
     }
 
     let pinTs: Date | undefined;
     const firstChild = contentObj.children[0];
-    // Comments skip /pin and /unpin, so their text goes up as written.
-    if (!comment && firstChild && "text" in firstChild) {
+    if (firstChild && "text" in firstChild) {
       if (
         contentObj.children.length === 1 &&
         CLEAR_PINS_COMMAND.test(firstChild.text)
@@ -108,7 +96,6 @@ defineMethod(sendChatMessage, {
       sender: this.userId,
       pinTs,
       parentId,
-      comment,
     });
   },
 });

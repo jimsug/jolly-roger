@@ -1,15 +1,6 @@
-import type { Viewport } from "@xyflow/react";
 import type { SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useEventListener, useLocalStorage } from "usehooks-ts";
-import type {
-  WhiteboardColor,
-  WhiteboardShape,
-  WhiteboardStrokeWidth,
-} from "../../lib/models/WhiteboardNodes";
-import type { FeederOrder } from "../../lib/whiteboard/feeders";
-import type { LineStyle } from "../../lib/whiteboard/lineStyle";
-import { lineStyleFrom } from "../../lib/whiteboard/lineStyle";
 
 export type AppThemeState = "dark" | "light" | "auto";
 export const useAppThemeState = () => {
@@ -345,97 +336,6 @@ function useBestEffortLocalStorage<T>(key: string, initialValue: T) {
 
   return [current.value, setValue] as const;
 }
-
-// Each viewer's own pan and zoom for a board.
-export const useWhiteboardViewport = (boardId: string) => {
-  return useBestEffortLocalStorage<Viewport | undefined>(
-    `whiteboard:viewport:${boardId}`,
-    undefined,
-  );
-};
-
-export const useWhiteboardFeederArrows = () => {
-  return useBestEffortLocalStorage("whiteboard:feederArrows", true);
-};
-
-// Whether this viewer has hidden ink on the board, which also stops its
-// points being sent to them.
-export const useWhiteboardHideInk = () => {
-  return useBestEffortLocalStorage("whiteboard:hideInk", false);
-};
-
-// How a meta card's Feeders popover orders its list. Anything saved that
-// isn't an order reads as board order.
-export const useWhiteboardFeederOrder = () => {
-  const [order, setOrder] = useBestEffortLocalStorage<FeederOrder>(
-    "whiteboard:feederOrder",
-    "board",
-  );
-  return [order === "solveTime" ? "solveTime" : "board", setOrder] as const;
-};
-
-export const useWhiteboardPenColor = () => {
-  return useBestEffortLocalStorage<WhiteboardColor>(
-    "whiteboard:penColor",
-    "black",
-  );
-};
-
-export const useWhiteboardPenWidth = () => {
-  return useBestEffortLocalStorage<WhiteboardStrokeWidth>(
-    "whiteboard:penWidth",
-    "medium",
-  );
-};
-
-// Which shape the Shape tool draws. Anything saved that isn't one reads as a
-// rectangle.
-export const useWhiteboardShapeKind = () => {
-  const [shape, setShape] = useBestEffortLocalStorage<WhiteboardShape>(
-    "whiteboard:shapeKind",
-    "rect",
-  );
-  return [shape === "ellipse" ? "ellipse" : "rect", setShape] as const;
-};
-
-export const useWhiteboardShowResolvedComments = () => {
-  return useBestEffortLocalStorage("whiteboard:showResolvedComments", false);
-};
-
-// The line tool's style. What's saved may be from another build of the
-// board, so it's read as a style (see lineStyleFrom), and an update starts
-// from that rather than from what's saved as it is.
-export const useWhiteboardLineStyle = (defaultStyle: LineStyle) => {
-  const [saved, setSaved] = useBestEffortLocalStorage<unknown>(
-    "whiteboard:lineStyle",
-    defaultStyle,
-  );
-  const style = useMemo(
-    () => lineStyleFrom(saved, defaultStyle),
-    [saved, defaultStyle],
-  );
-  const setStyle = useCallback(
-    (update: SetStateAction<LineStyle>) => {
-      setSaved((previous: unknown) =>
-        isUpdate(update)
-          ? update(lineStyleFrom(previous, defaultStyle))
-          : update,
-      );
-    },
-    [setSaved, defaultStyle],
-  );
-  return [style, setStyle] as const;
-};
-
-const NOTHING_SEEN: Record<string /* thread ID */, number> = {};
-
-// When this viewer last read each of a board's comment threads
-export const useWhiteboardCommentsSeen = (boardId: string) => {
-  return useBestEffortLocalStorage(
-    `whiteboard:commentsSeen:${boardId}`,
-    NOTHING_SEEN,
-  );
-};
 
 export const useAddPuzzleLastSelectedHuntId = () => {
   return useLocalStorage<string | undefined>(

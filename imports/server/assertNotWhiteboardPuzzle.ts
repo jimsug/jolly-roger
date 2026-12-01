@@ -1,6 +1,6 @@
 import { Meteor } from "meteor/meteor";
+import isWhiteboardPuzzle from "../lib/isWhiteboardPuzzle";
 import Puzzles from "../lib/models/Puzzles";
-import isWhiteboardPuzzle from "../lib/whiteboard/isWhiteboardPuzzle";
 
 // Every method that changes a puzzle calls this so the hidden puzzle behind a
 // hunt's whiteboard can't be given answers, guesses, tags or a document.

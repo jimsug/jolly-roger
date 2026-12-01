@@ -4,7 +4,6 @@ import type { TagType } from "../lib/models/Tags";
 import Tags from "../lib/models/Tags";
 import { tagNameMatcher, tagSynonymMatcher } from "../lib/tagNames";
 import currentTagSynonyms from "./tagSynonyms";
-import { deferSyncPuzzlesOnBoard } from "./whiteboard";
 import withLock from "./withLock";
 
 // Gives a tag a new name, already normalised and canonical. When another tag
@@ -35,13 +34,6 @@ async function renameOrMergeLocked(
   newName: string,
   keepOldNameAsAlias: boolean,
 ): Promise<"renamed" | "merged" | "unchanged"> {
-  // A rename or merge can change which round a puzzle is in, or which meta
-  // it feeds, so the whiteboard catches up with these afterwards.
-  const affectedPuzzles = await Puzzles.find(
-    { hunt: tag.hunt, tags: tag._id },
-    { projection: { _id: 1 } },
-  ).mapAsync((p) => p._id);
-
   // Another tag answering to the new name, or to one of its synonyms,
   // takes this one in. One named exactly that comes first.
   const matcher = tagNameMatcher(newName);
@@ -93,7 +85,6 @@ async function renameOrMergeLocked(
     }
 
     await Tags.destroyAsync(tag._id);
-    deferSyncPuzzlesOnBoard(tag.hunt, affectedPuzzles);
     return "merged";
   }
 
@@ -118,6 +109,5 @@ async function renameOrMergeLocked(
   if (keepOldNameAsAlias && !matcher.test(tag.name)) {
     await Tags.updateAsync(tag._id, { $addToSet: { aliases: tag.name } });
   }
-  deferSyncPuzzlesOnBoard(tag.hunt, affectedPuzzles);
   return "renamed";
 }

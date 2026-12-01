@@ -1,7 +1,6 @@
 import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faBullhorn } from "@fortawesome/free-solid-svg-icons/faBullhorn";
-import { faChalkboard } from "@fortawesome/free-solid-svg-icons/faChalkboard";
 import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
 import { faDisplay } from "@fortawesome/free-solid-svg-icons/faDisplay";
 import { faEllipsisH } from "@fortawesome/free-solid-svg-icons/faEllipsisH";
@@ -19,10 +18,8 @@ import Flags from "../../Flags";
 import Documents from "../../lib/models/Documents";
 import Hunts from "../../lib/models/Hunts";
 import Settings from "../../lib/models/Settings";
-import Whiteboards from "../../lib/models/Whiteboards";
 import { userMayWritePuzzlesForHunt } from "../../lib/permission_stubs";
 import boardForHunt from "../../lib/publications/boardForHunt";
-import whiteboardForHunt from "../../lib/publications/whiteboardForHunt";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import { mediaBreakpointDown } from "./styling/responsive";
 
@@ -157,17 +154,9 @@ const HuntNav = () => {
     };
   }, [hunt]);
   const { t } = useTranslation();
-  useTypedSubscribe(whiteboardForHunt, { huntId });
-  // Members see the link once a board exists; operators also see it before
-  // then, so they can create one.
-  const showWhiteboard = useTracker(
-    () =>
-      !Flags.active("disable.whiteboard") &&
-      (canUpdate || !!Whiteboards.findOne({ hunt: huntId })),
-    [canUpdate, huntId],
-  );
   useTypedSubscribe(boardForHunt, { huntId });
-  // Likewise for the board on the board service, once a service is set up
+  // Members see the link once the hunt has a board; operators also see it
+  // before then, so they can create one.
   const showBoard = useTracker(
     () =>
       !Flags.active("disable.board") &&
@@ -255,18 +244,6 @@ const HuntNav = () => {
             {t("hunterList.navTitle", "Hunters")}
           </StyledPuzzleListLinkLabel>
         </StyledPuzzleListLinkAnchor>
-
-        {showWhiteboard && (
-          <StyledPuzzleListLinkAnchor
-            to={`/hunts/${huntId}/whiteboard`}
-            title={t("whiteboard.title", "Whiteboard")}
-          >
-            <MenuIcon icon={faChalkboard} />
-            <StyledPuzzleListLinkLabel>
-              {t("whiteboard.title", "Whiteboard")}
-            </StyledPuzzleListLinkLabel>
-          </StyledPuzzleListLinkAnchor>
-        )}
 
         {showBoard && (
           <StyledPuzzleListLinkAnchor

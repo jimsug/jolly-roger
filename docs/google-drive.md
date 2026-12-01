@@ -53,7 +53,7 @@ files:
   - imports/server/setup.ts
   - private/google-script/cookie-test.html
   - private/google-script/main.js
-updated: 2026-12-01T10:06:19Z
+updated: 2026-12-01T13:22:37Z
 ---
 
 # Google Drive Integration
@@ -336,7 +336,7 @@ bucket.
 When an edit can be attributed to a Jolly Roger user, the fetcher also records
 it as that user's most recent puzzle interaction in the `UserStatuses` model
 (`imports/server/recordPuzzleStatus.ts`), which feeds the hunter list's "last
-active on" button, the puzzle list's viewers column and the whiteboard's puzzle
+active on" button, the puzzle list's viewers column and the board's puzzle
 cards. That happens once per activity bucket, when the `DocumentActivities`
 record is first inserted: every poll re-reads the same trailing window, and
 each status write is published to everyone with those lists or a board open. Edits more than a few minutes old (a backfill

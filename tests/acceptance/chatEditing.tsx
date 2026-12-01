@@ -15,12 +15,8 @@ import { assert } from "chai";
 import { MemoryRouter } from "react-router";
 import FixtureHunt from "../../imports/FixtureHunt";
 import ChatMessages from "../../imports/lib/models/ChatMessages";
-import Whiteboards from "../../imports/lib/models/Whiteboards";
-import whiteboardForHunt from "../../imports/lib/publications/whiteboardForHunt";
 import addHuntUser from "../../imports/methods/addHuntUser";
 import createFixtureHunt from "../../imports/methods/createFixtureHunt";
-import createWhiteboard from "../../imports/methods/createWhiteboard";
-import promoteOperator from "../../imports/methods/promoteOperator";
 import provisionFirstUser from "../../imports/methods/provisionFirstUser";
 import sendChatMessage from "../../imports/methods/sendChatMessage";
 import resetDatabase from "../lib/resetDatabase";
@@ -30,8 +26,6 @@ import { stabilize, USER_EMAIL, USER_PASSWORD } from "./lib";
 if (Meteor.isClient) {
   const Routes: typeof import("../../imports/client/components/Routes").default =
     require("../../imports/client/components/Routes").default;
-  const typedSubscribe = require("../../imports/client/typedSubscribe")
-    .default as typeof import("../../imports/client/typedSubscribe").default;
 
   const huntId = FixtureHunt._id;
   const puzzleId = FixtureHunt.puzzles[0]!._id;
@@ -76,13 +70,11 @@ if (Meteor.isClient) {
 
   describe("editing and deleting chat messages", function () {
     let other: ReturnType<typeof DDP.connect> | undefined;
-    const subs: Meteor.SubscriptionHandle[] = [];
 
     afterEach(function () {
       cleanup();
       other?.disconnect();
       other = undefined;
-      subs.splice(0).forEach((sub) => sub.stop());
     });
 
     // A fresh hunt with the user and Other Hunter in it, Other Hunter on a
@@ -217,78 +209,6 @@ if (Meteor.isClient) {
       assert.deepEqual(deleted?.content.children, []);
       const reply = await ChatMessages.findOneAsync({ parentId: mineId });
       assert.exists(reply, "the reply still points at it");
-    });
-
-    it("deletes a board comment from chat with its thread, while nobody else has replied", async function () {
-      this.timeout(60000);
-      const otherHunter = await setUp("chat editing on the board");
-      await promoteOperator.callPromise({
-        targetUserId: Meteor.userId()!,
-        huntId,
-      });
-      await createWhiteboard.callPromise({ huntId });
-      subs.push(await typedSubscribe.async(whiteboardForHunt, { huntId }));
-      const board = (await Whiteboards.findOneAsync({ hunt: huntId }))!;
-      const comment = (text: string, y: number) =>
-        sendChatMessage.callPromise({
-          puzzleId: board.puzzle,
-          content: content(text),
-          comment: { x: 40, y },
-        });
-      await comment("A comment Other answers", -200);
-      await comment("A comment left alone", -100);
-
-      render(
-        <MemoryRouter initialEntries={[`/hunts/${huntId}/whiteboard`]}>
-          <Routes />
-        </MemoryRouter>,
-      );
-      await act(async () => {
-        await stabilize();
-      });
-      await screen.findByText("A comment left alone", undefined, {
-        timeout: 20000,
-      });
-      const answered = (await ChatMessages.findOneAsync({
-        "content.children.text": "A comment Other answers",
-      }))!;
-      const deleteButton = (text: string) =>
-        within(rowOf(text)).queryByRole("button", { name: "Delete message" });
-      assert.exists(deleteButton("A comment Other answers"));
-
-      // Someone else's reply makes the thread the board's to delete
-      await otherHunter.callAsync(sendChatMessage.name, {
-        puzzleId: board.puzzle,
-        content: content("Other's answer"),
-        parentId: answered._id,
-      });
-      await waitFor(() => rowOf("Other's answer"), { timeout: 10000 });
-      await waitFor(() =>
-        assert.isNull(deleteButton("A comment Other answers")),
-      );
-
-      // Delete on a comment with no other replies asks with the board's
-      // wording, then removes the whole thread rather than leaving
-      // "Message deleted"
-      fireEvent.click(deleteButton("A comment left alone")!);
-      const dialog = await screen.findByRole("dialog");
-      within(dialog).getByText("Delete comment");
-      within(dialog).getByText(/every reply to it/);
-      fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-      await waitFor(
-        () => {
-          assert.isNull(screen.queryByRole("dialog"));
-          assert.isNull(screen.queryByText("A comment left alone"));
-        },
-        { timeout: 10000 },
-      );
-      assert.isNull(screen.queryByText("Message deleted"));
-      assert.isUndefined(
-        await ChatMessages.findOneAsync({
-          "content.children.text": "A comment left alone",
-        }),
-        "the comment is gone, not emptied",
-      );
     });
   });
 }

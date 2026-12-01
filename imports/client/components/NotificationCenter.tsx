@@ -35,6 +35,7 @@ import chatMessagePlainText, {
 import correctedAnswer from "../../lib/correctedAnswer";
 import { SUPPRESS_ALL_DINGWORDS } from "../../lib/dingwordLogic";
 import isAdmin from "../../lib/isAdmin";
+import isWhiteboardPuzzle from "../../lib/isWhiteboardPuzzle";
 import { indexedById } from "../../lib/listUtils";
 import type { AnnouncementType } from "../../lib/models/Announcements";
 import Announcements from "../../lib/models/Announcements";
@@ -59,7 +60,6 @@ import bookmarkNotificationsForSelf from "../../lib/publications/bookmarkNotific
 import pendingAnnouncementsForSelf from "../../lib/publications/pendingAnnouncementsForSelf";
 import pendingGuessesForSelf from "../../lib/publications/pendingGuessesForSelf";
 import puzzleNotificationsForSelf from "../../lib/publications/puzzleNotificationsForSelf";
-import isWhiteboardPuzzle from "../../lib/whiteboard/isWhiteboardPuzzle";
 import bookmarkPuzzle from "../../methods/bookmarkPuzzle";
 import configureEnsureGoogleScript from "../../methods/configureEnsureGoogleScript";
 import dismissBookmarkNotification from "../../methods/dismissBookmarkNotification";

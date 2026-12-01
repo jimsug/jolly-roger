@@ -18,11 +18,11 @@ import ensureBoard from "../../methods/ensureBoard";
 import { focusBoardComment } from "../boardFrame";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
+import type { BoardFocus } from "./board/BoardFocusContext";
+import BoardFocusContext from "./board/BoardFocusContext";
 import DocumentDisplay from "./DocumentDisplay";
 import PuzzlePage from "./PuzzlePage";
 import FixedLayout from "./styling/FixedLayout";
-import type { BoardFocus } from "./whiteboard/BoardFocusContext";
-import BoardFocusContext from "./whiteboard/BoardFocusContext";
 
 const BOARD_FOCUS: BoardFocus = { focusComment: focusBoardComment };
 

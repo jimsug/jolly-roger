@@ -22,13 +22,13 @@ import styled from "styled-components";
 import { shortCalendarTimeFormat } from "../../lib/calendarTimeFormat";
 import { firehosePlainText } from "../../lib/chatMessagePlainText";
 import isReaction from "../../lib/isReaction";
+import isWhiteboardPuzzle from "../../lib/isWhiteboardPuzzle";
 import { indexedById } from "../../lib/listUtils";
 import type { ChatMessageType } from "../../lib/models/ChatMessages";
 import ChatMessages from "../../lib/models/ChatMessages";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
 import chatMessagesForFirehose from "../../lib/publications/chatMessagesForFirehose";
-import isWhiteboardPuzzle from "../../lib/whiteboard/isWhiteboardPuzzle";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import useFocusRefOnFindHotkey from "../hooks/useFocusRefOnFindHotkey";
 import useSubscribeDisplayNames from "../hooks/useSubscribeDisplayNames";
@@ -97,7 +97,7 @@ const Message = React.memo(
               <a
                 href={
                   isWhiteboardPuzzle(puzzle)
-                    ? whiteboardPath(msg.hunt, msg.puzzle)
+                    ? whiteboardPath(msg.hunt)
                     : `/hunts/${msg.hunt}/puzzles/${msg.puzzle}`
                 }
                 target="_blank"

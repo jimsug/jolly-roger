@@ -3,15 +3,25 @@ import isReaction from "../lib/isReaction";
 import ChatMessages from "../lib/models/ChatMessages";
 import ChatNotifications from "../lib/models/ChatNotifications";
 import assertMayCommentInChat from "./boardChatAccess";
+import { deleteComment } from "./commentThreads";
 import { assertHuntMember } from "./sendChatMessageInternal";
 
 // Deletes one of userId's own messages, leaving its placeholder (see
 // deleteChatMessage), for the method and for the board service acting on
-// someone's behalf.
+// someone's behalf. A board comment's first message takes its thread with it,
+// by the thread's rules (its author until someone else replies, operators
+// always).
 export default async function deleteChatMessageAs(
   userId: string,
   messageId: string,
 ) {
+  const root = await ChatMessages.findOneAsync(messageId, {
+    projection: { comment: 1 },
+  });
+  if (root?.comment) {
+    await deleteComment(userId, messageId);
+    return;
+  }
   // Only the sender may delete; looking the message up by sender means
   // someone else's message (or a system message) answers the same as an
   // unknown id
@@ -21,12 +31,6 @@ export default async function deleteChatMessageAs(
   });
   if (!message) {
     throw new Meteor.Error(404, "Unknown message");
-  }
-  if (message.comment) {
-    throw new Meteor.Error(
-      400,
-      "A whiteboard comment is deleted with its thread",
-    );
   }
   if (isReaction(message)) {
     throw new Meteor.Error(400, "A reaction is taken back, not deleted");

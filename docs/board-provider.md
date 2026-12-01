@@ -24,6 +24,7 @@ files:
   - imports/server/boardCommentAudience.ts
   - imports/server/boardComments.ts
   - imports/server/boardServiceAccount.ts
+  - imports/server/commentThreads.ts
   - imports/server/jobs/purgeHunt.ts
   - imports/server/methods/boardServiceComment.ts
   - imports/server/methods/boardServiceSetCommentAnchors.ts
@@ -34,11 +35,12 @@ files:
   - imports/server/methods/deleteBoard.ts
   - imports/server/methods/ensureBoard.ts
   - imports/server/methods/rotateBoardServiceCredentials.ts
+  - imports/server/migrations/61-drop-in-app-whiteboard.ts
   - imports/server/publications/boardForHunt.ts
   - imports/server/publications/settingsAll.ts
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
-updated: 2026-12-01T10:05:59Z
+updated: 2026-12-01T13:22:37Z
 ---
 
 # The board as a document provider
@@ -51,8 +53,8 @@ embeds the page, and signs short-lived tokens so the service knows who is
 looking. Nothing on the board (nodes, lines, versions) is known to Jolly
 Roger. Its comments are the exception: they're chat messages here, which
 the service reads and writes for the people on the board (see Comments). This page covers the Jolly
-Roger side. The in-app whiteboard (`docs/whiteboard.md`) is separate and
-unchanged; the board provider is meant to replace it.
+Roger side. It replaced the in-app whiteboard, which is gone (migration 61
+drops its collections).
 
 Everything here sits behind the `disable.board` feature flag, and nothing
 happens until the service is configured.
@@ -193,9 +195,10 @@ The service writes through two methods only its account may call
 The board judges what only it can (its edit policy, whether a pin's node
 is there); this server judges the rest. A pin on a card carries the card's
 puzzle (`comment.puzzle`), which is how `boardCommentAudience` finds the
-people to tell. Chat here answers a service board's comments as it does
-the in-app whiteboard's (`boardChatAccess.ts`): anyone in the hunt until
-it's archived. "Show on board" in that chat posts `{ t: "focus", comment }`
+people to tell. Chat here answers a service board's comments
+(`boardChatAccess.ts`): anyone in the hunt until it's archived. Deleting a
+comment from chat takes its thread with it, by the same rules as on the
+board (`commentThreads.ts`). "Show on board" in that chat posts `{ t: "focus", comment }`
 to the board's iframe (`boardFrame.ts`), which pans to it without
 reloading.
 

@@ -1,10 +1,12 @@
 import { Meteor } from "meteor/meteor";
 import isReaction, { reactionEmoji } from "../lib/isReaction";
-import type { ChatMessageContentType } from "../lib/models/ChatMessages";
+import type {
+  ChatMessageCommentAnchorType,
+  ChatMessageContentType,
+} from "../lib/models/ChatMessages";
 import ChatMessages from "../lib/models/ChatMessages";
 import MeteorUsers from "../lib/models/MeteorUsers";
 import Puzzles from "../lib/models/Puzzles";
-import type { CommentAnchorInput } from "../methods/sendChatMessage";
 import { assertPuzzleLinksInHunt } from "./chatMessageContent";
 import GlobalHooks from "./GlobalHooks";
 import withLock from "./withLock";
@@ -37,9 +39,9 @@ export default async function sendChatMessageInternal({
   sender: string | undefined;
   pinTs?: Date;
   parentId?: string;
-  // Starts a whiteboard comment thread. The caller checks the anchor (see
-  // assertValidCommentAnchor) and that this isn't a reply.
-  comment?: CommentAnchorInput & { puzzle?: string };
+  // Starts a board comment thread. The board service checks the anchor and
+  // that this isn't a reply (see boardComments.ts).
+  comment?: Pick<ChatMessageCommentAnchorType, "node" | "x" | "y" | "puzzle">;
   // The message's id, when the caller picks it (the board service, so a
   // retried post finds the one that already landed)
   id?: string;

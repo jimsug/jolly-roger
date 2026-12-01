@@ -8,20 +8,18 @@ import ChatMessages, {
   contentFromMessage,
 } from "../../../../imports/lib/models/ChatMessages";
 import ChatNotifications from "../../../../imports/lib/models/ChatNotifications";
+import Documents from "../../../../imports/lib/models/Documents";
 import Hunts from "../../../../imports/lib/models/Hunts";
 import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
+import Puzzles from "../../../../imports/lib/models/Puzzles";
 import Settings from "../../../../imports/lib/models/Settings";
-import Whiteboards from "../../../../imports/lib/models/Whiteboards";
 import deleteChatMessage from "../../../../imports/methods/deleteChatMessage";
-import deleteWhiteboardComment from "../../../../imports/methods/deleteWhiteboardComment";
 import editChatMessage from "../../../../imports/methods/editChatMessage";
-import type { CommentAnchorInput } from "../../../../imports/methods/sendChatMessage";
 import sendChatMessage from "../../../../imports/methods/sendChatMessage";
 import setChatMessagePin from "../../../../imports/methods/setChatMessagePin";
 import GlobalHooks from "../../../../imports/server/GlobalHooks";
 import makeFixtureHunt from "../../../../imports/server/makeFixtureHunt";
 import sendChatMessageInternal from "../../../../imports/server/sendChatMessageInternal";
-import { ensureWhiteboard } from "../../../../imports/server/whiteboard";
 import asUser from "../../../lib/asUser";
 import resetDatabase from "../../../lib/resetDatabase";
 
@@ -60,8 +58,28 @@ describe("editing and deleting chat messages", function () {
     other = await makeUser("other@example.com", []);
     dinged = await makeUser("dinged@example.com", [], ["crossword"]);
     await makeFixtureHunt(operator);
-    const boardId = await ensureWhiteboard(operator, huntId);
-    backingId = (await Whiteboards.findOneAsync(boardId))!.puzzle;
+    // A service board's chat, where its comments live
+    backingId = await asUser(operator, () =>
+      Puzzles.insertAsync({
+        hunt: huntId,
+        title: "Whiteboard",
+        kind: "whiteboard",
+        tags: [],
+        answers: [],
+        expectedAnswerCount: 0,
+      }),
+    );
+    await asUser(operator, () =>
+      Documents.insertAsync({
+        hunt: huntId,
+        provider: "board",
+        value: {
+          id: "board1",
+          url: "https://board.example.test/boards/board1",
+          chatPuzzle: backingId,
+        },
+      }),
+    );
   });
 
   beforeEach(async function () {
@@ -81,7 +99,6 @@ describe("editing and deleting chat messages", function () {
     }: {
       puzzle?: string;
       parentId?: string;
-      comment?: CommentAnchorInput;
     } = {},
   ) => {
     await asUser(userId, () =>
@@ -111,8 +128,21 @@ describe("editing and deleting chat messages", function () {
     asUser(userId, () => deleteChatMessage.callPromise({ messageId }));
   const reload = async (id: string) =>
     (await ChatMessages.findOneAllowingDeletedAsync(id))!;
-  const comment = (userId: string, text: string) =>
-    send(userId, text, { puzzle: backingId, comment: { x: 10, y: 20 } });
+  // The board service posts comments; chat's own methods only reply to them
+  const comment = async (userId: string, text: string) => {
+    await asUser(userId, () =>
+      sendChatMessageInternal({
+        puzzleId: backingId,
+        content: contentFromMessage(text),
+        sender: userId,
+        comment: { x: 10, y: 20 },
+      }),
+    );
+    return (await ChatMessages.findOneAsync({
+      puzzle: backingId,
+      "content.children.text": text,
+    }))!;
+  };
 
   // Takes the sender out of the hunt, as an operator removing them would
   const leaveHunt = () =>
@@ -516,22 +546,16 @@ describe("editing and deleting chat messages", function () {
     describe("in a comment thread", function () {
       it("sends a comment to the comment rules", async function () {
         const root = await comment(sender, "my comment");
-        await assert.isRejected(
-          remove(sender, root._id),
-          /deleted with its thread/,
-        );
-        assert.isUndefined((await reload(root._id)).deletedAt);
-
         await send(other, "a reply", { puzzle: backingId, parentId: root._id });
         await assert.isRejected(
           asUser(other, () =>
-            deleteWhiteboardComment.callPromise({ messageId: root._id }),
+            deleteChatMessage.callPromise({ messageId: root._id }),
           ),
           /Only its author/,
         );
         await assert.isRejected(
           asUser(sender, () =>
-            deleteWhiteboardComment.callPromise({ messageId: root._id }),
+            deleteChatMessage.callPromise({ messageId: root._id }),
           ),
           /Someone has replied/,
         );
@@ -558,7 +582,7 @@ describe("editing and deleting chat messages", function () {
           });
         try {
           await asUser(sender, () =>
-            deleteWhiteboardComment.callPromise({ messageId: root._id }),
+            deleteChatMessage.callPromise({ messageId: root._id }),
           );
         } finally {
           stub.restore();
@@ -575,7 +599,7 @@ describe("editing and deleting chat messages", function () {
       it("lets the author remove a thread with no replies", async function () {
         const root = await comment(sender, "a lonely comment");
         await asUser(sender, () =>
-          deleteWhiteboardComment.callPromise({ messageId: root._id }),
+          deleteChatMessage.callPromise({ messageId: root._id }),
         );
         assert.isTrue((await reload(root._id)).deleted);
       });
@@ -594,7 +618,7 @@ describe("editing and deleting chat messages", function () {
         // It still stops the author taking the whole thread back
         await assert.isRejected(
           asUser(sender, () =>
-            deleteWhiteboardComment.callPromise({ messageId: root._id }),
+            deleteChatMessage.callPromise({ messageId: root._id }),
           ),
           /Someone has replied/,
         );

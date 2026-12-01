@@ -1,4 +1,5 @@
 import type { Meteor, Subscription } from "meteor/meteor";
+import isWhiteboardPuzzle from "../../lib/isWhiteboardPuzzle";
 import Bookmarks from "../../lib/models/Bookmarks";
 import CallActivities from "../../lib/models/CallActivities";
 import ChatMessages from "../../lib/models/ChatMessages";
@@ -16,7 +17,6 @@ import {
   type PuzzleHistoryItem,
 } from "../../lib/puzzleHistory";
 import { computeSolvedness } from "../../lib/solvedness";
-import isWhiteboardPuzzle from "../../lib/whiteboard/isWhiteboardPuzzle";
 import definePublication from "./definePublication";
 
 type Activity = {
