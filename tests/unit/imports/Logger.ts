@@ -54,8 +54,12 @@ describe("BugsnagTransport", function () {
     sinon.stub(Bugsnag, "isStarted").returns(false);
     const seen: string[] = [];
     const logger = createLogger({
+      // The two disables are for the rule's false positive on winston's
+      // transports (see imports/Logger.ts)
       transports: [
+        // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
         new BugsnagTransport({ level: "warn" }),
+        // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
         new Transport({
           log(info: { message: string }, next: () => void) {
             seen.push(info.message);

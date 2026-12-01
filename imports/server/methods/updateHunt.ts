@@ -49,10 +49,8 @@ defineMethod(updateHunt, {
       },
     );
 
-    // As in createHunt: a Drive or Discord failure here must not become an
-    // unhandled rejection.
-    Meteor.defer(async () => {
-      try {
+    Meteor.defer(() => {
+      (async () => {
         // Sync discord roles
         const userIds = (
           await MeteorUsers.find({ hunts: huntId }).fetchAsync()
@@ -66,9 +64,9 @@ defineMethod(updateHunt, {
           });
           await renameDocument(folderId, await huntFolderName(value.name));
         }
-      } catch (error) {
-        Logger.warn("Unable to finish updating hunt", { huntId, error });
-      }
+      })().catch((error) => {
+        Logger.error("Error syncing updated hunt", { hunt: huntId, error });
+      });
     });
   },
 });

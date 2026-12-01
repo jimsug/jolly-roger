@@ -6,9 +6,10 @@ import TypedPublication from "../../../../imports/lib/publications/TypedPublicat
 
 describe("typedSubscribe.async", function () {
   const publication = new TypedPublication<{ id: string }>("test.publication");
-  const handle: Meteor.SubscriptionHandle = {
+  const handle: Meteor.SubscriptionHandleWithId = {
     stop: () => undefined,
     ready: () => true,
+    subscriptionId: "sub1",
   };
   type Callbacks = {
     onReady: () => void;

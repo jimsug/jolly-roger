@@ -8676,14 +8676,14 @@ if (Meteor.isClient) {
           theirPresence = new Mongo.Collection("jr_whiteboard_presence", {
             connection: other,
           });
-          const login = (await other.callAsync("login", {
+          const login = await other.callAsync<{ id: string }>("login", {
             user: { email: OTHER_EMAIL },
             password: (
               Accounts as unknown as {
                 _hashPassword: (password: string) => unknown;
               }
             )._hashPassword(OTHER_PASSWORD),
-          })) as { id: string };
+          });
           otherId = login.id;
         });
 

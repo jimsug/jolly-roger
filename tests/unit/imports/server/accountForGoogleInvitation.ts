@@ -1,6 +1,6 @@
 import { Accounts } from "meteor/accounts-base";
-import { Google } from "meteor/google-oauth";
 import type { Meteor } from "meteor/meteor";
+import { OAuth } from "meteor/oauth";
 import { assert } from "chai";
 import sinon from "sinon";
 import InvitationCodes from "../../../../imports/lib/models/InvitationCodes";
@@ -254,7 +254,8 @@ describe("Google sign-in from a hunt invitation", function () {
     });
 
     const signIn = (verified: boolean) => {
-      sinon.stub(Google, "retrieveCredential").resolves({
+      sinon.stub(OAuth, "retrieveCredential").resolves({
+        serviceName: "google",
         serviceData: serviceData("invited@example.com", "google-5", verified),
       });
       return (Accounts as AccountsWithHandlers)._runLoginHandlers(

@@ -48,7 +48,7 @@ export default async function accountForGoogleInvitation({
   email: string;
   verifiedByGoogle: boolean;
   id: string;
-  name: string;
+  name?: string;
   picture?: string;
 }): Promise<string> {
   const google = {
@@ -60,7 +60,7 @@ export default async function accountForGoogleInvitation({
   if (!existing) {
     const userId = await Accounts.createUserAsync({ email });
     await MeteorUsers.updateAsync(userId, {
-      $set: { ...google, displayName: name },
+      $set: { ...google, ...(name ? { displayName: name } : {}) },
     });
     return userId;
   }
@@ -92,7 +92,7 @@ export default async function accountForGoogleInvitation({
       await MeteorUsers.updateAsync(existing._id, {
         $set: {
           ...google,
-          ...(existing.displayName ? {} : { displayName: name }),
+          ...(existing.displayName || !name ? {} : { displayName: name }),
         },
         ...(placeholder
           ? {
@@ -111,9 +111,10 @@ export default async function accountForGoogleInvitation({
     user: existing._id,
     verifiedByGoogle,
   });
-  return MeteorUsers.insertAsync({
+  // Meteor generates string ids unless told otherwise
+  return (await MeteorUsers.insertAsync({
     createdAt: new Date(),
     ...google,
-    displayName: name,
-  });
+    ...(name ? { displayName: name } : {}),
+  })) as string;
 }

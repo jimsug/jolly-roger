@@ -119,6 +119,7 @@ import "./unit/imports/server/TagNotificationHooks";
 import "./unit/imports/server/updateProfile";
 import "./unit/imports/server/updatePuzzleNote";
 import "./unit/imports/server/userStatuses";
+import "./unit/imports/server/retrieveOAuthCredential";
 import "./unit/imports/server/validateSchema";
 import "./unit/imports/server/whiteboard";
 import "./unit/imports/server/whiteboardGuards";

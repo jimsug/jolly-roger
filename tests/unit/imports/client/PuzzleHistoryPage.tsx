@@ -32,6 +32,7 @@ describe("PuzzleHistoryPage", function () {
         return ready;
       },
       stop: () => undefined,
+      subscriptionId: "sub",
     }));
     // The history table subscribes afresh each time it renders
     const tableRenders = () =>

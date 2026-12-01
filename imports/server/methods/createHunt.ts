@@ -52,11 +52,10 @@ defineMethod(createHunt, {
       await getOrCreateTagByName(huntId, tag);
     }
 
-    // A failure here (say, Google Drive not being configured) must not take
-    // the server down: Meteor.defer drops the promise, so the rejection
-    // would otherwise be unhandled.
-    Meteor.defer(async () => {
-      try {
+    // A failure here (say, Google Drive not being configured) is logged
+    // rather than left as an unhandled rejection.
+    Meteor.defer(() => {
+      (async () => {
         // Sync discord roles
         const userIds = (
           await MeteorUsers.find({ hunts: huntId }).fetchAsync()
@@ -66,9 +65,9 @@ defineMethod(createHunt, {
         // The sweep skips hunts without puzzles, so fill a new hunt's cache
         // here, ready for its first puzzle.
         await replenishDocumentCache(huntId);
-      } catch (error) {
-        Logger.warn("Unable to finish setting up hunt", { huntId, error });
-      }
+      })().catch((error) => {
+        Logger.error("Error setting up new hunt", { hunt: huntId, error });
+      });
     });
 
     return huntId;

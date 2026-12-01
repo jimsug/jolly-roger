@@ -1,8 +1,8 @@
 import { Accounts } from "meteor/accounts-base";
 import { check, Match } from "meteor/check";
-import { Google } from "meteor/google-oauth";
 import { Meteor } from "meteor/meteor";
 import Mustache from "mustache";
+import { z } from "zod";
 import Logger from "../Logger";
 import type { LoginOptions } from "../lib/loginOptions";
 import Hunts from "../lib/models/Hunts";
@@ -12,6 +12,7 @@ import type { SettingType } from "../lib/models/Settings";
 import Settings from "../lib/models/Settings";
 import { primaryEmail } from "../lib/models/User";
 import accountForGoogleInvitation from "./accountForGoogleInvitation";
+import retrieveOAuthCredential from "./retrieveOAuthCredential";
 
 type LoginInfo = {
   type: string;
@@ -49,6 +50,38 @@ const summaryFromLoginInfo = function (info: LoginInfo) {
         method: info.methodName,
       };
   }
+};
+
+const GoogleIdentity = z.object({
+  id: z.string(),
+  email: z.string(),
+  // Whether Google has checked the address, which decides whether an
+  // invitation may link an existing account by it
+  verified_email: z.boolean().optional(),
+  name: z.string().optional(),
+  picture: z.string().optional(),
+});
+
+const retrieveGoogleIdentity = async ({
+  key,
+  secret,
+}: {
+  key: string;
+  secret: string;
+}) => {
+  const identity = await retrieveOAuthCredential(
+    "google",
+    key,
+    secret,
+    GoogleIdentity,
+  );
+  if (!identity) {
+    throw new Meteor.Error(
+      400,
+      "Google credential not found. Please try signing in again.",
+    );
+  }
+  return identity;
 };
 
 Accounts.registerLoginHandler(async (options: LoginOptions) => {
@@ -98,11 +131,8 @@ Accounts.registerLoginHandler(async (options: LoginOptions) => {
     // account's address (an existing account it can link, or a new
     // passwordless one) and links it. The Google account's name becomes the
     // displayName when the account has none.
-    const credential = await Google.retrieveCredential(
-      options.googleCredentials.key,
-      options.googleCredentials.secret,
-    );
-    const { email, verified_email, id, name, picture } = credential.serviceData;
+    const { email, verified_email, id, name, picture } =
+      await retrieveGoogleIdentity(options.googleCredentials);
     const users = await MeteorUsers.find(
       { googleAccountId: id },
       { limit: 2 },
@@ -150,11 +180,9 @@ Accounts.registerLoginHandler(async (options: LoginOptions) => {
     );
   }
 
-  const credential = await Google.retrieveCredential(
-    options.googleCredentials.key,
-    options.googleCredentials.secret,
+  const { email, id, picture } = await retrieveGoogleIdentity(
+    options.googleCredentials,
   );
-  const { email, id, picture } = credential.serviceData;
 
   // Attempt to match existing Google users by their linked account ID.
   const users = await MeteorUsers.find(

@@ -686,27 +686,30 @@ export function deferSyncPuzzlesOnBoard(huntId: string, puzzleIds: string[]) {
   // (another server taking the board's lock, say) doesn't leave its card and
   // arrows out of step until something else touches it.
   const retried = new Set<string>();
-  Meteor.defer(async () => {
-    while (pending.size > 0) {
-      const batch = [...pending];
-      pending.clear();
-      try {
-        await syncPuzzlesOnBoard(huntId, batch);
-      } catch (error) {
-        const again = batch.filter((id) => !retried.has(id));
-        Logger.error("Failed to sync puzzles onto whiteboard", {
-          hunt: huntId,
-          puzzles: batch.join(","),
-          retrying: again.length > 0,
-          error,
-        });
-        again.forEach((id) => {
-          retried.add(id);
-          pending.add(id);
-        });
+  Meteor.defer(() => {
+    void (async () => {
+      while (pending.size > 0) {
+        const batch = [...pending];
+        pending.clear();
+        try {
+          await syncPuzzlesOnBoard(huntId, batch);
+        } catch (error) {
+          const again = batch.filter((id) => !retried.has(id));
+          Logger.error("Failed to sync puzzles onto whiteboard", {
+            hunt: huntId,
+            puzzles: batch.join(","),
+            retrying: again.length > 0,
+            error,
+          });
+          again.forEach((id) => {
+            retried.add(id);
+            pending.add(id);
+          });
+        }
       }
-    }
-    pendingSyncs.delete(huntId);
+    })().finally(() => {
+      pendingSyncs.delete(huntId);
+    });
   });
 }
 
@@ -716,8 +719,8 @@ export function deferSyncPuzzlesOnBoard(huntId: string, puzzleIds: string[]) {
 // too, so the caller's write stands whatever happens here.
 export function deferSyncRoundsOnBoard(huntId: string, tagIds: string[]) {
   if (tagIds.length === 0) return;
-  Meteor.defer(async () => {
-    try {
+  Meteor.defer(() => {
+    void (async () => {
       const tags = await Tags.find(
         { hunt: huntId },
         { projection: { name: 1 } },
@@ -733,13 +736,13 @@ export function deferSyncRoundsOnBoard(huntId: string, tagIds: string[]) {
         huntId,
         puzzles.map((p) => p._id),
       );
-    } catch (error) {
+    })().catch((error: unknown) => {
       Logger.error("Failed to sync restored rounds onto whiteboard", {
         hunt: huntId,
         tags: tagIds.join(","),
         error,
       });
-    }
+    });
   });
 }
 

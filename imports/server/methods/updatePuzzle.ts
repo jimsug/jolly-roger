@@ -153,16 +153,21 @@ defineMethod(updatePuzzle, {
     }
 
     if (oldPuzzle.title !== title) {
-      Meteor.defer(
-        Meteor.bindEnvironment(async () => {
+      Meteor.defer(() => {
+        (async () => {
           const doc = await ensureDocument({
             _id: puzzleId,
             title,
             hunt: oldPuzzle.hunt,
           });
           await renameDocument(doc.value.id, puzzleDocumentName(title));
-        }),
-      );
+        })().catch((error) => {
+          Logger.error("Error renaming puzzle document", {
+            puzzle: puzzleId,
+            error,
+          });
+        });
+      });
     }
   },
 });
