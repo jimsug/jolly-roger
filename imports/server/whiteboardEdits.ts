@@ -38,6 +38,7 @@ import {
 import type { CommentAnchorInput } from "../methods/sendChatMessage";
 import type { WhiteboardEdgeInput } from "../methods/upsertWhiteboardEdges";
 import type { WhiteboardNodeInput } from "../methods/upsertWhiteboardNodes";
+import assertMayCommentInChat from "./boardChatAccess";
 import { assertStoredImages } from "./getS3UploadParams";
 import { deferSyncRoundsOnBoard } from "./whiteboard";
 import { detachComments } from "./whiteboardComments";
@@ -1260,7 +1261,7 @@ export async function assertMayReplyInThread(
     projection: { puzzle: 1, comment: 1, thread: 1 },
   });
   if (parent?.puzzle === puzzleId && (parent.comment || parent.thread)) {
-    await assertMayCommentOnBoard(userId, { puzzle: puzzleId });
+    await assertMayCommentInChat(userId, puzzleId);
   }
 }
 
@@ -1294,9 +1295,7 @@ async function rootCommentForWrite(userId: string, messageId: string) {
   if (!message?.comment) {
     throw new Meteor.Error(404, "Unknown comment");
   }
-  const { hunt, user } = await assertMayCommentOnBoard(userId, {
-    puzzle: message.puzzle,
-  });
+  const { hunt, user } = await assertMayCommentInChat(userId, message.puzzle);
   return { message, hunt, user };
 }
 
