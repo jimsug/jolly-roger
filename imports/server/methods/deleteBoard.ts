@@ -27,6 +27,14 @@ defineMethod(deleteBoard, {
     if (hunt.isArchived) {
       throw new Meteor.Error(400, "This hunt is archived");
     }
+    // A puzzle's board goes with its puzzle (see destroyPuzzle), as its
+    // sheet does, so undeleting the puzzle can bring it back
+    if (puzzleId) {
+      throw new Meteor.Error(
+        400,
+        "A puzzle's board is deleted with the puzzle",
+      );
+    }
 
     this.unblock();
     await removeBoard(hunt, puzzleId);

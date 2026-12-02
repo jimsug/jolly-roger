@@ -14,6 +14,8 @@ export type SubscriberType = {
   // the newest of them subscribed (subscribers.fetch and subscribers.fetchAll)
   visible?: boolean;
   updatedAt?: Date;
+  // On a puzzle with a board, the side they're on (see sideAcrossTabs)
+  side?: "sheet" | "board";
 };
 
 export const SubscriberCounters = new Mongo.Collection<SubscriberCounterType>(

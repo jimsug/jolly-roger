@@ -36,6 +36,8 @@ import { Subscribers } from "../subscribers";
 import { trace } from "../tracing";
 import Avatar from "./Avatar";
 import CallSection from "./CallSection";
+import { PersonActions, SideBadge, useSideWords } from "./PersonActions";
+import { usePersonSide } from "./puzzleSides";
 import { PuzzlePagePadding } from "./styling/constants";
 import {
   AVActions,
@@ -101,6 +103,9 @@ const ViewerPersonBox = ({
 }: PersonBoxProps) => {
   const id = useId();
   const { t } = useTranslation();
+  const side = usePersonSide(user);
+  const sideWords = useSideWords();
+  const isSelf = user === Meteor.userId();
 
   let statusSuffix = "";
   if (status === "idle") {
@@ -127,19 +132,23 @@ const ViewerPersonBox = ({
       overlay={
         <Tooltip id={id}>
           {name}
+          {side && `, ${sideWords(side)}`}
           {statusSuffix}
         </Tooltip>
       }
     >
       <PeopleItemDiv>
-        <Avatar
-          _id={user}
-          displayName={name}
-          discordAccount={discordAccount}
-          customAvatar={customAvatar}
-          size={44}
-        />
+        <PersonActions user={user} side={isSelf ? undefined : side}>
+          <Avatar
+            _id={user}
+            displayName={name}
+            discordAccount={discordAccount}
+            customAvatar={customAvatar}
+            size={44}
+          />
+        </PersonActions>
         {children}
+        {side && <SideBadge side={side} />}
         {status && <ActivityDot $status={status} />}
       </PeopleItemDiv>
     </OverlayTrigger>

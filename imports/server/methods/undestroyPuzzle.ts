@@ -47,6 +47,7 @@ defineMethod(undestroyPuzzle, {
         replacedBy: 1,
       },
     });
+    await Documents.undestroyAsync({ puzzle: puzzleId, provider: "board" });
 
     if (await Flags.activeAsync("disable.google")) {
       return;

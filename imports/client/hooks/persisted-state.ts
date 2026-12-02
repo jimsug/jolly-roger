@@ -384,3 +384,29 @@ export const useAddPuzzleHuntRecentTags = (huntId?: string) => {
 
   return [recentTags, addPuzzleHuntRecentTags] as const;
 };
+
+const NO_SIDES: Record<string /* puzzleId */, "sheet" | "board"> = {};
+// How many puzzles' choices are kept, newest last
+const PUZZLE_SIDES_LIMIT = 200;
+
+// Which side (sheet or board) this browser last showed for each puzzle with
+// a board, so it opens there again. Undefined for a puzzle never switched.
+export const usePuzzleShownSide = (puzzleId: string) => {
+  const [all, setAll] = useBestEffortLocalStorage<
+    Record<string, "sheet" | "board">
+  >("puzzleSides", NO_SIDES);
+  const saved = all?.[puzzleId];
+  const side = saved === "sheet" || saved === "board" ? saved : undefined;
+  const setSide = useCallback(
+    (next: "sheet" | "board") =>
+      setAll((previous) => {
+        const entries = Object.entries(previous ?? {}).filter(
+          ([id]) => id !== puzzleId,
+        );
+        entries.push([puzzleId, next]);
+        return Object.fromEntries(entries.slice(-PUZZLE_SIDES_LIMIT));
+      }),
+    [setAll, puzzleId],
+  );
+  return [side, setSide] as const;
+};

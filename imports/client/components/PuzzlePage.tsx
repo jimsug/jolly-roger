@@ -8,6 +8,7 @@ import { faArrowDown } from "@fortawesome/free-solid-svg-icons/faArrowDown";
 import { faChevronLeft } from "@fortawesome/free-solid-svg-icons/faChevronLeft";
 import { faComment } from "@fortawesome/free-solid-svg-icons/faComment";
 import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
+import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
 import { faEdit } from "@fortawesome/free-solid-svg-icons/faEdit";
 import { faFaceSmile } from "@fortawesome/free-solid-svg-icons/faFaceSmile";
 import { faImage } from "@fortawesome/free-solid-svg-icons/faImage";
@@ -55,9 +56,16 @@ import ToggleButtonGroup from "react-bootstrap/ToggleButtonGroup";
 import Tooltip from "react-bootstrap/Tooltip";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useLocation, useParams } from "react-router";
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router";
 import type { Descendant } from "slate";
 import styled, { css, keyframes } from "styled-components";
+import Flags from "../../Flags";
 import {
   calendarTimeFormat,
   shortCalendarTimeFormat,
@@ -80,6 +88,7 @@ import Guesses from "../../lib/models/Guesses";
 import Hunts from "../../lib/models/Hunts";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
+import Settings from "../../lib/models/Settings";
 import type { TagType } from "../../lib/models/Tags";
 import Tags from "../../lib/models/Tags";
 import {
@@ -95,6 +104,7 @@ import { computeSolvedness } from "../../lib/solvedness";
 import addPuzzleAnswer from "../../methods/addPuzzleAnswer";
 import addPuzzleTag from "../../methods/addPuzzleTag";
 import createGuess from "../../methods/createGuess";
+import ensureBoard from "../../methods/ensureBoard";
 import ensurePuzzleDocument from "../../methods/ensurePuzzleDocument";
 import removePuzzleAnswer from "../../methods/removePuzzleAnswer";
 import removePuzzleTag from "../../methods/removePuzzleTag";
@@ -102,6 +112,7 @@ import sendChatMessage from "../../methods/sendChatMessage";
 import setChatMessagePin from "../../methods/setChatMessagePin";
 import undestroyPuzzle from "../../methods/undestroyPuzzle";
 import updatePuzzle from "../../methods/updatePuzzle";
+import { focusBoardComment, followOnBoard } from "../boardFrame";
 import {
   cleanEditorMessage,
   emptyEditorContent,
@@ -112,6 +123,7 @@ import { useBreadcrumb } from "../hooks/breadcrumb";
 import {
   useOperatorActionsHiddenForHunt,
   usePersistedSidebarWidth,
+  usePuzzleShownSide,
 } from "../hooks/persisted-state";
 import useBlockUpdate from "../hooks/useBlockUpdate";
 import type { Action, CallState, JoinCallOptions } from "../hooks/useCallState";
@@ -125,6 +137,7 @@ import usePuzzleInterest from "../hooks/usePuzzleInterest";
 import useSubscribeDisplayNames from "../hooks/useSubscribeDisplayNames";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
+import { Subscribers } from "../subscribers";
 import { trace } from "../tracing";
 import type { ChatImageUploadFailure } from "../uploadChatImage";
 import { chatImageFailureReason } from "../uploadChatImage";
@@ -165,10 +178,17 @@ import type { ModalFormHandle } from "./ModalForm";
 import ModalForm from "./ModalForm";
 import PinnedMessagePane from "./PinnedMessagePane";
 import PuzzleAnswer from "./PuzzleAnswer";
+import { PuzzleDocumentLayers, PuzzleSideSwitch } from "./PuzzleDocuments";
 import PuzzleInterestPopover from "./PuzzleInterestPopover";
 import type { PuzzleModalFormSubmitPayload } from "./PuzzleModalForm";
 import PuzzleModalForm from "./PuzzleModalForm";
 import PuzzleUnlockModal from "./PuzzleUnlockModal";
+import type { PuzzleSides, Side } from "./puzzleSides";
+import {
+  PuzzleSidesContext,
+  useDocumentFocused,
+  useSideMounts,
+} from "./puzzleSides";
 import ReplyThreadPopover from "./ReplyThreadPopover";
 import SplitPaneMinus from "./SplitPaneMinus";
 import Breakable from "./styling/Breakable";
@@ -1798,6 +1818,7 @@ const PuzzlePageMetadata = ({
   bookmarked,
   displayNames,
   document,
+  documentControls,
   isDesktop,
   selfUser,
   onMinimizeMetadata,
@@ -1810,6 +1831,8 @@ const PuzzlePageMetadata = ({
   bookmarked: boolean;
   displayNames: Map<string, string>;
   document?: DocumentType;
+  // The sheet/board switch, or the button that adds a board
+  documentControls?: React.ReactNode;
   isDesktop: boolean;
   selfUser: Meteor.User;
   onMinimizeMetadata: () => void;
@@ -2155,6 +2178,7 @@ const PuzzlePageMetadata = ({
         {puzzleLink}
         {documentLink}
         {documentCopyLink}
+        {documentControls}
         {!tagsOnOwnRow && tagList}
         <PuzzleMetadataButtons>
           {editButton}
@@ -3043,17 +3067,6 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     if (showContentFor) setNarrowPane("content");
   }, [showContentFor]);
   const outerBoardFocus = useContext(BoardFocusContext);
-  // Showing a comment from chat on a narrow screen switches to the board.
-  const boardFocus = useMemo<BoardFocus | undefined>(
-    () =>
-      outerBoardFocus && {
-        focusComment: (threadId) => {
-          setNarrowPane("content");
-          outerBoardFocus.focusComment(threadId);
-        },
-      },
-    [outerBoardFocus],
-  );
 
   const huntId = useParams<"huntId">().huntId!;
   const routePuzzleId = useParams<"puzzleId">().puzzleId;
@@ -3068,11 +3081,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   // changes, which is what the viewer list's status dots go on).
   const subscribersTopic = `puzzle:${puzzleId}`;
   const visible = useDocumentVisible();
-  useSubscribe("subscribers.inc", subscribersTopic, {
-    puzzle: puzzleId,
-    hunt: huntId,
-    visible,
-  });
+  const focused = useDocumentFocused();
 
   // Get the _list_ of subscribers to this puzzle and the _count_ of subscribers
   // for all puzzles (it's OK if the latter trickles in)
@@ -3146,14 +3155,149 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     [puzzles],
   );
 
-  // Sort by created at so that the "first" document always has consistent meaning
-  const document = useTracker(
+  // Sorted by when they were made, so the "first" document (the sheet)
+  // always has consistent meaning. A puzzle's board, when it has one, is
+  // the other side (see docs/puzzle-boards.md).
+  const documents = useTracker(
     () =>
       puzzleDataLoading
-        ? undefined
-        : Documents.findOne({ puzzle: puzzleId }, { sort: { createdAt: 1 } }),
+        ? []
+        : Documents.find(
+            { puzzle: puzzleId },
+            { sort: { createdAt: 1 } },
+          ).fetch(),
     [puzzleDataLoading, puzzleId],
   );
+  const boardOff = useTracker(() => Flags.active("disable.board"), []);
+  const sheetDocument = documents.find((d) => d.provider !== "board");
+  const boardDocument = boardOff
+    ? undefined
+    : documents.flatMap((d) => (d.provider === "board" ? [d] : []))[0];
+  const bothSides = !!sheetDocument && !!boardDocument;
+
+  // Which side shows: what the address asks for (?doc=), else this
+  // browser's last choice, else wherever more people were when it first
+  // loaded, else the sheet
+  const [searchParams, setSearchParams] = useSearchParams();
+  const docParam = searchParams.get("doc");
+  const [savedSide, saveSide] = usePuzzleShownSide(puzzleId);
+  const [busierSide, setBusierSide] = useState<{
+    puzzleId: string;
+    side: Side;
+  }>();
+  useEffect(() => {
+    if (!bothSides || savedSide || busierSide?.puzzleId === puzzleId) return;
+    if (subscribersLoading()) return;
+    const counts = { sheet: 0, board: 0 };
+    Subscribers.find({
+      name: subscribersTopic,
+      visible: true,
+      user: { $ne: Meteor.userId() ?? "" },
+    }).forEach((s) => {
+      if (s.side) counts[s.side] += 1;
+    });
+    setBusierSide({
+      puzzleId,
+      side: counts.board > counts.sheet ? "board" : "sheet",
+    });
+  }, [
+    bothSides,
+    savedSide,
+    busierSide,
+    puzzleId,
+    subscribersLoading,
+    subscribersTopic,
+  ]);
+  let shown: Side = boardDocument && !sheetDocument ? "board" : "sheet";
+  if (bothSides) {
+    if (docParam === "board" || docParam === "sheet") {
+      shown = docParam;
+    } else if (savedSide) {
+      shown = savedSide;
+    } else if (busierSide?.puzzleId === puzzleId) {
+      shown = busierSide.side;
+    }
+  }
+  const showSide = useCallback(
+    (side: Side) => {
+      saveSide(side);
+      if (searchParams.has("doc")) {
+        setSearchParams(
+          (params) => {
+            params.delete("doc");
+            return params;
+          },
+          { replace: true },
+        );
+      }
+    },
+    [saveSide, searchParams, setSearchParams],
+  );
+  const document = shown === "board" ? boardDocument : sheetDocument;
+  const { sheetMounted, boardMounted, boardPaused, preload } = useSideMounts({
+    hasBoard: bothSides,
+    shown,
+    visible,
+  });
+
+  // Here, noting whether the tab is actually visible (re-subscribing when
+  // that changes, which is what the viewer list's status dots go on), and on
+  // a puzzle with a board, which side it shows and whether it has focus
+  useSubscribe("subscribers.inc", subscribersTopic, {
+    puzzle: puzzleId,
+    hunt: huntId,
+    visible,
+    ...(bothSides ? { side: shown, focused } : {}),
+  });
+
+  // How many others are on each side, for the switch
+  const sideCounts = useTracker(() => {
+    const counts = { sheet: 0, board: 0 };
+    if (!bothSides) return counts;
+    Subscribers.find({
+      name: subscribersTopic,
+      visible: true,
+      user: { $ne: Meteor.userId() ?? "" },
+    }).forEach((s) => {
+      if (s.side) counts[s.side] += 1;
+    });
+    return counts;
+  }, [bothSides, subscribersTopic]);
+
+  const goTo = useCallback(
+    (user: string, side: Side) => {
+      showSide(side);
+      setNarrowPane("content");
+      if (side === "board") followOnBoard(user);
+    },
+    [showSide],
+  );
+  const puzzleSides = useMemo<PuzzleSides | undefined>(
+    () =>
+      bothSides ? { topic: subscribersTopic, shown, goTo, preload } : undefined,
+    [bothSides, subscribersTopic, shown, goTo, preload],
+  );
+
+  // Showing a comment from chat switches to the board: on a narrow screen,
+  // to the board's pane, and on a puzzle with a board, to its side.
+  const boardFocus = useMemo<BoardFocus | undefined>(() => {
+    if (outerBoardFocus) {
+      return {
+        focusComment: (threadId) => {
+          setNarrowPane("content");
+          outerBoardFocus.focusComment(threadId);
+        },
+      };
+    }
+    if (!boardDocument) return undefined;
+    return {
+      focusComment: (threadId) => {
+        if (bothSides) showSide("board");
+        setNarrowPane("content");
+        focusBoardComment(threadId);
+      },
+    };
+  }, [outerBoardFocus, boardDocument, bothSides, showSide]);
 
   const activePuzzle = useTracker(
     () => Puzzles.findOneAllowingDeleted(puzzleId),
@@ -3179,6 +3323,29 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   });
 
   const selfUser = useTracker(() => Meteor.user()!, []);
+
+  // Operators give a puzzle a board, as they give it a sheet
+  const mayAddBoard = useTracker(
+    () =>
+      !Flags.active("disable.board") &&
+      !!Settings.findOne({ name: "board.service" }) &&
+      userMayWritePuzzlesForHunt(Meteor.user(), Hunts.findOne(huntId)),
+    [huntId],
+  );
+  const [addingBoard, setAddingBoard] = useState(false);
+  const [addBoardError, setAddBoardError] = useState<string>();
+  const addBoard = useCallback(() => {
+    setAddingBoard(true);
+    setAddBoardError(undefined);
+    ensureBoard.call({ huntId, puzzleId }, (error) => {
+      setAddingBoard(false);
+      if (error) {
+        setAddBoardError(error.reason ?? error.message);
+      } else {
+        showSide("board");
+      }
+    });
+  }, [huntId, puzzleId, showSide]);
 
   const { t } = useTranslation();
 
@@ -3219,7 +3386,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     // the narrow layout
     panelVisible: isDesktop
       ? !isChatMinimized
-      : !content || narrowPane === "chat",
+      : (!content && !boardDocument) || narrowPane === "chat",
   });
 
   const onResize = useCallback(() => {
@@ -3433,6 +3600,23 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     }
   }, [messageIdFromHash, location.key, isChatMinimized, restoreChatToMessage]);
 
+  const followedCommentLink = useRef<string>(undefined);
+  useEffect(() => {
+    if (!messageIdFromHash || !boardDocument || chatDataLoading) return;
+    const link = `${location.key}#msg=${messageIdFromHash}`;
+    if (followedCommentLink.current === link) return;
+    followedCommentLink.current = link;
+    const message = ChatMessages.findOne(messageIdFromHash);
+    const thread = message?.comment ? message._id : message?.thread;
+    if (thread) boardFocus?.focusComment(thread);
+  }, [
+    messageIdFromHash,
+    location.key,
+    boardDocument,
+    chatDataLoading,
+    boardFocus,
+  ]);
+
   const onChangeSideBarSize = useCallback(
     (newSize: number) => {
       // Why only when !isChatMinimized?
@@ -3543,6 +3727,45 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   if (isWhiteboard && !content) {
     return <Navigate to={whiteboardPath(huntId)} replace />;
   }
+  const canAddBoard =
+    mayAddBoard &&
+    !boardDocument &&
+    !activePuzzle.deleted &&
+    !Hunts.findOne(huntId)?.isArchived;
+  let documentControls: React.ReactNode = null;
+  if (bothSides && isDesktop) {
+    documentControls = (
+      <PuzzleSideSwitch
+        shown={shown}
+        sheetLabel={
+          sheetDocument?.provider === "google" &&
+          sheetDocument.value.type === "document"
+            ? t("puzzle.board.doc", "Doc")
+            : t("puzzle.board.sheet", "Sheet")
+        }
+        counts={sideCounts}
+        onShow={showSide}
+        onPreload={preload}
+      />
+    );
+  } else if (canAddBoard) {
+    documentControls = (
+      <>
+        <Button
+          variant="outline-secondary"
+          size="sm"
+          disabled={addingBoard}
+          onClick={addBoard}
+        >
+          <FontAwesomeIcon icon={faDiagramProject} />{" "}
+          {t("puzzle.board.add", "Add board")}
+        </Button>
+        {addBoardError && (
+          <span className="text-danger small">{addBoardError}</span>
+        )}
+      </>
+    );
+  }
   const metadata =
     isMetadataMinimized || content ? null : (
       <PuzzlePageMetadata
@@ -3550,7 +3773,8 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
         allPuzzles={puzzles}
         renderAsLocked={renderAsLocked}
         bookmarked={bookmarked}
-        document={document}
+        document={isDesktop ? document : sheetDocument}
+        documentControls={documentControls}
         displayNames={displayNames}
         isDesktop={isDesktop}
         selfUser={selfUser}
@@ -3561,26 +3785,28 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   const effectiveSidebarWidth = isChatMinimized ? 0 : sidebarWidth;
 
   const chat = isChatMinimized ? null : (
-    <BoardFocusContext value={boardFocus}>
-      <ChatSection
-        ref={chatSectionRef}
-        chatDataLoading={chatDataLoading}
-        disabled={
-          activePuzzle.deleted ?? true /* disable while still loading */
-        }
-        displayNames={displayNames}
-        chatMessages={chatMessages}
-        puzzles={puzzles}
-        huntId={huntId}
-        puzzleId={puzzleId}
-        callState={callState}
-        callDispatch={dispatch}
-        joinCall={joinCall}
-        selfUser={selfUser}
-        initialMessageId={pendingScrollTo}
-        onInitialMessageShown={clearPendingScrollTo}
-      />
-    </BoardFocusContext>
+    <PuzzleSidesContext value={puzzleSides}>
+      <BoardFocusContext value={boardFocus}>
+        <ChatSection
+          ref={chatSectionRef}
+          chatDataLoading={chatDataLoading}
+          disabled={
+            activePuzzle.deleted ?? true /* disable while still loading */
+          }
+          displayNames={displayNames}
+          chatMessages={chatMessages}
+          puzzles={puzzles}
+          huntId={huntId}
+          puzzleId={puzzleId}
+          callState={callState}
+          callDispatch={dispatch}
+          joinCall={joinCall}
+          selfUser={selfUser}
+          initialMessageId={pendingScrollTo}
+          onInitialMessageShown={clearPendingScrollTo}
+        />
+      </BoardFocusContext>
+    </PuzzleSidesContext>
   );
   const deletedModal = activePuzzle.deleted && (
     <PuzzleDeletedModal
@@ -3714,12 +3940,25 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
               {metadata}
               {showMetadataButton}
               <PuzzlePane>
-                {content ?? (
-                  <PuzzlePageMultiplayerDocument
-                    document={document}
-                    selfUser={selfUser}
-                  />
-                )}
+                {content ??
+                  (bothSides ? (
+                    <PuzzleDocumentDiv>
+                      <PuzzleDocumentLayers
+                        sheet={sheetDocument}
+                        board={boardDocument}
+                        shown={shown}
+                        sheetMounted={sheetMounted}
+                        boardMounted={boardMounted}
+                        boardPaused={boardPaused}
+                        selfUser={selfUser}
+                      />
+                    </PuzzleDocumentDiv>
+                  ) : (
+                    <PuzzlePageMultiplayerDocument
+                      document={document}
+                      selfUser={selfUser}
+                    />
+                  ))}
                 {chatToggle}
               </PuzzlePane>
               {debugPane}
@@ -3730,8 +3969,21 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     );
   }
 
-  // Non-desktop (narrow layout)
-  if (content) {
+  // Non-desktop (narrow layout). The board page's board, or a puzzle's
+  // board, gets a pane of its own to switch to; the sheet stays a link.
+  const narrowContent =
+    content ??
+    (boardDocument ? (
+      <PuzzleDocumentDiv>
+        <DocumentDisplay
+          key={boardDocument._id}
+          document={boardDocument}
+          displayMode="embed"
+          user={selfUser}
+        />
+      </PuzzleDocumentDiv>
+    ) : undefined);
+  if (narrowContent) {
     return (
       <FixedLayout $narrow>
         {joinElsewhereModal}
@@ -3756,8 +4008,12 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
           </ButtonGroup>
         </NarrowPaneToggle>
         <NarrowPanes>
-          {narrowPane === "content" && <NarrowPane>{content}</NarrowPane>}
-          <NarrowPane $hidden={narrowPane !== "chat"}>{chat}</NarrowPane>
+          {narrowPane === "content" && <NarrowPane>{narrowContent}</NarrowPane>}
+          <NarrowPane $hidden={narrowPane !== "chat"}>
+            {!content && metadata}
+            {!content && showMetadataButton}
+            {chat}
+          </NarrowPane>
         </NarrowPanes>
       </FixedLayout>
     );

@@ -5,7 +5,6 @@ import { faCaretRight } from "@fortawesome/free-solid-svg-icons/faCaretRight";
 import { faMicrophoneSlash } from "@fortawesome/free-solid-svg-icons/faMicrophoneSlash";
 import { faVolumeMute } from "@fortawesome/free-solid-svg-icons/faVolumeMute";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import type { MouseEvent } from "react";
 import React, {
   useCallback,
   useEffect,
@@ -30,6 +29,8 @@ import mediasoupRemoteMutePeer from "../../methods/mediasoupRemoteMutePeer";
 import type { Action, CallState } from "../hooks/useCallState";
 import Avatar from "./Avatar";
 import Loading from "./Loading";
+import { PersonActions, SideBadge, useSideWords } from "./PersonActions";
+import { usePersonSide } from "./puzzleSides";
 import Spectrum from "./Spectrum";
 import {
   AVActions,
@@ -71,25 +72,6 @@ const DeafenedIcon = styled(CallStateIcon)`
   text-align: right;
   color: ${({ theme }) => theme.colors.mutedIconText};
   font-size: 9px;
-`;
-
-const PeerMuteButton = styled.div`
-  position: absolute;
-  inset: 0;
-  font-size: 24px;
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: transparent;
-  color: transparent;
-
-  &:hover {
-    background-color: ${({ theme }) =>
-      theme.colors.remoteMuteButtonHoverBackground};
-    color: ${({ theme }) => theme.colors.remoteMuteButtonHoverText};
-  }
 `;
 
 // If we're waiting for a particular piece of server state for more than 1s,
@@ -391,19 +373,17 @@ const PeerBox = ({
 
   const [renderMuteModal, setRenderMuteModal] = useState(false);
   const muteModalRef = useRef<PeerMuteConfirmModalHandle>(null);
-  const showMuteModal = useCallback(
-    (e: MouseEvent) => {
-      e.preventDefault();
-      if (renderMuteModal && muteModalRef.current) {
-        muteModalRef.current.show();
-      } else {
-        setRenderMuteModal(true);
-      }
-    },
-    [renderMuteModal],
-  );
+  const showMuteModal = useCallback(() => {
+    if (renderMuteModal && muteModalRef.current) {
+      muteModalRef.current.show();
+    } else {
+      setRenderMuteModal(true);
+    }
+  }, [renderMuteModal]);
 
   const { muted, deafened } = peer;
+  const side = usePersonSide(peer.createdBy);
+  const sideWords = useSideWords();
 
   const tooltipId = useId();
 
@@ -448,7 +428,10 @@ const PeerBox = ({
         }}
         overlay={
           <ChatterTooltip id={tooltipId}>
-            <div>{name}</div>
+            <div>
+              {name}
+              {side && `, ${sideWords(side)}`}
+            </div>
             {muted && (
               <div>
                 {t("audio.tooltip.otherMuted", "Muted (no one can hear them)")}
@@ -474,46 +457,52 @@ const PeerBox = ({
         }
       >
         <PeopleItemDiv>
-          <Avatar
-            _id={userId}
-            displayName={name}
-            discordAccount={discordAccount}
-            customAvatar={customAvatar}
-            size={44}
-          />
-          <div>
-            {muted && (
-              <MutedIcon>
-                <FontAwesomeIcon icon={faMicrophoneSlash} />
-              </MutedIcon>
-            )}
-            {!muted && isLocalMuted && (
-              <MutedIcon $local>
-                <FontAwesomeIcon icon={faMicrophoneSlash} />
-              </MutedIcon>
-            )}
-            {deafened && (
-              <DeafenedIcon>
-                <FontAwesomeIcon icon={faVolumeMute} />
-              </DeafenedIcon>
-            )}
-            {!spectraDisabled &&
-            !muted &&
-            stream &&
-            stream.getTracks().length > 0 ? (
-              <Spectrum
-                width={44}
-                height={44}
-                audioContext={audioContext}
-                stream={stream}
-              />
-            ) : null}
-            {!muted && (
-              <PeerMuteButton onClick={showMuteModal}>
-                <FontAwesomeIcon icon={faMicrophoneSlash} />
-              </PeerMuteButton>
-            )}
-          </div>
+          <PersonActions
+            user={userId ?? peer.createdBy}
+            side={side}
+            audio={{
+              locallyMuted: isLocalMuted,
+              onToggleLocalMute: toggleLocalMute,
+              onMuteForEveryone: muted ? undefined : showMuteModal,
+            }}
+          >
+            <Avatar
+              _id={userId}
+              displayName={name}
+              discordAccount={discordAccount}
+              customAvatar={customAvatar}
+              size={44}
+            />
+            <div>
+              {muted && (
+                <MutedIcon>
+                  <FontAwesomeIcon icon={faMicrophoneSlash} />
+                </MutedIcon>
+              )}
+              {!muted && isLocalMuted && (
+                <MutedIcon $local>
+                  <FontAwesomeIcon icon={faMicrophoneSlash} />
+                </MutedIcon>
+              )}
+              {deafened && (
+                <DeafenedIcon>
+                  <FontAwesomeIcon icon={faVolumeMute} />
+                </DeafenedIcon>
+              )}
+              {!spectraDisabled &&
+              !muted &&
+              stream &&
+              stream.getTracks().length > 0 ? (
+                <Spectrum
+                  width={44}
+                  height={44}
+                  audioContext={audioContext}
+                  stream={stream}
+                />
+              ) : null}
+            </div>
+          </PersonActions>
+          {side && <SideBadge side={side} />}
           <audio autoPlay muted={selfDeafened || isLocalMuted} ref={audioRef} />
         </PeopleItemDiv>
       </OverlayTrigger>

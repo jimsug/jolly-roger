@@ -5,6 +5,7 @@ import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
 import Peers from "../../../../imports/lib/models/mediasoup/Peers";
 import Subscribers from "../../../../imports/server/models/Subscribers";
 import serverId from "../../../../imports/server/serverId";
+import { sideAcrossTabs } from "../../../../imports/server/subscribers";
 import asUser from "../../../lib/asUser";
 import createTestHunt from "../../../lib/createTestHunt";
 import resetDatabase from "../../../lib/resetDatabase";
@@ -259,5 +260,41 @@ describe("subscriber presence", function () {
         /Not logged in/,
       );
     });
+  });
+});
+
+describe("which side of a puzzle someone is on", function () {
+  const at = (seconds: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, seconds));
+  const tab = (
+    side: "sheet" | "board" | undefined,
+    seconds: number,
+    { visible = true, focused = false } = {},
+  ) => ({ side, updatedAt: at(seconds), visible, focused });
+
+  it("takes the focused tab's side over a visible or newer one", function () {
+    assert.equal(
+      sideAcrossTabs([
+        tab("sheet", 1, { focused: true }),
+        tab("board", 5),
+        tab("board", 9, { visible: false }),
+      ]),
+      "sheet",
+    );
+  });
+
+  it("takes the newest of the visible tabs, else the newest of any", function () {
+    assert.equal(sideAcrossTabs([tab("sheet", 1), tab("board", 5)]), "board");
+    assert.equal(
+      sideAcrossTabs([
+        tab("sheet", 7, { visible: false }),
+        tab("board", 5, { visible: false }),
+      ]),
+      "sheet",
+    );
+  });
+
+  it("has nothing to say on a puzzle without a board", function () {
+    assert.isUndefined(sideAcrossTabs([tab(undefined, 1), tab(undefined, 2)]));
+    assert.isUndefined(sideAcrossTabs([]));
   });
 });
