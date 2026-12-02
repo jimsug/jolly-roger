@@ -9,9 +9,9 @@ export function commentThreadOf(
 }
 
 // Where a link to a chat message goes. A message on an ordinary puzzle opens
-// the puzzle at that message. A message on the whiteboard's hidden puzzle
-// opens the board instead, at its comment thread if it's in one, with chat
-// scrolled to the message itself.
+// the puzzle at that message. A message on the hunt board's hidden puzzle
+// opens the board page instead, at its comment thread if it's in one, with
+// chat scrolled to the message itself.
 export default function chatMessagePath({
   hunt,
   puzzle,
@@ -31,5 +31,5 @@ export default function chatMessagePath({
     return `/hunts/${hunt}/puzzles/${puzzle}${hash}`;
   }
   const query = thread ? `?comment=${encodeURIComponent(thread)}` : "";
-  return `/hunts/${hunt}/whiteboard${query}${hash}`;
+  return `/hunts/${hunt}/board${query}${hash}`;
 }

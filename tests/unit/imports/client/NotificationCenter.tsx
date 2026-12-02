@@ -85,7 +85,7 @@ describe("NotificationCenter", function () {
     );
     assert.equal(
       link.getAttribute("href"),
-      `/hunts/${HUNT_ID}/whiteboard?comment=comment#msg=comment`,
+      `/hunts/${HUNT_ID}/board?comment=comment#msg=comment`,
     );
     const body = document.querySelector(".toast-body")?.textContent ?? "";
     assert.include(body, "Ada Lovelace: Is this the meta?");
@@ -112,7 +112,7 @@ describe("NotificationCenter", function () {
     });
     assert.equal(
       link.getAttribute("href"),
-      `/hunts/${HUNT_ID}/whiteboard?comment=comment#msg=comment`,
+      `/hunts/${HUNT_ID}/board?comment=comment#msg=comment`,
     );
     const body = document.querySelector(".toast-body")?.textContent ?? "";
     assert.include(body, "Ada Lovelace: Is this the meta?");

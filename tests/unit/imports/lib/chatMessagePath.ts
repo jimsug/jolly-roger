@@ -25,7 +25,7 @@ describe("chatMessagePath", function () {
         whiteboard: true,
         message: "m",
       }),
-      "/hunts/h/whiteboard#msg=m",
+      "/hunts/h/board#msg=m",
     );
   });
 
@@ -38,7 +38,7 @@ describe("chatMessagePath", function () {
         message: "reply",
         thread: "root",
       }),
-      "/hunts/h/whiteboard?comment=root#msg=reply",
+      "/hunts/h/board?comment=root#msg=reply",
     );
   });
 
@@ -49,7 +49,7 @@ describe("chatMessagePath", function () {
     );
     assert.equal(
       chatMessagePath({ hunt: "h", puzzle: "b", whiteboard: true }),
-      "/hunts/h/whiteboard",
+      "/hunts/h/board",
     );
   });
 
@@ -62,7 +62,7 @@ describe("chatMessagePath", function () {
         message: "m#1",
         thread: "a&b",
       }),
-      "/hunts/h/whiteboard?comment=a%26b#msg=m%231",
+      "/hunts/h/board?comment=a%26b#msg=m%231",
     );
   });
 });
