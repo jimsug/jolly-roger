@@ -40,7 +40,7 @@ files:
   - imports/server/publications/settingsAll.ts
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
-updated: 2026-12-01T13:22:37Z
+updated: 2026-12-02T00:01:47Z
 ---
 
 # The board as a document provider
@@ -65,8 +65,8 @@ happens until the service is configured.
 `provider` union, `{ provider: "board", value: { id, url } }`, and `puzzle`
 is optional so a document can belong to the hunt as a whole. Every
 Drive-side lookup selects `provider: "google"` and leaves boards alone. A
-hunt has at most one hunt board and may have a board per puzzle (the method
-takes a `puzzleId`; nothing in the UI creates puzzle boards yet).
+hunt has at most one hunt board and may have a board per puzzle, which
+sits beside the puzzle's sheet (`docs/puzzle-boards.md`).
 
 **Settings.** `board.service` holds `{ url, secret, serviceUserId }`:
 where the service is, the secret shared with it, and the id of the Jolly
@@ -98,12 +98,15 @@ completion never show it.
   `{ scope: { hunt, puzzle? } }`, and stores the answer's `{ id, url }` as
   the scope's board document. Idempotent: an existing document is returned
   without a call, under a per-scope lock, and the service hands back the
-  same board for the same scope anyway. Returns the document id.
+  same board for the same scope anyway. Returns the document id. A
+  puzzle's board is refused for the hunt board's whiteboard puzzle, and a
+  new one is announced in the puzzle's chat.
 - `Hunts.methods.boardToken({ huntId, puzzleId? })`: members only, admins
   included. Signs the viewer's claims (below) with the shared secret.
-- `Hunts.methods.deleteBoard({ huntId, puzzleId? })`: the same gate as
-  create. Calls `DELETE <url>/boards/:id` (a 404 counts as gone) and removes
-  the document.
+- `Hunts.methods.deleteBoard({ huntId })`: the same gate as create. Calls
+  `DELETE <url>/boards/:id` (a 404 counts as gone) and removes the
+  document. A puzzle's board is refused: it goes with its puzzle, softly
+  (`destroyPuzzle`), and comes back with it (`undestroyPuzzle`).
 
 **The page.** `/hunts/:huntId/board` (`BoardPage`, lazy) renders the hunt
 board through `DocumentDisplay`, whose `board` case puts the board's page in
@@ -200,7 +203,9 @@ people to tell. Chat here answers a service board's comments
 comment from chat takes its thread with it, by the same rules as on the
 board (`commentThreads.ts`). "Show on board" in that chat posts `{ t: "focus", comment }`
 to the board's iframe (`boardFrame.ts`), which pans to it without
-reloading.
+reloading; a face in a puzzle's chat can post `{ t: "follow", user }`.
+Messages wait until the board posts `{ t: "ready" }`, since one sent while
+it's still loading would go unheard.
 
 ## Configuration
 

@@ -17,8 +17,6 @@ export interface Theme {
     deafenedIconBorder: string;
     mutedIconText: string;
     localMutedIconText: string;
-    remoteMuteButtonHoverBackground: string;
-    remoteMuteButtonHoverText: string;
     chatterSectionBackground: string;
     codeBlockBackground: string;
     codeBlockText: string;
@@ -154,8 +152,6 @@ export const lightTheme: Theme = {
     deafenedIconBorder: "#0d6efd",
     mutedIconText: "red",
     localMutedIconText: "black",
-    remoteMuteButtonHoverBackground: "rgb(30 30 30 / 50%)",
-    remoteMuteButtonHoverText: "#ccc",
     chatterSectionBackground: "#f3e5e5",
     codeBlockBackground: "#eee",
     codeBlockText: "black",
@@ -303,8 +299,6 @@ export const darkTheme: Theme = {
     deafenedIconBorder: "#6fa8dc",
     mutedIconText: "red",
     localMutedIconText: "black",
-    remoteMuteButtonHoverBackground: "rgb(200 200 200 / 50%)",
-    remoteMuteButtonHoverText: "#ccc",
     chatterSectionBackground: "#333",
     codeBlockBackground: "#333",
     codeBlockText: "white",
