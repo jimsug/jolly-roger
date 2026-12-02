@@ -7,6 +7,7 @@ import { Meteor } from "meteor/meteor";
 import { assert } from "chai";
 import { GLOBAL_SCOPE } from "../../../../imports/lib/isAdmin";
 import purgeHunt from "../../../../imports/lib/jobs/purgeHunt";
+import ChatMessages from "../../../../imports/lib/models/ChatMessages";
 import Documents from "../../../../imports/lib/models/Documents";
 import FeatureFlags from "../../../../imports/lib/models/FeatureFlags";
 import Hunts from "../../../../imports/lib/models/Hunts";
@@ -16,7 +17,9 @@ import Settings from "../../../../imports/lib/models/Settings";
 import { addUserToRole } from "../../../../imports/lib/permission_stubs";
 import boardToken from "../../../../imports/methods/boardToken";
 import deleteBoard from "../../../../imports/methods/deleteBoard";
+import destroyPuzzle from "../../../../imports/methods/destroyPuzzle";
 import ensureBoard from "../../../../imports/methods/ensureBoard";
+import undestroyPuzzle from "../../../../imports/methods/undestroyPuzzle";
 import {
   BOARD_TOKEN_LIFETIME_MS,
   type BoardClaims,
@@ -293,6 +296,34 @@ describe("boards", function () {
       assert.lengthOf(requests, 2);
     });
 
+    it("tells the puzzle's chat when a puzzle gets a board, once", async function () {
+      await MeteorUsers.updateAsync(operator, {
+        $set: { displayName: "Olive" },
+      });
+      await ensure(operator, puzzleId);
+      await ensure(admin, puzzleId);
+      const said = await ChatMessages.find({ puzzle: puzzleId }).fetchAsync();
+      assert.lengthOf(said, 1);
+      assert.isUndefined(said[0]?.sender);
+      assert.match(
+        JSON.stringify(said[0]?.content),
+        /Olive added a board to this puzzle/,
+      );
+      // The hunt's board says nothing in any puzzle's chat
+      await ensure(operator);
+      assert.lengthOf(
+        await ChatMessages.find({ puzzle: puzzleId }).fetchAsync(),
+        1,
+      );
+    });
+
+    it("won't give the hunt board's whiteboard puzzle a board of its own", async function () {
+      const id = await ensure(operator);
+      const chatPuzzle = (await chatPuzzleOf(id))!;
+      await assert.isRejected(ensure(operator, chatPuzzle), /isn't a puzzle/);
+      assert.lengthOf(requests, 1);
+    });
+
     it("is for operators and admins, not members or outsiders", async function () {
       await assert.isRejected(ensure(member), /operator/);
       await assert.isRejected(ensure(outsider), /operator/);
@@ -368,12 +399,29 @@ describe("boards", function () {
         body: undefined,
         serviceHunts: [huntId],
       });
-      await remove(operator, puzzleId);
-      assert.isUndefined(await Documents.findOneAsync(puzzleBoard));
+      // A puzzle's board only goes with its puzzle
+      await assert.isRejected(
+        remove(operator, puzzleId),
+        /deleted with the puzzle/,
+      );
+      assert.isDefined(await Documents.findOneAsync(puzzleBoard));
       assert.deepEqual(await serviceHunts(), [huntId]);
       // Nothing left to delete is fine
       await remove(operator);
-      assert.lengthOf(requests, 4);
+      assert.lengthOf(requests, 3);
+    });
+
+    it("takes a puzzle's board away with the puzzle, and brings it back with it", async function () {
+      const puzzleBoard = await ensure(operator, puzzleId);
+      await asUser(operator, () =>
+        destroyPuzzle.callPromise({ puzzleId, copySheetsToReplacement: false }),
+      );
+      assert.isUndefined(await Documents.findOneAsync(puzzleBoard));
+      assert.isDefined(await Documents.findOneDeletedAsync(puzzleBoard));
+      await asUser(operator, () => undestroyPuzzle.callPromise({ puzzleId }));
+      assert.isDefined(await Documents.findOneAsync(puzzleBoard));
+      // Nothing was asked of the service: the board was there all along
+      assert.lengthOf(requests, 1);
     });
 
     it("keeps the document when the service won't delete", async function () {

@@ -138,7 +138,44 @@ Meteor.publish("subscribers.counts", async function (q: Record<string, any>) {
   return undefined;
 });
 
-type ConnectionPresence = { visible: boolean; updatedAt: Date };
+type ConnectionPresence = {
+  visible: boolean;
+  updatedAt: Date;
+  // On a puzzle with a board: which of its documents the tab shows, and
+  // whether the tab has focus (focus inside its iframe counts)
+  side?: "sheet" | "board";
+  focused: boolean;
+};
+
+const sideOf = (
+  context: SubscriberType["context"],
+): ConnectionPresence["side"] =>
+  context.side === "sheet" || context.side === "board"
+    ? context.side
+    : undefined;
+
+// The side a person is on, from their tabs: the focused one, else a visible
+// one, else any, the most recently changed of each. A tab's row is replaced
+// whenever its side, visibility or focus changes, so updatedAt is when that
+// last happened.
+export function sideAcrossTabs(
+  connections: Iterable<ConnectionPresence>,
+): ConnectionPresence["side"] {
+  let best: ConnectionPresence | undefined;
+  const rank = (c: ConnectionPresence) => (c.focused ? 2 : c.visible ? 1 : 0);
+  for (const connection of connections) {
+    if (!connection.side) continue;
+    if (
+      !best ||
+      rank(connection) > rank(best) ||
+      (rank(connection) === rank(best) &&
+        connection.updatedAt.getTime() > best.updatedAt.getTime())
+    ) {
+      best = connection;
+    }
+  }
+  return best?.side;
+}
 
 // Whether the subscriber's tab was visible. The client sends a boolean;
 // "visible" is what clients from before the port sent, and that form can go
@@ -185,11 +222,13 @@ async function publishAggregatedSubscribers(
       visible ||= connection.visible;
       updatedAt = Math.max(updatedAt, connection.updatedAt.getTime());
     }
+    const side = sideAcrossTabs(group.connections.values());
     const payload = {
       name: group.name,
       user: group.user,
       visible,
       updatedAt: new Date(updatedAt),
+      side,
     };
     if (group.published) {
       sub.changed("subscribers", key, payload);
@@ -214,6 +253,8 @@ async function publishAggregatedSubscribers(
     group.connections.set(doc._id, {
       visible: isVisible(doc.context),
       updatedAt: doc.updatedAt,
+      side: sideOf(doc.context),
+      focused: doc.context.focused === true,
     });
     publish(key);
   };

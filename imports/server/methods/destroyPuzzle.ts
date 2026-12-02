@@ -95,6 +95,8 @@ defineMethod(destroyPuzzle, {
         title: puzzle.title,
       },
     });
+    // The puzzle's board goes with it, softly, so undestroy can bring it back
+    await Documents.destroyAsync({ puzzle: puzzleId, provider: "board" });
 
     if (await Flags.activeAsync("disable.google")) {
       return;
