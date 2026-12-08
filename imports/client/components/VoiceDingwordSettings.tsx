@@ -124,6 +124,8 @@ const VoiceDingwordSettings = () => {
     return null;
   }
 
+  // The reading and the voice sample both run on whisper
+  const whisperPassed = device.canTranscribe && !!device.benchmark?.pass;
   const megabytes = Math.round(VOICE_MODEL_DOWNLOAD_BYTES / 1e6);
   const deviceUnsuited = device.preScreen && !device.preScreen.pass;
   let deviceLine: string | undefined;
@@ -137,6 +139,11 @@ const VoiceDingwordSettings = () => {
     deviceLine = t(
       "profile.voice.failed",
       "Listening stopped working on this device in a call. Check it again to turn it back on.",
+    );
+  } else if (device.webSpeech?.pass && !device.benchmark?.pass) {
+    deviceLine = t(
+      "profile.voice.passedWebSpeech",
+      "Whisper is too slow here, but your browser's own speech recognition runs on this device and heard the test clip, so it'll use that. It doesn't work with a voice sample.",
     );
   } else if (device.benchmark) {
     const seconds = (device.benchmark.ms / 1000).toFixed(1);
@@ -295,16 +302,16 @@ const VoiceDingwordSettings = () => {
       <Button
         variant="secondary"
         size="sm"
-        disabled={!device.canTranscribe || ownWords.length === 0}
+        disabled={!whisperPassed || ownWords.length === 0}
         onClick={() => setReading("own")}
       >
         {t("profile.voice.readOwn", "Read my dingwords")}
       </Button>
-      {!device.canTranscribe ? (
+      {!whisperPassed ? (
         <FormText className="d-block">
           {t(
-            "profile.voice.readNeedsCheck",
-            "This needs a device that has passed the check above.",
+            "profile.voice.readNeedsWhisper",
+            "This needs a device where whisper passed the check above.",
           )}
         </FormText>
       ) : null}
@@ -391,7 +398,7 @@ const VoiceDingwordSettings = () => {
         </>
       ) : null}
 
-      {voiceTranscription && device.canTranscribe ? (
+      {voiceTranscription && whisperPassed ? (
         <>
           <h3 className="h5 mt-4">
             {t("profile.voice.ownHeading", "Only transcribe my voice")}

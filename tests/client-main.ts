@@ -68,6 +68,7 @@ import "./unit/imports/client/UtteranceChunker";
 import "./unit/imports/client/voiceCapability";
 import "./unit/imports/client/VoiceTranscriptionBadge";
 import "./unit/imports/client/VoiceScheduler";
+import "./unit/imports/client/webSpeech";
 import "./unit/imports/methods/TypedMethod";
 
 import "./acceptance/authentication";

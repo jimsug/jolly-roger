@@ -22,7 +22,10 @@ files:
   - imports/client/voice/readingScript.ts
   - imports/client/voice/speakerScore.ts
   - imports/client/voice/transcriber.worker.ts
-updated: 2026-12-09T16:00:00Z
+  - imports/client/voice/WebSpeechListener.ts
+  - imports/client/voice/webSpeechSession.ts
+  - imports/client/voice/capability.ts
+updated: 2026-12-09T20:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -759,6 +762,28 @@ Done after the phases above, 2026-12-09:
     benchmark clip correctly.
   - Not measured on a real GPU, so whether it's faster on a given device
     is for that device's benchmark to say.
+- **Web Speech, on-device only.** For devices where whisper is too slow,
+  the browser's own recognition (`SpeechRecognition` with
+  `processLocally`, so Chrome with its English language pack) is the
+  fallback. Never the cloud version.
+  - The pre-screen also passes a device where `available()` says local
+    English recognition is there or downloadable, since it loads no model
+    into the tab.
+  - "Check this device" starts `install()` inside the click (it needs
+    one), then, if whisper didn't pass, plays the benchmark clip into a
+    track and requires the right words back. Only a pass turns it on.
+  - Whisper is preferred when both pass. Web Speech is never used with a
+    voice sample, which needs whisper's worker; the reading check and
+    voice sample stay whisper-only.
+  - In calls, recognition runs continuously on the mic track with the
+    dingwords as boosted phrases, restarting when it stops, and is
+    restarted when the words change. Final results go through the
+    speaker's rewrites and the same prefilter, batched into reports at
+    least 2.5 s apart. It pauses outright on low battery or a hidden
+    phone tab; a real recognition error marks the device failed.
+  - Not tested end to end: the language pack never finished installing
+    in the test browser, so only the API surface (Chromium 156) and the
+    logic, with a fake recognition, are covered.
 
 ## Decided
 

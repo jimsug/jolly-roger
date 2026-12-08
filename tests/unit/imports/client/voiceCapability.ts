@@ -4,6 +4,8 @@ import {
   benchmark,
   judgePreScreen,
   pickBenchmark,
+  storeCapability,
+  voiceEngine,
 } from "../../../../imports/client/voice/capability";
 
 describe("voice capability", function () {
@@ -32,6 +34,71 @@ describe("voice capability", function () {
           memoryGb: undefined,
         }).pass,
       );
+    });
+  });
+
+  describe("judgePreScreen with the browser's own recognition", function () {
+    it("passes a device whisper wouldn't fit on", function () {
+      const r = judgePreScreen({
+        hasWebGpuAdapter: false,
+        cores: 4,
+        memoryGb: 4,
+        hasLocalSpeech: true,
+      });
+      assert.isTrue(r.pass);
+      assert.include(r.reason, "on the device");
+    });
+  });
+
+  describe("voiceEngine", function () {
+    const key = "voiceDingwords.capability";
+    let saved: string | null;
+    beforeEach(function () {
+      saved = localStorage.getItem(key);
+      localStorage.removeItem(key);
+    });
+    afterEach(function () {
+      if (saved === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, saved);
+    });
+    const whisper = (pass: boolean) => ({
+      pass,
+      ms: 1000,
+      rtf: 0.1,
+      heard: "",
+    });
+    const hasRecognition = "SpeechRecognition" in window;
+
+    it("is nothing until a check passed", function () {
+      assert.isUndefined(voiceEngine(false));
+      storeCapability({ benchmark: whisper(false) });
+      assert.isUndefined(voiceEngine(false));
+    });
+
+    it("prefers whisper, which also does the voice sample", function () {
+      storeCapability({
+        benchmark: whisper(true),
+        webSpeech: { pass: true, heard: "" },
+      });
+      assert.equal(voiceEngine(false), "whisper");
+      assert.equal(voiceEngine(true), "whisper");
+    });
+
+    it("falls back to the browser's recognition, only ungated", function () {
+      storeCapability({
+        benchmark: whisper(false),
+        webSpeech: { pass: true, heard: "" },
+      });
+      assert.equal(
+        voiceEngine(false),
+        hasRecognition ? "webspeech" : undefined,
+      );
+      assert.isUndefined(voiceEngine(true));
+    });
+
+    it("is nothing once the device is marked failed", function () {
+      storeCapability({ benchmark: whisper(true), failed: true });
+      assert.isUndefined(voiceEngine(false));
     });
   });
 

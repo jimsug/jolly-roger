@@ -7,6 +7,8 @@ import {
 import Transcriber from "./Transcriber";
 import type { TranscriberDevice } from "./transcriberProtocol";
 import { TRANSCRIBER_SAMPLE_RATE } from "./transcriberProtocol";
+import type { RecognitionConstructor } from "./WebSpeechListener";
+import WebSpeechListener, { recognitionConstructor } from "./WebSpeechListener";
 
 // Whether this device can transcribe for voice dingwords, in two steps: a
 // silent pre-screen (no permissions, no mic, no downloads) that decides
@@ -20,6 +22,9 @@ export type PreScreenInputs = {
   cores: number | undefined;
   // navigator.deviceMemory, which Chrome caps at 8; undefined elsewhere
   memoryGb: number | undefined;
+  // The browser's own speech recognition can run on this device (Chrome,
+  // English language pack installed or installable)
+  hasLocalSpeech?: boolean;
 };
 
 // Memory decides it as much as cores: the transcriber takes about 450 MB,
@@ -30,8 +35,13 @@ export function judgePreScreen({
   hasWebGpuAdapter,
   cores,
   memoryGb,
+  hasLocalSpeech,
 }: PreScreenInputs): PreScreen {
   if (memoryGb !== undefined && memoryGb < 8) {
+    // The browser's recognition doesn't load a model into the tab
+    if (hasLocalSpeech) {
+      return { pass: true, reason: "can recognise speech on the device" };
+    }
     return { pass: false, reason: `reports ${memoryGb} GB of memory` };
   }
   if (hasWebGpuAdapter) {
@@ -39,6 +49,9 @@ export function judgePreScreen({
   }
   if ((cores ?? 0) >= 8) {
     return { pass: true, reason: `has ${cores} cores` };
+  }
+  if (hasLocalSpeech) {
+    return { pass: true, reason: "can recognise speech on the device" };
   }
   return {
     pass: false,
@@ -61,7 +74,29 @@ export async function preScreen(): Promise<PreScreen> {
     hasWebGpuAdapter,
     cores: nav.hardwareConcurrency,
     memoryGb: nav.deviceMemory,
+    hasLocalSpeech: await localSpeechAvailable(),
   });
+}
+
+// Asking doesn't download anything or need a permission
+async function localSpeechAvailable(): Promise<boolean> {
+  const SR = recognitionConstructor() as unknown as
+    | {
+        available(options: {
+          langs: string[];
+          processLocally: boolean;
+        }): Promise<string>;
+      }
+    | undefined;
+  try {
+    const answer = await SR?.available({
+      langs: ["en-US"],
+      processLocally: true,
+    });
+    return answer === "available" || answer === "downloadable";
+  } catch {
+    return false;
+  }
 }
 
 export type Benchmark = {
@@ -136,6 +171,71 @@ async function hasWebGpu(): Promise<boolean> {
   }
 }
 
+// The browser's own on-device recognition, checked the same way: the clip
+// played into a track, and the right words have to come back. It runs in
+// real time, so it takes about as long as the clip.
+export type WebSpeechCheck = { pass: boolean; heard: string };
+
+// How long after the clip ends to wait for the last words
+const WEB_SPEECH_SETTLE_MS = 4000;
+
+export async function checkWebSpeech(
+  baseUrl: string,
+  SR: RecognitionConstructor | undefined = recognitionConstructor(),
+): Promise<WebSpeechCheck> {
+  if (!SR) return { pass: false, heard: "" };
+  const response = await fetch(`${baseUrl}/${VOICE_BENCHMARK_PATH}`);
+  if (!response.ok)
+    throw new Error(`Fetching the benchmark clip: ${response.status}`);
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(await response.arrayBuffer());
+    const destination = context.createMediaStreamDestination();
+    const source = context.createBufferSource();
+    source.buffer = decoded;
+    source.connect(destination);
+    const heard: string[] = [];
+    let failure: string | undefined;
+    const listener = new WebSpeechListener(
+      destination.stream.getAudioTracks()[0]!,
+      (text) => heard.push(text),
+      (error) => {
+        failure = error;
+      },
+      SR,
+    );
+    listener.start([]);
+    source.start();
+    await new Promise<void>((resolve) => {
+      source.addEventListener("ended", () => resolve(), { once: true });
+    });
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, WEB_SPEECH_SETTLE_MS);
+    });
+    listener.stop();
+    const text = heard.join(" ");
+    if (failure && !text) throw new Error(`Speech recognition: ${failure}`);
+    return { pass: VOICE_BENCHMARK_EXPECTED.test(text), heard: text };
+  } finally {
+    void context.close();
+  }
+}
+
+// What transcribes in calls on this device. Whisper where it passed, as
+// the better measured of the two; the browser's recognition where only it
+// did, and then only without a voice sample, which needs whisper's worker.
+export type VoiceEngine = "whisper" | "webspeech" | undefined;
+
+export function voiceEngine(gated: boolean): VoiceEngine {
+  const stored = storedCapability();
+  if (!stored || stored.failed) return undefined;
+  if (stored.benchmark?.pass) return "whisper";
+  if (stored.webSpeech?.pass && !gated && recognitionConstructor()) {
+    return "webspeech";
+  }
+  return undefined;
+}
+
 // Where this device should run whisper, by its benchmark
 export function transcriberDevice(): TranscriberDevice {
   return storedCapability()?.benchmark?.device ?? "wasm";
@@ -170,6 +270,7 @@ export type StoredCapability = {
   // Unset until it has run on this device
   preScreen?: PreScreen;
   benchmark?: Benchmark;
+  webSpeech?: WebSpeechCheck;
   // Set when the device crashed the transcriber, or gave up on two calls in
   // a row
   failed?: boolean;
@@ -213,9 +314,12 @@ export function storeCapability(
   }
 }
 
-// Whether this device may transcribe: it passed the benchmark and hasn't
-// been marked failed since
+// Whether this device may transcribe: one of the checks passed and it
+// hasn't been marked failed since
 export function deviceCanTranscribe(): boolean {
   const stored = storedCapability();
-  return !!stored?.benchmark?.pass && !stored.failed;
+  return (
+    (stored?.benchmark?.pass === true || stored?.webSpeech?.pass === true) &&
+    !stored.failed
+  );
 }

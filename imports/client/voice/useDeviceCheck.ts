@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import voiceModelLocation from "../../methods/voiceModelLocation";
-import type { Benchmark, PreScreen } from "./capability";
+import type { Benchmark, PreScreen, WebSpeechCheck } from "./capability";
 import {
   benchmark,
+  checkWebSpeech,
   deviceCanTranscribe,
   preScreen,
   storeCapability,
   storedCapability,
 } from "./capability";
+import { installOnDeviceRecognition } from "./WebSpeechListener";
 
 export type DeviceCheck = {
   // Undefined until the silent pre-screen has run on this device
   preScreen: PreScreen | undefined;
   benchmark: Benchmark | undefined;
+  webSpeech: WebSpeechCheck | undefined;
   failed: boolean;
   canTranscribe: boolean;
   checking: boolean;
@@ -58,6 +61,9 @@ export default function useDeviceCheck({
   }, [prescreen, stored?.preScreen]);
 
   const runBenchmark = useCallback(async () => {
+    // Installing the browser's language pack needs the click, so it starts
+    // before anything is awaited
+    const installing = installOnDeviceRecognition();
     setChecking(true);
     setError(undefined);
     try {
@@ -66,9 +72,28 @@ export default function useDeviceCheck({
         setError("The speech model isn't installed on this server yet.");
         return false;
       }
-      const result = await benchmark(location.baseUrl);
-      storeCapability({ benchmark: result, failed: false, busyCalls: 0 });
-      return result.pass;
+      let whisperError: Error | undefined;
+      let result: Benchmark | undefined;
+      try {
+        result = await benchmark(location.baseUrl);
+      } catch (e) {
+        whisperError = e instanceof Error ? e : new Error(String(e));
+      }
+      // The browser's recognition only matters where whisper can't
+      let webSpeech: WebSpeechCheck | undefined;
+      if (!result?.pass && (await installing)) {
+        webSpeech = await checkWebSpeech(location.baseUrl).catch(
+          () => undefined,
+        );
+      }
+      storeCapability({
+        benchmark: result,
+        webSpeech,
+        failed: false,
+        busyCalls: 0,
+      });
+      if (whisperError && !webSpeech?.pass) throw whisperError;
+      return result?.pass === true || webSpeech?.pass === true;
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       return false;
@@ -81,6 +106,7 @@ export default function useDeviceCheck({
   return {
     preScreen: stored?.preScreen,
     benchmark: stored?.benchmark,
+    webSpeech: stored?.webSpeech,
     failed: !!stored?.failed,
     canTranscribe: deviceCanTranscribe(),
     checking,

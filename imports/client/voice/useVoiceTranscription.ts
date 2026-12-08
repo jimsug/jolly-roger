@@ -15,6 +15,7 @@ import {
   storeCapability,
   storedCapability,
   transcriberDevice,
+  voiceEngine,
 } from "./capability";
 import startMicCapture from "./micCapture";
 import Transcriber from "./Transcriber";
@@ -22,6 +23,7 @@ import UtteranceChunker from "./UtteranceChunker";
 import type { PressureState, SchedulerState } from "./VoiceScheduler";
 import VoiceScheduler from "./VoiceScheduler";
 import { gateVoiceprint } from "./voiceprint";
+import WebSpeechSession from "./webSpeechSession";
 
 // What the speaker's badge shows. "unavailable" covers everything that keeps
 // it from starting (not opted in, the hunt or a kill switch says no, this
@@ -89,6 +91,11 @@ export default function useVoiceTranscription({
   // dingwords prompt the transcriber; their aliases are only matched.
   const vocabulary = useRef({ words, aliases });
   vocabulary.current = { words, aliases };
+  // The browser's recognition takes the words when it starts, so it's told
+  const webSpeech = useRef<WebSpeechSession | undefined>(undefined);
+  useEffect(() => {
+    webSpeech.current?.refreshVocabulary();
+  }, [words]);
 
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
@@ -110,6 +117,51 @@ export default function useVoiceTranscription({
 
     void (async () => {
       try {
+        const report = (windows: string[]) =>
+          reportCallSpeech.callPromise({ huntId, puzzleId, windows });
+        const allWords = () => [
+          ...vocabulary.current.words,
+          ...vocabulary.current.aliases,
+        ];
+        const battery = await watchBattery();
+        const mobile = !!(
+          navigator as Navigator & { userAgentData?: { mobile?: boolean } }
+        ).userAgentData?.mobile;
+
+        if (voiceEngine(!!gateVoiceprint()) === "webspeech") {
+          const track = localStream.getAudioTracks()[0];
+          if (!track || stopped) return;
+          const session = new WebSpeechSession(track, {
+            vocabulary: allWords,
+            phrases: () => vocabulary.current.words,
+            rewrite,
+            report,
+            onState: (state) => {
+              if (state === "failed") storeCapability({ failed: true });
+              setRunning(state);
+            },
+          });
+          webSpeech.current = session;
+          cleanups.push(() => {
+            session.stop();
+            webSpeech.current = undefined;
+          });
+          // Muting silences the track, so that needs nothing here
+          const check = () =>
+            session.setPaused(
+              battery.low() ||
+                (mobile && document.visibilityState === "hidden"),
+            );
+          battery.onChange(check);
+          document.addEventListener("visibilitychange", check);
+          cleanups.push(() =>
+            document.removeEventListener("visibilitychange", check),
+          );
+          session.start();
+          check();
+          return;
+        }
+
         const location = await voiceModelLocation.callPromise();
         if (!location || stopped) {
           setRunning(location ? undefined : "failed");
@@ -146,13 +198,9 @@ export default function useVoiceTranscription({
               vocabulary.current.words,
               gateVoiceprint(),
             ),
-          report: (windows) =>
-            reportCallSpeech.callPromise({ huntId, puzzleId, windows }),
-          vocabulary: () => [
-            ...vocabulary.current.words,
-            ...vocabulary.current.aliases,
-          ],
-          rewrite: (text) => applyRewrites(text, storedCalibration().rewrites),
+          report,
+          vocabulary: allWords,
+          rewrite,
           benchmarkMs: storedCapability()?.benchmark?.ms ?? 1000,
           onState: (state) => {
             setRunning(state);
@@ -187,30 +235,7 @@ export default function useVoiceTranscription({
         }
 
         // Low battery, or a phone's tab in the background: drop speech
-        // rather than transcribe it
-        let lowBattery = false;
-        const battery = await (
-          navigator as Navigator & {
-            getBattery?: () => Promise<{
-              charging: boolean;
-              level: number;
-              addEventListener(type: string, fn: () => void): void;
-            }>;
-          }
-        )
-          .getBattery?.()
-          .catch(() => undefined);
-        if (battery) {
-          const check = () => {
-            lowBattery = !battery.charging && battery.level < 0.2;
-          };
-          check();
-          battery.addEventListener("levelchange", check);
-          battery.addEventListener("chargingchange", check);
-        }
-        const mobile = !!(
-          navigator as Navigator & { userAgentData?: { mobile?: boolean } }
-        ).userAgentData?.mobile;
+        // rather than transcribe it (checked as audio comes in)
 
         const chunker = new UtteranceChunker(
           audioContext.sampleRate,
@@ -219,7 +244,7 @@ export default function useVoiceTranscription({
         const stopCapture = await startMicCapture(stableTap, (samples) => {
           const skip =
             mutedRef.current ||
-            lowBattery ||
+            battery.low() ||
             (mobile && document.visibilityState === "hidden");
           if (skip) {
             chunker.finish();
@@ -258,4 +283,35 @@ export default function useVoiceTranscription({
   else if (running === "off") status = "off-busy";
   else status = running;
   return { status, pauseForCall, resume };
+}
+
+// The speaker's rewrites, as they are now
+function rewrite(text: string) {
+  return applyRewrites(text, storedCalibration().rewrites);
+}
+
+// Whether the battery is low (discharging, under 20%), where the browser
+// says
+async function watchBattery(): Promise<{
+  low: () => boolean;
+  onChange: (fn: () => void) => void;
+}> {
+  const battery = await (
+    navigator as Navigator & {
+      getBattery?: () => Promise<{
+        charging: boolean;
+        level: number;
+        addEventListener(type: string, fn: () => void): void;
+      }>;
+    }
+  )
+    .getBattery?.()
+    .catch(() => undefined);
+  return {
+    low: () => !!battery && !battery.charging && battery.level < 0.2,
+    onChange: (fn) => {
+      battery?.addEventListener("levelchange", fn);
+      battery?.addEventListener("chargingchange", fn);
+    },
+  };
 }
