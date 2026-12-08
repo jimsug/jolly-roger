@@ -19,16 +19,34 @@ export const TranscribingIcon = styled.span<{ $paused?: boolean }>`
   position: absolute;
   left: 0;
   bottom: 0;
+
+  /* Above the speaking spectrum drawn over the face, which, unlike the
+     muted and deafened corners, it shows alongside */
+  z-index: 1;
   background: white;
   border-top-right-radius: 6px;
   border: 0.5px solid ${({ theme }) => theme.colors.deafenedIconBorder};
   color: ${({ $paused, theme }) => ($paused ? theme.colors.mutedIconText : theme.colors.callStateIcon)};
 `;
 
+// The clickable corner itself, above the speaking spectrum like the icon
+// sitting inside it
 const SelfBadgeButton = styled.button`
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 15px;
+  height: 14px;
   padding: 0;
   border: 0;
   background: none;
+  cursor: pointer;
+
+  & > span {
+    left: 0;
+    bottom: 0;
+  }
 `;
 
 // What the badge on your own face means, for its tooltip

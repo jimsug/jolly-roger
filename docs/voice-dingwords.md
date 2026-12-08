@@ -18,7 +18,7 @@ files:
   - imports/client/voice/VoiceScheduler.ts
   - imports/client/components/VoiceDingwordSettings.tsx
   - imports/client/components/VoiceDingwordsNudge.tsx
-updated: 2026-12-08T16:00:00Z
+updated: 2026-12-08T22:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -557,6 +557,16 @@ the plan below:
     with a newer snippet, replace one notification. There's no leader
     election between tabs.
   - A click opens the puzzle.
+
+Running the app for screenshots turned up three bugs the tests had
+missed, fixed in a follow-up commit:
+
+- The hook restarted transcription on every render. It depended on the
+  tap object, which is new each time.
+- In development, hot reloading made the worker's chunk run its trailing
+  `module.exports` before the worker's own shim. A dev-only
+  `BannerPlugin` in `rspack.config.js` now defines `module` first.
+- The speaking spectrum hid the captions badge and took its clicks.
 
 The plan as written before building:
 

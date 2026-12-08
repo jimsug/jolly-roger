@@ -67,6 +67,9 @@ export default function useVoiceTranscription({
   const saveData = !!(
     navigator as Navigator & { connection?: { saveData?: boolean } }
   ).connection?.saveData;
+  // The tap is a new object on every render; what it holds isn't
+  const audioContext = tap?.audioContext;
+  const localStream = tap?.localStream;
   const enabled =
     allowed &&
     !!tap &&
@@ -92,10 +95,11 @@ export default function useVoiceTranscription({
   >();
 
   useEffect(() => {
-    if (!enabled || !tap || !peerId) {
+    if (!enabled || !audioContext || !localStream || !peerId) {
       setRunning(undefined);
       return undefined;
     }
+    const stableTap = { audioContext, localStream };
     let stopped = false;
     const cleanups: (() => void)[] = [];
     let scheduler: VoiceScheduler | undefined;
@@ -198,10 +202,10 @@ export default function useVoiceTranscription({
         ).userAgentData?.mobile;
 
         const chunker = new UtteranceChunker(
-          tap.audioContext.sampleRate,
+          audioContext.sampleRate,
           (audio, endedAt) => activeScheduler.add(audio, endedAt),
         );
-        const stopCapture = await startMicCapture(tap, (samples) => {
+        const stopCapture = await startMicCapture(stableTap, (samples) => {
           const skip =
             mutedRef.current ||
             lowBattery ||
@@ -231,7 +235,7 @@ export default function useVoiceTranscription({
       stopped = true;
       cleanups.toReversed().forEach((cleanup) => cleanup());
     };
-  }, [enabled, tap, peerId, huntId, puzzleId]);
+  }, [enabled, audioContext, localStream, peerId, huntId, puzzleId]);
 
   const pauseForCall = useCallback(() => setPausedByUser(true), []);
   const resume = useCallback(() => setPausedByUser(false), []);
