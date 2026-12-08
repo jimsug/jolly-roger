@@ -18,7 +18,7 @@ files:
   - imports/client/voice/VoiceScheduler.ts
   - imports/client/components/VoiceDingwordSettings.tsx
   - imports/client/components/VoiceDingwordsNudge.tsx
-updated: 2026-12-09T00:30:00Z
+updated: 2026-12-09T09:00:00Z
 ---
 
 # Voice dingwords (plan)

@@ -63,6 +63,10 @@ declare module "meteor/meteor" {
       voiceTranscription?: boolean;
       voiceDingwords?: boolean;
       voiceTranscriptionNudgeDismissed?: boolean;
+      // Other spellings a transcriber writes for some of this user's
+      // dingwords ("shavon" for Siobhan), matched in speech only. A list
+      // rather than a map, since a dingword can hold a dot.
+      dingwordAliases?: { dingword: string; aliases: string[] }[];
       // An account Jolly Roger made for a service (the board service), not a
       // person: kept off profile lists and member counts
       serviceAccount?: boolean;
@@ -114,6 +118,10 @@ export const User = z.object({
   voiceTranscription: z.boolean().optional(),
   voiceDingwords: z.boolean().optional(),
   voiceTranscriptionNudgeDismissed: z.boolean().optional(),
+  dingwordAliases: z
+    .object({ dingword: nonEmptyString, aliases: nonEmptyString.array() })
+    .array()
+    .optional(),
   serviceAccount: z.boolean().optional(),
   mergedInto: foreignKey.optional(),
   customAvatar: z

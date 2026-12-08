@@ -58,6 +58,7 @@ export async function findDingwordRecipientsForEach({
         _id: 1,
         dingwords: 1,
         dingwordsOpenMatch: 1,
+        dingwordAliases: 1,
         // Only this puzzle's mutes (Random ids have no dots to split on)
         [`suppressedDingwords.${hunt}.${puzzle}`]: 1,
       },

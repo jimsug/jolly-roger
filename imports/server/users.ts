@@ -44,6 +44,7 @@ Accounts.setDefaultPublishFields({
   voiceTranscription: 1,
   voiceDingwords: 1,
   voiceTranscriptionNudgeDismissed: 1,
+  dingwordAliases: 1,
   ...profileFields,
 });
 

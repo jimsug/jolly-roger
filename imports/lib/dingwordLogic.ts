@@ -120,17 +120,36 @@ function dingwordForms(dingword: string, folded: boolean): string[] {
 // user which word dinged them (and offer to mute it). With folded, the
 // message was normalised by foldDingwordText rather than
 // normalizeDingwordText.
+// With folded, a dingword's aliases (other spellings a transcriber writes
+// for it) count as the dingword too.
 export function dingwordsMatchingMessage(
   normalizedMessage: string,
-  user: Pick<Meteor.User, "dingwords" | "dingwordsOpenMatch">,
+  user: Pick<
+    Meteor.User,
+    "dingwords" | "dingwordsOpenMatch" | "dingwordAliases"
+  >,
   { folded = false }: { folded?: boolean } = {},
 ): string[] {
   return (user.dingwords ?? []).filter((dingword) =>
-    dingwordForms(dingword, folded).some(
-      (form) =>
-        form !== "" &&
-        dingwordAppears(normalizedMessage, form, user.dingwordsOpenMatch),
+    [dingword, ...(folded ? aliasesFor(user, dingword) : [])].some((spelling) =>
+      dingwordForms(spelling, folded).some(
+        (form) =>
+          form !== "" &&
+          dingwordAppears(normalizedMessage, form, user.dingwordsOpenMatch),
+      ),
     ),
+  );
+}
+
+// A dingword's aliases, as the user set them
+export function aliasesFor(
+  user: Pick<Meteor.User, "dingwordAliases">,
+  dingword: string,
+): string[] {
+  const key = normalizeDingwordText(dingword);
+  return (
+    user.dingwordAliases?.find((a) => normalizeDingwordText(a.dingword) === key)
+      ?.aliases ?? []
   );
 }
 

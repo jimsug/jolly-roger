@@ -5,6 +5,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import Logger from "../../Logger";
+import { normalizeDingwordText } from "../../lib/dingwordLogic";
 import mergeUsers from "../../lib/jobs/mergeUsers";
 import Announcements from "../../lib/models/Announcements";
 import APIKeys from "../../lib/models/APIKeys";
@@ -720,6 +721,41 @@ defineJob(mergeUsers, {
           { $set: { [field]: source[field] } },
         );
       }
+    }
+
+    // Dingword aliases: union per dingword.
+    if (source.dingwordAliases?.length) {
+      const target = await MeteorUsers.findOneAsync(targetUser, {
+        projection: { dingwordAliases: 1 },
+      });
+      // Keyed as dingwords match (case and spacing aside), keeping the
+      // target's spelling of each
+      const merged = new Map<
+        string,
+        { dingword: string; aliases: Set<string> }
+      >();
+      for (const { dingword, aliases } of [
+        ...(target?.dingwordAliases ?? []),
+        ...source.dingwordAliases,
+      ]) {
+        const key = normalizeDingwordText(dingword);
+        const entry = merged.get(key) ?? {
+          dingword,
+          aliases: new Set<string>(),
+        };
+        aliases.forEach((alias) => entry.aliases.add(alias));
+        merged.set(key, entry);
+      }
+      await MeteorUsers.updateAsync(targetUser, {
+        $set: {
+          dingwordAliases: [...merged.values()].map(
+            ({ dingword, aliases }) => ({
+              dingword,
+              aliases: [...aliases],
+            }),
+          ),
+        },
+      });
     }
 
     // Per-puzzle dingword mutes: union per hunt and puzzle.

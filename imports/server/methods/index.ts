@@ -88,6 +88,7 @@ import "./rotateBoardServiceCredentials";
 import "./sendChatMessage";
 import "./sendUserVerificationEmail";
 import "./setChatMessagePin";
+import "./setDingwordAliases";
 import "./setFeatureFlag";
 import "./setGuessState";
 import "./setVoiceDingwordSettings";

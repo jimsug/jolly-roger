@@ -1,7 +1,8 @@
 import TypedPublication from "./TypedPublication";
 
 // The collection the vocabulary arrives in: one document per hunt, keyed by
-// the hunt's id, holding `words`.
+// the hunt's id, holding `words` (to prompt the transcriber with and to
+// match) and `aliases` (other spellings of them, only to match).
 export const VOICE_DINGWORD_VOCABULARY_COLLECTION = "voice_dingword_vocabulary";
 
 // The dingwords a transcribing speaker's device listens for in a hunt: those

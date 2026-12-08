@@ -161,6 +161,23 @@ describe("dingwordLogic", function () {
       assert.isEmpty(folded("the metal box", ["meta"]));
     });
 
+    it("matches aliases in speech, and never in typed text", function () {
+      const withAlias = user(["Siobhan"], {
+        dingwordAliases: [{ dingword: "siobhan", aliases: ["shavon"] }],
+      });
+      assert.deepEqual(
+        dingwordsMatchingMessage(
+          foldDingwordText("Shavon said so"),
+          withAlias,
+          {
+            folded: true,
+          },
+        ),
+        ["Siobhan"],
+      );
+      assert.isEmpty(dingwordsMatchingMessage("shavon said so", withAlias));
+    });
+
     it("leaves typed text alone without folded", function () {
       assert.isEmpty(
         dingwordsMatchingMessage("a vigenere cipher", user(["Vigenère"])),

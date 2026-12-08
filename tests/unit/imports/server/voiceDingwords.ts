@@ -12,6 +12,7 @@ import voiceDingwordVocabulary, {
   VOICE_DINGWORD_VOCABULARY_COLLECTION,
 } from "../../../../imports/lib/publications/voiceDingwordVocabulary";
 import reportCallSpeech from "../../../../imports/methods/reportCallSpeech";
+import setDingwordAliases from "../../../../imports/methods/setDingwordAliases";
 import setVoiceDingwordSettings from "../../../../imports/methods/setVoiceDingwordSettings";
 import voiceDingwordReceivers from "../../../../imports/methods/voiceDingwordReceivers";
 import asUser from "../../../lib/asUser";
@@ -136,7 +137,10 @@ describe("voice dingwords", function () {
     });
     await MeteorUsers.updateAsync(
       { _id: { $in: [listenerId, priyaId] } },
-      { $set: { voiceDingwords: true }, $unset: { suppressedDingwords: "" } },
+      {
+        $set: { voiceDingwords: true },
+        $unset: { suppressedDingwords: "", dingwordAliases: "" },
+      },
       { multi: true },
     );
   });
@@ -302,6 +306,86 @@ describe("voice dingwords", function () {
     });
   });
 
+  describe("setDingwordAliases", function () {
+    const aliasesOf = async (userId: string) =>
+      (await MeteorUsers.findOneAsync(userId))?.dingwordAliases;
+
+    it("sets, replaces and clears one dingword's aliases", async function () {
+      const set = (dingword: string, aliases: string[]) =>
+        asUser(listenerId, () =>
+          setDingwordAliases.callPromise({ dingword, aliases }),
+        );
+      await set("vigenère", [
+        "Vision Of The Era",
+        "vision of the era",
+        "Vigenère",
+      ]);
+      assert.deepEqual(
+        await aliasesOf(listenerId),
+        [{ dingword: "Vigenère", aliases: ["vision of the era"] }],
+        "lower cased, once each, never the word itself, under its own spelling",
+      );
+
+      await set("semaphore", ["74"]);
+      await set("Vigenère", ["vision here"]);
+      assert.sameDeepMembers((await aliasesOf(listenerId)) ?? [], [
+        { dingword: "semaphore", aliases: ["74"] },
+        { dingword: "Vigenère", aliases: ["vision here"] },
+      ]);
+
+      await set("semaphore", []);
+      await set("Vigenère", []);
+      assert.isUndefined(await aliasesOf(listenerId));
+    });
+
+    it("only takes the caller's own dingwords, and a few short aliases", async function () {
+      await rejects(
+        () =>
+          asUser(listenerId, () =>
+            setDingwordAliases.callPromise({
+              dingword: "kakuro",
+              aliases: ["cockroach"],
+            }),
+          ),
+        400,
+      );
+      await rejects(
+        () =>
+          asUser(listenerId, () =>
+            setDingwordAliases.callPromise({
+              dingword: "semaphore",
+              aliases: ["a", "b", "c", "d", "e", "f"],
+            }),
+          ),
+        400,
+      );
+      await rejects(
+        () =>
+          asUser(listenerId, () =>
+            setDingwordAliases.callPromise({
+              dingword: "semaphore",
+              aliases: ["x".repeat(41)],
+            }),
+          ),
+        400,
+      );
+    });
+
+    it("lets speech match a dingword by its aliases", async function () {
+      await asUser(listenerId, () =>
+        setDingwordAliases.callPromise({
+          dingword: "Vigenère",
+          aliases: ["vision of the era"],
+        }),
+      );
+      await join(speakerId);
+      await report(["maybe a vision of the era with the title as key"]);
+      assert.deepEqual((await dingsFor(listenerId))[0]?.dingwords, [
+        "Vigenère",
+      ]);
+    });
+  });
+
   describe("voiceDingwordReceivers", function () {
     it("says whether anyone else in the hunt wants voice dings", async function () {
       assert.isTrue(
@@ -351,6 +435,22 @@ describe("voice dingwords", function () {
         );
         assert.deepEqual(words(sub), {
           words: ["Vigenère", "priya", "semaphore"],
+          aliases: [],
+        });
+
+        // Aliases come separately, since they're never a prompt
+        await asUser(listenerId, () =>
+          setDingwordAliases.callPromise({
+            dingword: "Vigenère",
+            aliases: ["vision of the era"],
+          }),
+        );
+        await new Promise((resolve) => {
+          setTimeout(resolve, 200);
+        });
+        assert.deepEqual(words(sub), {
+          words: ["Vigenère", "priya", "semaphore"],
+          aliases: ["vision of the era"],
         });
 
         await MeteorUsers.updateAsync(priyaId, {
@@ -359,7 +459,10 @@ describe("voice dingwords", function () {
         await new Promise((resolve) => {
           setTimeout(resolve, 200);
         });
-        assert.deepEqual(words(sub), { words: ["Vigenère", "semaphore"] });
+        assert.deepEqual(words(sub), {
+          words: ["Vigenère", "semaphore"],
+          aliases: ["vision of the era"],
+        });
       } finally {
         sub.stop();
       }

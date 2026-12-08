@@ -83,7 +83,20 @@ describe("voice dingword lifecycle", function () {
         voiceTranscriptionNudgeDismissed: true,
       },
     });
-    await MeteorUsers.updateAsync(target, { $set: { voiceDingwords: false } });
+    await MeteorUsers.updateAsync(source, {
+      $set: {
+        dingwordAliases: [
+          { dingword: "Siobhan", aliases: ["shavon"] },
+          { dingword: "kakuro", aliases: ["cockroach"] },
+        ],
+      },
+    });
+    await MeteorUsers.updateAsync(target, {
+      $set: {
+        voiceDingwords: false,
+        dingwordAliases: [{ dingword: "siobhan", aliases: ["shivawn"] }],
+      },
+    });
     const sentBySource = await voiceDing(huntId, other, source);
     const toSource = await voiceDing(huntId, source, other);
 
@@ -97,6 +110,14 @@ describe("voice dingword lifecycle", function () {
     assert.isTrue(merged?.voiceTranscription, "filled from the source");
     assert.isTrue(merged?.voiceTranscriptionNudgeDismissed, "filled too");
     assert.isFalse(merged?.voiceDingwords, "the target's own choice stays");
+    assert.sameDeepMembers(
+      merged?.dingwordAliases ?? [],
+      [
+        { dingword: "siobhan", aliases: ["shivawn", "shavon"] },
+        { dingword: "kakuro", aliases: ["cockroach"] },
+      ],
+      "aliases unioned per dingword, in the target's spelling",
+    );
 
     const rows = ChatNotifications.collection.rawCollection();
     assert.equal(
