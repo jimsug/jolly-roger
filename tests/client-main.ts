@@ -52,6 +52,8 @@ import "./unit/imports/client/PuzzleModalForm";
 import "./unit/imports/client/puzzleTitles";
 import "./unit/imports/client/RelatedPuzzleGroup";
 import "./unit/imports/client/search";
+import "./unit/imports/client/transcriber";
+import "./unit/imports/client/transcriberProtocol";
 import "./unit/imports/client/typedSubscribe";
 import "./unit/imports/client/uploadChatImage";
 import "./unit/imports/client/micTap";
