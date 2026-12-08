@@ -4,6 +4,7 @@ import {
   dingedByMentions,
   dingedByRoleMentions,
   dingwordsMatchingMessage,
+  foldDingwordText,
   messageDingsUser,
   normalizedForDingwordSearch,
   normalizedTagForDingwordSearch,
@@ -128,6 +129,42 @@ describe("dingwordLogic", function () {
       );
       const text = `${"filler ".repeat(500)}word99 phrase`;
       assert.deepEqual(matches(text, dingwords), ["word99 phrase"]);
+    });
+  });
+
+  describe("folded matching, for speech transcripts", function () {
+    const folded = (body: string, dingwords: string[]) =>
+      dingwordsMatchingMessage(foldDingwordText(body), user(dingwords), {
+        folded: true,
+      });
+
+    it("ignores accents on either side", function () {
+      assert.deepEqual(folded("a vigenere cipher", ["Vigenère"]), ["Vigenère"]);
+      assert.deepEqual(folded("the Pokémon ones", ["pokemon"]), ["pokemon"]);
+    });
+
+    it("splits words at apostrophes, so possessives still match", function () {
+      assert.deepEqual(folded("Priya's on it", ["priya"]), ["priya"]);
+      assert.deepEqual(folded("Priya’s on it", ["priya"]), ["priya"]);
+    });
+
+    it("matches a dingword with an apostrophe split there or run together", function () {
+      assert.deepEqual(folded("a knight's tour", ["knight's tour"]), [
+        "knight's tour",
+      ]);
+      assert.deepEqual(folded("a knights tour", ["knight's tour"]), [
+        "knight's tour",
+      ]);
+    });
+
+    it("still only matches whole words", function () {
+      assert.isEmpty(folded("the metal box", ["meta"]));
+    });
+
+    it("leaves typed text alone without folded", function () {
+      assert.isEmpty(
+        dingwordsMatchingMessage("a vigenere cipher", user(["Vigenère"])),
+      );
     });
   });
 

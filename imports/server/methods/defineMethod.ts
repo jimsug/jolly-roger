@@ -1,10 +1,9 @@
 import { Meteor } from "meteor/meteor";
 import Bugsnag from "@bugsnag/js";
 import type TypedMethod from "../../methods/TypedMethod";
-import {
-  stringifyMethodArgs,
-  type TypedMethodArgs,
-  type TypedMethodParam,
+import type {
+  TypedMethodArgs,
+  TypedMethodParam,
 } from "../../methods/TypedMethod";
 
 type TypedMethodValidator<Arg extends TypedMethodArgs> = (
@@ -80,7 +79,7 @@ export default function defineMethod<
             event.context = method.name;
             event.severity = severity;
             event.addMetadata("method", {
-              arguments: stringifyMethodArgs(arg0) ?? "{}",
+              arguments: method.argsForLog(arg0) ?? "{}",
             });
           });
         }

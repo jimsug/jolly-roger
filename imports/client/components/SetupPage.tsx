@@ -2941,6 +2941,23 @@ const CircuitBreakerSection = () => {
         </p>
       </CircuitBreakerControl>
       <CircuitBreakerControl
+        title="Voice dingwords"
+        flagName="disable.voice_dingwords"
+      >
+        <p>
+          In hunts that allow it, members who opt in can have their own speech
+          in puzzle calls transcribed on their own device, so that teammates who
+          opt in are notified when one of their dingwords is said. The
+          transcription costs the server nothing, but each match it reports does
+          the same matching work as a chat message.
+        </p>
+        <p>
+          Disabling this feature stops every browser from transcribing, and no
+          new voice dingword notifications will be generated. Ordinary dingwords
+          are unaffected.
+        </p>
+      </CircuitBreakerControl>
+      <CircuitBreakerControl
         title={t(
           "serverSetup.circuitBreakers.newPuzzleNotifications.title",
           "New puzzle notifications",

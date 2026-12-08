@@ -9,7 +9,8 @@ import MeteorUsers from "../lib/models/MeteorUsers";
 // Who in the hunt has a dingword in this (normalised) text, and which of
 // their words matched, leaving out the words each has muted on this puzzle
 // and anyone listed in exclude. extraFilter narrows the users considered
-// further (say, to those who opted in to some kind of ding). Checking the
+// further (say, to those who opted in to some kind of ding). folded says the
+// text was normalised by foldDingwordText (a speech transcript). Checking the
 // dingwords flag is up to the caller.
 export default async function findDingwordRecipients({
   hunt,
@@ -17,12 +18,14 @@ export default async function findDingwordRecipients({
   normalizedText,
   exclude = [],
   extraFilter = {},
+  folded = false,
 }: {
   hunt: string;
   puzzle: string;
   normalizedText: string;
   exclude?: string[];
   extraFilter?: Mongo.Selector<Meteor.User>;
+  folded?: boolean;
 }): Promise<Map<string, string[]>> {
   const excluded = new Set(exclude);
   const recipients = new Map<string, string[]>();
@@ -52,9 +55,9 @@ export default async function findDingwordRecipients({
     if (suppressed.has(SUPPRESS_ALL_DINGWORDS)) {
       continue;
     }
-    const matches = dingwordsMatchingMessage(normalizedText, u).filter(
-      (word) => !suppressed.has(word),
-    );
+    const matches = dingwordsMatchingMessage(normalizedText, u, {
+      folded,
+    }).filter((word) => !suppressed.has(word));
     if (matches.length > 0) {
       recipients.set(u._id, matches);
     }

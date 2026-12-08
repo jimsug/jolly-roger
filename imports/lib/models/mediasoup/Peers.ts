@@ -18,6 +18,9 @@ const Peer = withCommon(
     remoteMutedBy: foreignKey.optional(),
     muted: z.boolean(),
     deafened: z.boolean(),
+    // Whether this tab is transcribing the peer's own speech for voice
+    // dingwords, so everyone in the call can see it. Unset means no.
+    transcribing: z.boolean().optional(),
   }),
 );
 

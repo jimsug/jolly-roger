@@ -1,5 +1,5 @@
 ---
-status: phase 1 done
+status: phase 2 done
 files:
   - imports/client/audio/micTap.ts
   - imports/client/hooks/useCallState.ts
@@ -10,7 +10,10 @@ files:
   - imports/server/findDingwordRecipients.ts
   - imports/server/hooks/ChatNotificationHooks.ts
   - imports/server/hooks/TagNotificationHooks.ts
-updated: 2026-12-08T08:00:00Z
+  - imports/server/methods/reportCallSpeech.ts
+  - imports/server/publications/voiceDingwordVocabulary.ts
+  - imports/server/voiceDingwordsAllowed.ts
+updated: 2026-12-08T10:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -200,31 +203,61 @@ behaviour.
 
 ## Phase 2: server
 
+Done 2026-12-08, in one commit. Nothing writes or reads any of it until
+Phase 3, apart from the hunt switch on the hunt edit page.
+
 - **User settings.** All unset means off.
   - `voiceTranscription`: transcribe my voice.
   - `voiceDingwords`: send me dings from calls.
   - `voiceTranscriptionNudgeDismissed`
-  - They're own-only in the publish fields, the enrolment path rejects them,
-    and `mergeUsers` sets each only when the target doesn't have it.
-- **Hunt switch.** `allowVoiceDingwords`, off by default.
-- **Kill switch.** `disable.voice_dingwords`, checked in the method, the
-  publication and the client.
-- **`Peers.transcribing`.** Set by an owner-only
-  `mediasoupSetPeerTranscribing`, so everyone in the call can see who is
-  being transcribed. It's per tab, because device capability is per device.
-- **`voiceDingwordVocabulary(hunt)`.** The deduplicated dingwords of members
-  with `voiceDingwords` on, with no names or ids attached. It's only sent to
-  members with `voiceTranscription` on, while the hunt switch is on.
+  - Only the user's own client gets them in its publish fields, and
+    `mergeUsers` sets each only when the target doesn't have it.
+  - They're set by their own method, `setVoiceDingwordSettings`, rather
+    than `updateProfile`, so each switch (and the nudge's answers) can save
+    by itself without sending the whole profile. That also keeps them off
+    the enrolment path.
+  - Turning `voiceTranscription` off also clears `transcribing` on the
+    user's peers.
+- **Hunt switch.** `allowVoiceDingwords`, unset meaning off. The checkbox
+  is on the hunt edit page now rather than in Phase 4, because
+  `updateHunt` unsets every hunt field the form doesn't send.
+- **Kill switch.** `disable.voice_dingwords`, with a circuit breaker on
+  the setup page. `disable.dingwords` turns voice dings off too.
+  `voiceDingwordsAllowed` checks both switches and the hunt.
+- **`Peers.transcribing`.** Set by the owner-only
+  `mediasoupSetPeerTranscribing`. Turning it on needs the opt-in and the
+  hunt switch; turning it off is always allowed.
+- **`voiceDingwordVocabulary(hunt)`.**
+  - The deduplicated dingwords of members with `voiceDingwords` on,
+    leaving out the subscriber's own words (they'd never ding anyone),
+    with no names or ids attached.
+  - It's one document per hunt in the client-only
+    `voice_dingword_vocabulary` collection. Phase 3 adds the client
+    collection.
+  - The gate is checked at subscribe time. The client's own gate will tear
+    the subscription down when any of it changes.
 - **`reportCallSpeech({ huntId, puzzleId, windows })`.**
-  - At most 4 windows of 40 words each.
-  - Rate limited with `DDPRateLimiter`.
-  - Requires a live `Peers` row that is unmuted, undeafened and
-    transcribing.
+  - At most 4 windows, each at most 40 words and 300 characters.
+  - Rate limited to 3 calls in 6 s per user, with `DDPRateLimiter` (added
+    to `.meteor/packages`).
+  - Requires a live `Peers` row in that call that's unmuted, undeafened
+    and transcribing.
   - Excludes the speaker and anyone in the call.
-  - Dedupes on recipient, speaker, puzzle and word over 2 minutes, by
-    updating the existing row.
-  - Arguments are never logged: they're redacted in Bugsnag and dropped from
-    the client breadcrumb.
+  - Matches with `foldDingwordText`, which ignores accents and splits at
+    apostrophes. Spaces inside a dingword ("pig pen" for pigpen) aren't
+    folded yet.
+  - A repeat from the same speaker on the same puzzle within 2 minutes
+    updates the recipient's last voice ding: newer window, and the union
+    of the words. There's no repeat count yet.
+  - Arguments are never logged. `TypedMethod` takes `sensitiveArgs`,
+    which replaces them with `<redacted>` in breadcrumbs, error reports
+    and the failure log. Bugsnag's `redactedKeys` wouldn't help, because
+    the arguments reach it as one JSON string.
+- **Zod-shaped methods.** The new methods define their arguments as
+  exported `z.strictObject` schemas, checked by `parseMethodArgs`.
+  `parseMethodArgs` fails with a plain 400, like `check` does, and keeps
+  audit-argument-checks happy. Moving them onto upstream's zod
+  `TypedMethod` later means handing it the schema.
 
 ## Phase 3: client
 

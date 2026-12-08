@@ -95,6 +95,7 @@ import "./unit/imports/server/subscriberPresence";
 import "./unit/imports/server/tagSynonyms";
 import "./unit/imports/server/TagNotificationHooks";
 import "./unit/imports/server/updateProfile";
+import "./unit/imports/server/voiceDingwords";
 import "./unit/imports/server/updatePuzzleNote";
 import "./unit/imports/server/userStatuses";
 import "./unit/imports/server/retrieveOAuthCredential";

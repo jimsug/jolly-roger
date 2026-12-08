@@ -708,6 +708,20 @@ defineJob(mergeUsers, {
       );
     }
 
+    // Voice dingword settings: each set if not present on target.
+    for (const field of [
+      "voiceTranscription",
+      "voiceDingwords",
+      "voiceTranscriptionNudgeDismissed",
+    ] as const) {
+      if (source[field] !== undefined) {
+        await MeteorUsers.updateAsync(
+          { _id: targetUser, [field]: { $exists: false } },
+          { $set: { [field]: source[field] } },
+        );
+      }
+    }
+
     // Per-puzzle dingword mutes: union per hunt and puzzle.
     for (const [huntId, puzzles] of Object.entries(
       source.suppressedDingwords ?? {},

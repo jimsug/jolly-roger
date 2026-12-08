@@ -85,19 +85,53 @@ function dingwordAppears(
   return false;
 }
 
+const APOSTROPHES = /['\u2018\u2019]/g;
+
+// Normalises a speech transcript for dingword search, more loosely than
+// typed text: accents go ("Vigenere" for Vigenère) and apostrophes split
+// words, so "Priya's" still has "Priya" in it. A transcriber's spelling of
+// these is a guess, where someone typing chose theirs.
+export function foldDingwordText(text: string): string {
+  return normalizeDingwordText(
+    text
+      .normalize("NFD")
+      .replaceAll(/\p{M}/gu, "")
+      .replaceAll(APOSTROPHES, " "),
+  );
+}
+
+// The forms of a dingword to look for in text normalised one way or the
+// other. Folded, a dingword with an apostrophe is looked for both split
+// there and run together, since a transcriber writes "knights tour" as
+// often as "knight's tour".
+function dingwordForms(dingword: string, folded: boolean): string[] {
+  if (!folded) {
+    return [normalizeDingwordText(dingword)];
+  }
+  return [
+    ...new Set([
+      foldDingwordText(dingword),
+      foldDingwordText(dingword.replaceAll(APOSTROPHES, "")),
+    ]),
+  ];
+}
+
 // Returns the dingwords that appear in the message, so callers can tell the
-// user which word dinged them (and offer to mute it).
+// user which word dinged them (and offer to mute it). With folded, the
+// message was normalised by foldDingwordText rather than
+// normalizeDingwordText.
 export function dingwordsMatchingMessage(
   normalizedMessage: string,
   user: Pick<Meteor.User, "dingwords" | "dingwordsOpenMatch">,
+  { folded = false }: { folded?: boolean } = {},
 ): string[] {
-  return (user.dingwords ?? []).filter((dingword) => {
-    const normalized = normalizeDingwordText(dingword);
-    return (
-      normalized !== "" &&
-      dingwordAppears(normalizedMessage, normalized, user.dingwordsOpenMatch)
-    );
-  });
+  return (user.dingwords ?? []).filter((dingword) =>
+    dingwordForms(dingword, folded).some(
+      (form) =>
+        form !== "" &&
+        dingwordAppears(normalizedMessage, form, user.dingwordsOpenMatch),
+    ),
+  );
 }
 
 export function dingedByMentions(

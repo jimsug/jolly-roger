@@ -50,10 +50,20 @@ class TypedMethod<
 > {
   name: string;
 
-  constructor(name: string) {
+  // Arguments that must not be recorded anywhere (Bugsnag breadcrumbs and
+  // reports, or the log on failure), such as transcribed speech.
+  sensitiveArgs: boolean;
+
+  constructor(name: string, options: { sensitiveArgs?: boolean } = {}) {
     check(name, String);
 
     this.name = name;
+    this.sensitiveArgs = options.sensitiveArgs ?? false;
+  }
+
+  // The arguments as they may appear in logs and error reports
+  argsForLog(arg: unknown): string | undefined {
+    return this.sensitiveArgs ? "<redacted>" : stringifyMethodArgs(arg);
   }
 
   /** @deprecated Use callPromise on the server */
@@ -68,7 +78,7 @@ class TypedMethod<
         "Meteor method call",
         {
           method: this.name,
-          arguments: stringifyMethodArgs(args[0]),
+          arguments: this.argsForLog(args[0]),
         },
         "request",
       );
@@ -87,7 +97,7 @@ class TypedMethod<
         Logger[severity](`Meteor method call failed: ${this.name}`, {
           error,
           method: this.name,
-          arguments: stringifyMethodArgs(args[0]),
+          arguments: this.argsForLog(args[0]),
         });
       }
       callback?.(error, result as any);
@@ -103,7 +113,7 @@ class TypedMethod<
           "Meteor method call",
           {
             method: this.name,
-            arguments: stringifyMethodArgs(args[0]),
+            arguments: this.argsForLog(args[0]),
           },
           "request",
         );
@@ -122,7 +132,7 @@ class TypedMethod<
         Logger[severity](`Meteor method call failed: ${this.name}`, {
           error,
           method: this.name,
-          arguments: stringifyMethodArgs(args[0]),
+          arguments: this.argsForLog(args[0]),
         });
       }
       throw error;

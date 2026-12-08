@@ -257,6 +257,9 @@ const HuntEditPage = () => {
   const [allowUnlockablePuzzles, setAllowUnlockablePuzzles] = useState(
     hunt?.allowUnlockablePuzzles ?? false,
   );
+  const [allowVoiceDingwords, setAllowVoiceDingwords] = useState(
+    hunt?.allowVoiceDingwords ?? false,
+  );
   const [termsOfUse, setTermsOfUse] = useState(hunt?.termsOfUse ?? "");
   const [showTermsOfUsePreview, setShowTermsOfUsePreview] = useState(false);
   const toggleShowTermsOfUsePreview = useCallback(
@@ -348,6 +351,13 @@ const HuntEditPage = () => {
   const onAllowUnlockablePuzzlesChanged = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       setAllowUnlockablePuzzles(e.currentTarget.checked);
+    },
+    [],
+  );
+
+  const onAllowVoiceDingwordsChanged = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      setAllowVoiceDingwords(e.currentTarget.checked);
     },
     [],
   );
@@ -474,6 +484,7 @@ const HuntEditPage = () => {
         hasGuessQueue,
         defaultRoles,
         allowUnlockablePuzzles,
+        allowVoiceDingwords,
         termsOfUse: emptyToUndefined(termsOfUse),
         homepageUrl: emptyToUndefined(homepageUrl),
         isArchived,
@@ -515,6 +526,7 @@ const HuntEditPage = () => {
       hasGuessQueue,
       defaultRoles,
       allowUnlockablePuzzles,
+      allowVoiceDingwords,
       termsOfUse,
       homepageUrl,
       isArchived,
@@ -787,6 +799,37 @@ const HuntEditPage = () => {
                 `If enabled, puzzles can be added in a locked state and
                 members can vote on which to unlock. If disabled, all puzzles
                 are created unlocked.`,
+              )}
+            </FormText>
+          </Col>
+        </FormGroup>
+
+        <FormGroup
+          as={Row}
+          className="mb-3"
+          controlId={`${idPrefix}-hunt-form-allow-voice-dingwords`}
+        >
+          <FormLabel column xs={3}>
+            {t(
+              "huntEdit.allowVoiceDingwords.field",
+              "Allow voice dingwords in calls",
+            )}
+          </FormLabel>
+          <Col xs={9}>
+            <FormCheck
+              id={`${idPrefix}-hunt-form-allow-voice-dingwords`}
+              checked={allowVoiceDingwords}
+              onChange={onAllowVoiceDingwordsChanged}
+              disabled={disableForm}
+            />
+            <FormText>
+              {t(
+                "huntEdit.allowVoiceDingwords.help",
+                `If enabled, members can choose to have their own speech in
+                puzzle calls transcribed on their device, so teammates who
+                opt in hear about their dingwords being said. Nobody is
+                transcribed without turning it on for themselves, and
+                everyone in the call can see who has.`,
               )}
             </FormText>
           </Col>
