@@ -9,7 +9,9 @@ import FormGroup from "react-bootstrap/FormGroup";
 import FormLabel from "react-bootstrap/FormLabel";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
-import getAudioStream from "../getAudioStream";
+import getAudioStream, {
+  PREFERRED_AUDIO_DEVICE_STORAGE_KEY,
+} from "../getAudioStream";
 import Spectrum from "./Spectrum";
 
 enum AudioConfigStatus {
@@ -18,8 +20,6 @@ enum AudioConfigStatus {
   STREAM_ERROR = "streamerror",
   STREAMING = "streaming",
 }
-
-export const PREFERRED_AUDIO_DEVICE_STORAGE_KEY = "preferredAudioDevice";
 
 const AudioSelfTest = styled.div`
   display: flex;

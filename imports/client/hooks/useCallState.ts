@@ -35,8 +35,9 @@ import type {
   BrowserCallState,
 } from "../browserCall";
 import { raiseFindMeNotification } from "../browserCall";
-import { PREFERRED_AUDIO_DEVICE_STORAGE_KEY } from "../components/AudioConfig";
-import getAudioStream from "../getAudioStream";
+import getAudioStream, {
+  PREFERRED_AUDIO_DEVICE_STORAGE_KEY,
+} from "../getAudioStream";
 import { trace } from "../tracing";
 import useBlockUpdate from "./useBlockUpdate";
 import { useBrowserCallTab } from "./useBrowserCall";
