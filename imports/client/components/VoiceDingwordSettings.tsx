@@ -134,7 +134,7 @@ const VoiceDingwordSettings = () => {
         <FormText>
           {t(
             "profile.voice.transcribeHelp",
-            "Your speech is transcribed on this device and never uploaded. Others in the call see a captions badge on your face while it's on, and you can pause it for a call from there.",
+            "Your speech is transcribed on this device and never uploaded. While it's on, a captions badge on your own face in the call shows it, and you can pause it for a call from there.",
           )}
         </FormText>
         {deviceLine ? <div className="mt-2">{deviceLine}</div> : null}

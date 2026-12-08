@@ -67,7 +67,6 @@ import "./mediasoupAckPeerRemoteMute";
 import "./mediasoupConnectTransport";
 import "./mediasoupRemoteMutePeer";
 import "./mediasoupSetPeerState";
-import "./mediasoupSetPeerTranscribing";
 import "./mediasoupSetProducerPaused";
 import "./postAnnouncement";
 import "./previewTagSynonyms";

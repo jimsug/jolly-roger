@@ -62,8 +62,9 @@ defineMethod(reportCallSpeech, {
       throw new Meteor.Error(404, "Unknown puzzle");
     }
 
-    // Only someone audibly in the call, with the badge up that tells the
-    // others they're being transcribed
+    // Only someone audibly in the call. Whether they're transcribing is
+    // their own business: it only ever concerns their own speech, so nobody
+    // else is told
     const peers = await Peers.find(
       { hunt: huntId, call: puzzleId },
       {
@@ -71,16 +72,14 @@ defineMethod(reportCallSpeech, {
           createdBy: 1,
           muted: 1,
           deafened: 1,
-          transcribing: 1,
         },
       },
     ).fetchAsync();
     const speaking = peers.some(
-      (p) =>
-        p.createdBy === speaker && !p.muted && !p.deafened && p.transcribing,
+      (p) => p.createdBy === speaker && !p.muted && !p.deafened,
     );
     if (!speaking) {
-      throw new Meteor.Error(403, "Not transcribing in this call");
+      throw new Meteor.Error(403, "Not speaking in this call");
     }
     // Anyone in the call heard it themselves
     const inCall = new Set(peers.map((p) => p.createdBy));

@@ -828,8 +828,8 @@ const HuntEditPage = () => {
                 `If enabled, members can choose to have their own speech in
                 puzzle calls transcribed on their device, so teammates who
                 opt in hear about their dingwords being said. Nobody is
-                transcribed without turning it on for themselves, and
-                everyone in the call can see who has.`,
+                transcribed without turning it on for themselves, and only
+                their own speech is ever transcribed.`,
               )}
             </FormText>
           </Col>

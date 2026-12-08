@@ -6,9 +6,10 @@ import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import type { VoiceTranscriptionStatus } from "../voice/useVoiceTranscription";
 
-// The corner of a caller's face saying their own device is transcribing
-// them for voice dingwords (docs/voice-dingwords.md). Bottom left; muted
-// and deafened have the right-hand corners.
+// The corner of your own face in a call while your device is transcribing
+// you for voice dingwords (docs/voice-dingwords.md). Only you see it: it
+// only ever concerns your own speech. Bottom left; muted and deafened have
+// the right-hand corners.
 export const TranscribingIcon = styled.span<{ $paused?: boolean }>`
   font-size: 9px;
   width: 15px;
@@ -133,10 +134,3 @@ export const SelfTranscribingBadge = ({
     </SelfBadgeButton>
   );
 };
-
-// Someone else's face, when their device is transcribing them
-export const PeerTranscribingBadge = () => (
-  <TranscribingIcon>
-    <FontAwesomeIcon icon={faClosedCaptioning} />
-  </TranscribingIcon>
-);

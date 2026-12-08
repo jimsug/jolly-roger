@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Flags from "../../Flags";
 import Hunts from "../../lib/models/Hunts";
 import voiceDingwordVocabulary from "../../lib/publications/voiceDingwordVocabulary";
-import mediasoupSetPeerTranscribing from "../../methods/mediasoupSetPeerTranscribing";
 import reportCallSpeech from "../../methods/reportCallSpeech";
 import voiceModelLocation from "../../methods/voiceModelLocation";
 import type { MicTap } from "../audio/micTap";
@@ -144,18 +143,6 @@ export default function useVoiceTranscription({
         });
         const activeScheduler = scheduler;
         cleanups.push(() => activeScheduler.stop());
-
-        await mediasoupSetPeerTranscribing.callPromise({
-          peerId,
-          transcribing: true,
-        });
-        cleanups.push(() => {
-          void mediasoupSetPeerTranscribing
-            .callPromise({ peerId, transcribing: false })
-            .catch(() => {
-              // The peer is gone once the call is left
-            });
-        });
 
         // Puzzle work comes first: back off whenever the system is under
         // pressure, where the browser can say

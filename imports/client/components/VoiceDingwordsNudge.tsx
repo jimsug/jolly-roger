@@ -96,7 +96,7 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
         setOutcome(
           t(
             "notification.voiceNudge.on",
-            "It's on. Others in a call will see a captions badge on your face, and you can pause it there.",
+            "It's on. A captions badge on your face in calls shows it, and you can pause it there.",
           ),
         );
       } else {
@@ -142,7 +142,7 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
               <p>
                 {t(
                   "notification.voiceNudge.transcribe",
-                  "This device can listen for teammates' dingwords while you talk in calls. Your speech is transcribed on this device and never uploaded; only the few words around a match are sent, to the person it's for. Others in the call will see a captions badge on your face.",
+                  "This device can listen for teammates' dingwords while you talk in calls. Your speech is transcribed on this device and never uploaded; only the few words around a match are sent, to the person it's for.",
                 )}
               </p>
               {device.checking ? (

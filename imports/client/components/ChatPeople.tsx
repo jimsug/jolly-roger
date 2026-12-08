@@ -52,12 +52,6 @@ import {
 
 // Viewers are listed online first, then idle, then away
 
-const TranscribingNotice = styled.div`
-  font-size: 0.8em;
-  margin: 0.25rem 0;
-  color: ${({ theme }) => theme.colors.text};
-  opacity: 0.8;
-`;
 const VIEWER_STATUS_RANK: Record<ViewerStatus, number> = {
   online: 0,
   idle: 1,
@@ -261,12 +255,6 @@ const ChatPeople = ({
     };
   }, [recentVoiceActivity, t]);
 
-  // Said before joining, so nobody is transcribed without knowing
-  const someoneTranscribing = useTracker(
-    () => !!Peers.findOne({ hunt: huntId, call: puzzleId, transcribing: true }),
-    [huntId, puzzleId],
-  );
-
   const { unknown, viewers, rtcViewers } = useTracker(() => {
     if (loading) {
       return {
@@ -430,14 +418,6 @@ const ChatPeople = ({
                 </AVButton>
               )}
             </AVActions>
-            {someoneTranscribing && (
-              <TranscribingNotice>
-                {t(
-                  "audio.voice.someoneTranscribing",
-                  "Someone in this call has their device listening for teammates' dingwords in what they say.",
-                )}
-              </TranscribingNotice>
-            )}
             <ChatterSubsection>
               <PeopleListHeader onClick={toggleCallersExpanded}>
                 <FontAwesomeIcon icon={callersHeaderIcon} />

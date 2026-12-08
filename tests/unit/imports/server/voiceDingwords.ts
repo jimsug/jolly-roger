@@ -11,7 +11,6 @@ import Puzzles from "../../../../imports/lib/models/Puzzles";
 import voiceDingwordVocabulary, {
   VOICE_DINGWORD_VOCABULARY_COLLECTION,
 } from "../../../../imports/lib/publications/voiceDingwordVocabulary";
-import mediasoupSetPeerTranscribing from "../../../../imports/methods/mediasoupSetPeerTranscribing";
 import reportCallSpeech from "../../../../imports/methods/reportCallSpeech";
 import setVoiceDingwordSettings from "../../../../imports/methods/setVoiceDingwordSettings";
 import voiceDingwordReceivers from "../../../../imports/methods/voiceDingwordReceivers";
@@ -164,14 +163,6 @@ describe("voice dingwords", function () {
       assert.isTrue(user?.voiceTranscriptionNudgeDismissed);
     });
 
-    it("drops the badge in any call when transcription is turned off", async function () {
-      const peerId = await join(speakerId, { transcribing: true });
-      await asUser(speakerId, () =>
-        setVoiceDingwordSettings.callPromise({ voiceTranscription: false }),
-      );
-      assert.isFalse((await Peers.findOneAsync(peerId))?.transcribing);
-    });
-
     it("rejects anything but its own booleans", async function () {
       await rejects(
         () =>
@@ -192,69 +183,9 @@ describe("voice dingwords", function () {
     });
   });
 
-  describe("mediasoupSetPeerTranscribing", function () {
-    it("lets an opted-in speaker turn it on and anyone turn theirs off", async function () {
-      const peerId = await join(speakerId);
-      await asUser(speakerId, () =>
-        mediasoupSetPeerTranscribing.callPromise({
-          peerId,
-          transcribing: true,
-        }),
-      );
-      assert.isTrue((await Peers.findOneAsync(peerId))?.transcribing);
-
-      const otherPeer = await join(chatOnlyId, { transcribing: true });
-      await asUser(chatOnlyId, () =>
-        mediasoupSetPeerTranscribing.callPromise({
-          peerId: otherPeer,
-          transcribing: false,
-        }),
-      );
-      assert.isFalse((await Peers.findOneAsync(otherPeer))?.transcribing);
-    });
-
-    it("won't turn it on without the opt-in, the hunt switch, or for someone else's peer", async function () {
-      const chatOnlyPeer = await join(chatOnlyId);
-      await rejects(
-        () =>
-          asUser(chatOnlyId, () =>
-            mediasoupSetPeerTranscribing.callPromise({
-              peerId: chatOnlyPeer,
-              transcribing: true,
-            }),
-          ),
-        403,
-      );
-
-      const speakerPeer = await join(speakerId);
-      await rejects(
-        () =>
-          asUser(listenerId, () =>
-            mediasoupSetPeerTranscribing.callPromise({
-              peerId: speakerPeer,
-              transcribing: true,
-            }),
-          ),
-        403,
-      );
-
-      await Hunts.updateAsync(huntId, { $set: { allowVoiceDingwords: false } });
-      await rejects(
-        () =>
-          asUser(speakerId, () =>
-            mediasoupSetPeerTranscribing.callPromise({
-              peerId: speakerPeer,
-              transcribing: true,
-            }),
-          ),
-        403,
-      );
-    });
-  });
-
   describe("reportCallSpeech", function () {
     it("dings people who want voice dings, with the window as the content", async function () {
-      await join(speakerId, { transcribing: true });
+      await join(speakerId);
       await report(["I think the colours are semaphore not maritime flags"]);
 
       const [ding, ...rest] = await dingsFor(listenerId);
@@ -275,7 +206,7 @@ describe("voice dingwords", function () {
     });
 
     it("matches transcripts loosely on accents and apostrophes", async function () {
-      await join(speakerId, { transcribing: true });
+      await join(speakerId);
       await report(["maybe a vigenere with the title", "priya's on it"]);
       assert.deepEqual((await dingsFor(listenerId))[0]?.dingwords, [
         "Vigenère",
@@ -284,14 +215,14 @@ describe("voice dingwords", function () {
     });
 
     it("skips people in the call, who heard it", async function () {
-      await join(speakerId, { transcribing: true });
+      await join(speakerId);
       await join(listenerId, { muted: true });
       await report(["semaphore"]);
       assert.isEmpty(await dingsFor(listenerId));
     });
 
     it("honours per-puzzle mutes", async function () {
-      await join(speakerId, { transcribing: true });
+      await join(speakerId);
       await MeteorUsers.updateAsync(listenerId, {
         $set: {
           suppressedDingwords: { [huntId]: { [puzzleId]: ["semaphore"] } },
@@ -302,7 +233,7 @@ describe("voice dingwords", function () {
     });
 
     it("folds a repeat from the same speaker into the last ding", async function () {
-      await join(speakerId, { transcribing: true });
+      await join(speakerId);
       await report(["first semaphore"]);
       await report(["then a vigenere"]);
       const dings = await dingsFor(listenerId);
@@ -313,16 +244,12 @@ describe("voice dingwords", function () {
       ]);
     });
 
-    it("refuses speakers who aren't audibly transcribing in that call", async function () {
+    it("refuses speakers who aren't audibly in that call", async function () {
       // Not in the call
       await rejects(() => report(["semaphore"]), 403);
-      // In it without the badge
-      const peerId = await join(speakerId);
-      await rejects(() => report(["semaphore"]), 403);
       // Muted, or deafened
-      await Peers.updateAsync(peerId, {
-        $set: { transcribing: true, muted: true },
-      });
+      const peerId = await join(speakerId);
+      await Peers.updateAsync(peerId, { $set: { muted: true } });
       await rejects(() => report(["semaphore"]), 403);
       await Peers.updateAsync(peerId, {
         $set: { muted: false, deafened: true },
@@ -335,7 +262,7 @@ describe("voice dingwords", function () {
     });
 
     it("refuses when the speaker, the hunt or a kill switch says no", async function () {
-      await join(speakerId, { transcribing: true });
+      await join(speakerId);
 
       await MeteorUsers.updateAsync(speakerId, {
         $set: { voiceTranscription: false },
@@ -360,7 +287,7 @@ describe("voice dingwords", function () {
     });
 
     it("only takes a few short windows", async function () {
-      await join(speakerId, { transcribing: true });
+      await join(speakerId);
       await rejects(() => report([]), 400);
       await rejects(
         () => report(Array.from({ length: 5 }, () => "semaphore")),

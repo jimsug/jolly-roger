@@ -18,7 +18,7 @@ files:
   - imports/client/voice/VoiceScheduler.ts
   - imports/client/components/VoiceDingwordSettings.tsx
   - imports/client/components/VoiceDingwordsNudge.tsx
-updated: 2026-12-08T22:00:00Z
+updated: 2026-12-08T23:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -663,3 +663,10 @@ A checkbox on the hunt edit page.
   cloud version.
 - An OS notification only when the tab is hidden and permission is already
   granted.
+- Nobody else is told who is transcribing (decided 2026-12-08, after
+  Phase 4). It only ever concerns that person's own speech, and people
+  who opted in to voice dings already expect them. There's no badge on
+  other callers' faces, no notice before joining, and no flag on call
+  peers. Your own badge stays, and its state lives only in your browser.
+  The earlier phases below still describe `Peers.transcribing`, its
+  method and the notice. All three were removed.

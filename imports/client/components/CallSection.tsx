@@ -42,7 +42,6 @@ import {
   PeopleListDiv,
 } from "./styling/PeopleComponents";
 import {
-  PeerTranscribingBadge,
   SelfTranscribingBadge,
   selfVoiceLine,
 } from "./VoiceTranscriptionBadge";
@@ -471,14 +470,6 @@ const PeerBox = ({
                 )}
               </div>
             )}
-            {peer.transcribing && (
-              <div>
-                {t(
-                  "audio.tooltip.otherTranscribing",
-                  "Their device is listening for teammates' dingwords",
-                )}
-              </div>
-            )}
           </ChatterTooltip>
         }
       >
@@ -515,7 +506,6 @@ const PeerBox = ({
                   <FontAwesomeIcon icon={faVolumeMute} />
                 </DeafenedIcon>
               )}
-              {peer.transcribing && <PeerTranscribingBadge />}
               {!spectraDisabled &&
               !muted &&
               stream &&
