@@ -61,6 +61,7 @@ import "./unit/imports/server/configureBoardService";
 import "./unit/imports/server/configureListS3Buckets";
 import "./unit/imports/server/destroyAPIKey";
 import "./unit/imports/server/dingwordSuppression";
+import "./unit/imports/server/findDingwordRecipients";
 import "./unit/imports/server/DiscordHooks";
 import "./unit/imports/server/documentCache";
 import "./unit/imports/server/documentImages";

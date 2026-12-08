@@ -1,10 +1,6 @@
 import Flags from "../../Flags";
 import { commentThreadOf } from "../../lib/chatMessagePath";
-import {
-  dingwordsMatchingMessage,
-  normalizedForDingwordSearch,
-  SUPPRESS_ALL_DINGWORDS,
-} from "../../lib/dingwordLogic";
+import { normalizedForDingwordSearch } from "../../lib/dingwordLogic";
 import isReaction from "../../lib/isReaction";
 import ChatMessages from "../../lib/models/ChatMessages";
 import ChatNotifications from "../../lib/models/ChatNotifications";
@@ -14,6 +10,7 @@ import nodeIsPuzzle from "../../lib/nodeIsPuzzle";
 import nodeIsRoleMention from "../../lib/nodeIsRoleMention";
 import { queryOperatorsForHunt } from "../../lib/permission_stubs";
 import boardCommentAudience from "../boardCommentAudience";
+import findDingwordRecipients from "../findDingwordRecipients";
 import Subscribers from "../models/Subscribers";
 import type Hookset from "./Hookset";
 
@@ -144,42 +141,14 @@ const ChatNotificationHooks: Hookset = {
     if (!(await Flags.activeAsync("disable.dingwords"))) {
       const normalizedText = normalizedForDingwordSearch(chatMessage);
 
-      // Find all users who are in this hunt with dingwords set.
-      for await (const u of MeteorUsers.find(
-        {
-          hunts: chatMessage.hunt,
-          "dingwords.0": { $exists: true },
-        },
-        {
-          projection: {
-            _id: 1,
-            dingwords: 1,
-            dingwordsOpenMatch: 1,
-            // Only this puzzle's mutes (Random ids have no dots to split on)
-            [`suppressedDingwords.${chatMessage.hunt}.${chatMessage.puzzle}`]: 1,
-          },
-        },
-      )) {
+      const recipients = await findDingwordRecipients({
+        hunt: chatMessage.hunt,
+        puzzle: chatMessage.puzzle,
+        normalizedText,
         // Avoid making users ding themselves.
-        if (u._id === sender) {
-          continue;
-        }
-
-        // Leave out the words the user has muted on this puzzle. A set, so
-        // the filter costs the matches plus the mutes, not their product.
-        const suppressed = new Set(
-          u.suppressedDingwords?.[chatMessage.hunt]?.[chatMessage.puzzle],
-        );
-        if (suppressed.has(SUPPRESS_ALL_DINGWORDS)) {
-          continue;
-        }
-        const matches = dingwordsMatchingMessage(normalizedText, u).filter(
-          (word) => !suppressed.has(word),
-        );
-        if (matches.length > 0) {
-          notifyDingwords(u._id, matches);
-        }
-      }
+        exclude: [sender],
+      });
+      recipients.forEach((matches, userId) => notifyDingwords(userId, matches));
     }
 
     // A new comment on a puzzle's card on the whiteboard goes to the people
