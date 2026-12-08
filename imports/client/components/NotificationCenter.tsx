@@ -1715,28 +1715,37 @@ const NotificationCenter = () => {
     const hunt = hunts.get(cn.hunt);
     const puzzle = puzzles.get(cn.puzzle);
     if (!hunt || !puzzle) return;
-    messages.push(
-      cn.reason === "boardComment" ? (
-        <BoardCommentNotificationMessage
-          key={cn._id}
-          cn={cn}
-          hunt={hunt}
-          puzzle={puzzle}
-          cardPuzzle={cn.cardPuzzle ? puzzles.get(cn.cardPuzzle) : undefined}
-          displayNames={displayNames}
-        />
-      ) : (
-        <ChatNotificationMessage
-          key={cn._id}
-          cn={cn}
-          hunt={hunt}
-          puzzle={puzzle}
-          displayNames={displayNames}
-          selfUserId={selfUserId}
-          roles={rolesForChat.get(cn.hunt) ?? []}
-        />
-      ),
-    );
+    switch (cn.reason) {
+      case "boardComment":
+        messages.push(
+          <BoardCommentNotificationMessage
+            key={cn._id}
+            cn={cn}
+            hunt={hunt}
+            puzzle={puzzle}
+            cardPuzzle={cn.cardPuzzle ? puzzles.get(cn.cardPuzzle) : undefined}
+            displayNames={displayNames}
+          />,
+        );
+        break;
+      // Voice dings render as chat dings until they get a body of their own
+      case "voice":
+      case undefined:
+        messages.push(
+          <ChatNotificationMessage
+            key={cn._id}
+            cn={cn}
+            hunt={hunt}
+            puzzle={puzzle}
+            displayNames={displayNames}
+            selfUserId={selfUserId}
+            roles={rolesForChat.get(cn.hunt) ?? []}
+          />,
+        );
+        break;
+      default:
+        cn.reason satisfies never;
+    }
   });
 
   bookmarkNotifications.forEach((bn) => {

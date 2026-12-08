@@ -37,6 +37,9 @@ const forgetMentions = new TypedMethod<{ userId: string }, void>(
 const createEnrollee = new TypedMethod<{ email: string; token: string }, void>(
   "test.methods.dingwords.createEnrollee",
 );
+const markVoice = new TypedMethod<{ userId: string }, void>(
+  "test.methods.dingwords.markVoice",
+);
 
 if (Meteor.isServer) {
   const defineMethod: typeof import("../../imports/server/methods/defineMethod").default =
@@ -58,6 +61,27 @@ if (Meteor.isServer) {
       await ChatNotifications.updateAsync(
         { user: userId },
         { $unset: { mentioned: 1 } },
+        { multi: true },
+      );
+    },
+  });
+
+  // Turns a user's dingword notifications into voice dings, which nothing
+  // writes yet
+  defineMethod(markVoice, {
+    validate(arg: unknown) {
+      check(arg, { userId: String });
+      return arg;
+    },
+
+    async run({ userId }) {
+      if (!Meteor.isAppTest) {
+        throw new Meteor.Error(500, "This code must not run in production");
+      }
+
+      await ChatNotifications.updateAsync(
+        { user: userId, "dingwords.0": { $exists: true } },
+        { $set: { reason: "voice" }, $unset: { message: 1 } },
         { multi: true },
       );
     },
@@ -282,6 +306,30 @@ if (Meteor.isClient) {
         assert.sameMembers((await mutedOn(huntId, puzzleId)) ?? [], [
           "foo",
           "bar",
+        ]);
+      });
+
+      it("clears voice dings like chat dings", async function () {
+        const { huntId, puzzleId, dingedId } = await setUpDings(
+          "dingwords mute clears voice",
+        );
+        await loginAs(SENDER_EMAIL);
+        await send(puzzleId, text("foo"));
+        await send(puzzleId, text("bar"));
+        await markVoice.callPromise({ userId: dingedId });
+
+        await loginAs(DINGED_EMAIL);
+        const before = await myNotifications();
+        assert.lengthOf(before, 2);
+        assert.isTrue(before.every((cn) => cn.reason === "voice"));
+        await suppressDingwordsForPuzzle.callPromise({
+          hunt: huntId,
+          puzzle: puzzleId,
+          dingword: "foo",
+          dismissUntil: new Date(),
+        });
+        assert.sameMembers(summaries(await myNotifications()), [
+          `${puzzleId}:bar`,
         ]);
       });
 
