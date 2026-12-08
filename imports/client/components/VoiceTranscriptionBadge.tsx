@@ -1,0 +1,124 @@
+import { faClosedCaptioning } from "@fortawesome/free-solid-svg-icons/faClosedCaptioning";
+import { faClosedCaptioningSlash } from "@fortawesome/free-solid-svg-icons/faClosedCaptioningSlash";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
+import styled from "styled-components";
+import type { VoiceTranscriptionStatus } from "../voice/useVoiceTranscription";
+
+// The corner of a caller's face saying their own device is transcribing
+// them for voice dingwords (docs/voice-dingwords.md). Bottom left; muted
+// and deafened have the right-hand corners.
+export const TranscribingIcon = styled.span<{ $paused?: boolean }>`
+  font-size: 9px;
+  width: 15px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  background: white;
+  border-top-right-radius: 6px;
+  border: 0.5px solid ${({ theme }) => theme.colors.deafenedIconBorder};
+  color: ${({ $paused, theme }) => ($paused ? theme.colors.mutedIconText : theme.colors.callStateIcon)};
+`;
+
+const SelfBadgeButton = styled.button`
+  padding: 0;
+  border: 0;
+  background: none;
+`;
+
+// What the badge on your own face means, for its tooltip
+export function selfVoiceLine(
+  status: VoiceTranscriptionStatus,
+  t: TFunction,
+): string | undefined {
+  switch (status) {
+    case "loading":
+      return t(
+        "audio.voice.loading",
+        "Getting ready to listen for teammates' dingwords.",
+      );
+    case "listening":
+      return t(
+        "audio.voice.listening",
+        "Your device is listening for teammates' dingwords. Click the corner badge to pause for this call.",
+      );
+    case "paused-busy":
+      return t(
+        "audio.voice.pausedBusy",
+        "Dingword listening is paused while your device is busy.",
+      );
+    case "paused-by-you":
+      return t(
+        "audio.voice.pausedByYou",
+        "You paused dingword listening for this call. Click the corner badge to resume.",
+      );
+    case "off-busy":
+      return t(
+        "audio.voice.offBusy",
+        "Dingword listening is off for this call: your device has been too busy.",
+      );
+    case "failed":
+      return t(
+        "audio.voice.failed",
+        "Dingword listening stopped working on this device. Check it again from your profile.",
+      );
+    case "unavailable":
+      return undefined;
+    default:
+      return status satisfies never;
+  }
+}
+
+// The badge on your own face: shows the state, and pauses or resumes for
+// this call
+export const SelfTranscribingBadge = ({
+  status,
+  onPause,
+  onResume,
+}: {
+  status: VoiceTranscriptionStatus;
+  onPause: () => void;
+  onResume: () => void;
+}) => {
+  const { t } = useTranslation();
+  if (status === "unavailable") {
+    return null;
+  }
+  const active = status === "listening" || status === "loading";
+  const pausedByYou = status === "paused-by-you";
+  const icon = (
+    <TranscribingIcon $paused={!active}>
+      <FontAwesomeIcon
+        icon={active ? faClosedCaptioning : faClosedCaptioningSlash}
+      />
+    </TranscribingIcon>
+  );
+  if (!active && !pausedByYou) {
+    return icon;
+  }
+  return (
+    <SelfBadgeButton
+      type="button"
+      onClick={pausedByYou ? onResume : onPause}
+      aria-label={
+        pausedByYou
+          ? t("audio.voice.resume", "Resume listening for dingwords")
+          : t("audio.voice.pause", "Pause listening for dingwords")
+      }
+    >
+      {icon}
+    </SelfBadgeButton>
+  );
+};
+
+// Someone else's face, when their device is transcribing them
+export const PeerTranscribingBadge = () => (
+  <TranscribingIcon>
+    <FontAwesomeIcon icon={faClosedCaptioning} />
+  </TranscribingIcon>
+);

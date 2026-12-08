@@ -64,6 +64,7 @@ import "./unit/imports/client/useMediaSessionMute";
 import "./unit/imports/client/usePushToTalk";
 import "./unit/imports/client/UtteranceChunker";
 import "./unit/imports/client/voiceCapability";
+import "./unit/imports/client/VoiceTranscriptionBadge";
 import "./unit/imports/client/VoiceScheduler";
 import "./unit/imports/methods/TypedMethod";
 

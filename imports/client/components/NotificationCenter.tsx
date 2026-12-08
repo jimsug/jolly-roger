@@ -5,6 +5,7 @@ import { faCog } from "@fortawesome/free-solid-svg-icons/faCog";
 import { faComment } from "@fortawesome/free-solid-svg-icons/faComment";
 import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
 import { faKey } from "@fortawesome/free-solid-svg-icons/faKey";
+import { faMicrophone } from "@fortawesome/free-solid-svg-icons/faMicrophone";
 import { faPuzzlePiece } from "@fortawesome/free-solid-svg-icons/faPuzzlePiece";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons/faSpinner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -22,7 +23,7 @@ import Toast from "react-bootstrap/Toast";
 import ToastContainer from "react-bootstrap/ToastContainer";
 import Tooltip from "react-bootstrap/Tooltip";
 import { Trans, useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import ReactTextareaAutosize from "react-textarea-autosize";
 import styled, { css, useTheme } from "styled-components";
 import { useMediaQuery } from "usehooks-ts";
@@ -78,6 +79,7 @@ import {
 import { useBlockReasons } from "../hooks/useBlockUpdate";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
+import useVoiceDingOsNotifications from "../voice/useVoiceDingOsNotifications";
 import AnnouncementToast from "./AnnouncementToast";
 import ChatMessage from "./ChatMessage";
 import CopyToClipboardButton from "./CopyToClipboardButton";
@@ -86,6 +88,8 @@ import Markdown from "./Markdown";
 import PuzzleAnswer from "./PuzzleAnswer";
 import { MinimumDesktopWidth } from "./PuzzlePage";
 import SpinnerTimer from "./SpinnerTimer";
+import VoiceDingBody from "./VoiceDingBody";
+import VoiceDingwordsNudge from "./VoiceDingwordsNudge";
 
 const desktopQuery = `(min-width: ${MinimumDesktopWidth}px)`;
 
@@ -1061,7 +1065,10 @@ export const ChatNotificationMessage = ({
   return (
     <Toast onClose={dismiss}>
       <Toast.Header>
-        <FontAwesomeIcon icon={faComment} className="me-2" />
+        <FontAwesomeIcon
+          icon={cn.reason === "voice" ? faMicrophone : faComment}
+          className="me-2"
+        />
         <strong className="me-auto">
           <Link to={messageLink} onClick={dismiss}>
             {puzzle.title}
@@ -1105,14 +1112,18 @@ export const ChatNotificationMessage = ({
       </Toast.Header>
       <CappedToastBody>
         <ToastActionError error={actionError} />
-        <div>
-          <ChatMessage
-            message={cn.content}
-            displayNames={displayNames}
-            selfUserId={selfUserId}
-            roles={roles}
-          />
-        </div>
+        {cn.reason === "voice" ? (
+          <VoiceDingBody cn={cn} displayNames={displayNames} />
+        ) : (
+          <div>
+            <ChatMessage
+              message={cn.content}
+              displayNames={displayNames}
+              selfUserId={selfUserId}
+              roles={roles}
+            />
+          </div>
+        )}
       </CappedToastBody>
     </Toast>
   );
@@ -1467,6 +1478,9 @@ const NotificationCenter = () => {
   );
 
   const disableDingwords = useTracker(() => Flags.active("disable.dingwords"));
+  useVoiceDingOsNotifications();
+  // The hunt whose pages these are, for the voice dingwords nudge
+  const nudgeHuntId = /^\/hunts\/([^/]+)/.exec(useLocation().pathname)?.[1];
   const chatNotificationsLoading = useSubscribe(
     disableDingwords ? undefined : "chatNotifications",
   );
@@ -1728,7 +1742,7 @@ const NotificationCenter = () => {
           />,
         );
         break;
-      // Voice dings render as chat dings until they get a body of their own
+      // A voice ding is a chat ding with a VoiceDingBody
       case "voice":
       case undefined:
         messages.push(
@@ -1775,6 +1789,16 @@ const NotificationCenter = () => {
       />,
     );
   });
+
+  // Last in line, so below everything else in the stack
+  if (nudgeHuntId) {
+    messages.unshift(
+      <VoiceDingwordsNudge
+        key={`voiceNudge-${nudgeHuntId}`}
+        huntId={nudgeHuntId}
+      />,
+    );
+  }
 
   return (
     <>

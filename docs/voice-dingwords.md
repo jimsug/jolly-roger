@@ -1,5 +1,5 @@
 ---
-status: phase 3 done
+status: phase 4 done
 files:
   - imports/client/audio/micTap.ts
   - imports/client/hooks/useCallState.ts
@@ -16,7 +16,9 @@ files:
   - imports/lib/voiceModel.ts
   - imports/client/voice/useVoiceTranscription.ts
   - imports/client/voice/VoiceScheduler.ts
-updated: 2026-12-08T14:00:00Z
+  - imports/client/components/VoiceDingwordSettings.tsx
+  - imports/client/components/VoiceDingwordsNudge.tsx
+updated: 2026-12-08T16:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -513,6 +515,50 @@ be reported twice and pinned on the wrong person.
   Revisit if the spike shows overlap is the main source of false dings.
 
 ## Phase 4: UX
+
+Done 2026-12-08, in one commit. What was built, and where it differs from
+the plan below:
+
+- **Profile** (`VoiceDingwordSettings.tsx`). A section of its own, below
+  the profile form, whose switches save as they change. It has:
+  - "Tell me when someone says one of my dingwords in a call"
+  - "Listen for teammates' dingwords in what I say in calls", which can
+    only be turned on once this device has passed
+  - "Check this device", which runs the benchmark and says what it found
+  - a way to be offered it again after "Don't ask again"
+- **Nudge** (`VoiceDingwordsNudge.tsx`, in `NotificationCenter` on any
+  page under `/hunts/:huntId`, at the bottom of the stack).
+  - **The transcription offer** needs all of these:
+    - the hunt allows voice dingwords
+    - the silent pre-screen passed (it runs only in such hunts)
+    - someone else in the hunt wants voice dings (the new
+      `voiceDingwordReceivers` method)
+    - the user hasn't decided
+
+    "Turn on" runs the benchmark and only switches on if it passes.
+  - **The receiving offer** goes to people with dingwords who haven't
+    decided.
+  - "Not now" lasts a week on the device, closing lasts the session, and
+    "Don't ask again" is stored on the user.
+- **In the call.**
+  - A captions badge in the bottom-left corner of your own face shows the
+    state and pauses or resumes for this call. The same badge, and a
+    tooltip line, go on anyone else who is transcribing.
+  - Before joining, a line under the join buttons says someone in the call
+    is being transcribed.
+- **Voice ding toast.** The chat ding toast with a microphone icon and
+  `VoiceDingBody`: "{speaker} said “{words}” in the call:", the snippet,
+  and a note that it's transcribed automatically. It keeps the chat
+  ding's mute menu. There's no "×N" yet.
+- **OS notification** (`useVoiceDingOsNotifications`).
+  - Raised only when the tab is hidden, permission is already granted
+    (never asked for) and the user has voice dings on.
+  - Tagged by puzzle and words, so several open tabs, or a ding updated
+    with a newer snippet, replace one notification. There's no leader
+    election between tabs.
+  - A click opens the puzzle.
+
+The plan as written before building:
 
 ### Speaker
 

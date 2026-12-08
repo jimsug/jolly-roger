@@ -136,4 +136,39 @@ describe("NotificationCenter", function () {
     screen.getByRole("link", { name: "Whiteboard" });
     assert.isNull(screen.queryByText(/^Comment on/));
   });
+
+  it("shows a voice ding as who said which word in the call, with the transcribed words", function () {
+    const flags = puzzle("flagsPuzzle", "Flags");
+    render(
+      <ThemeProvider theme={lightTheme}>
+        <MemoryRouter>
+          <ChatNotificationMessage
+            cn={{
+              ...row,
+              puzzle: flags._id,
+              reason: "voice",
+              cardPuzzle: undefined,
+              thread: undefined,
+              message: undefined,
+              dingwords: ["semaphore"],
+              content: {
+                type: "message",
+                children: [{ text: "I think the colours are semaphore" }],
+              },
+            }}
+            hunt={hunt}
+            puzzle={flags}
+            displayNames={new Map([["ada", "Ada Lovelace"]])}
+            selfUserId="me"
+            roles={[]}
+          />
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    screen.getByRole("link", { name: "Flags" });
+    const body = document.querySelector(".toast-body")?.textContent ?? "";
+    assert.include(body, "Ada Lovelace said “semaphore” in the call:");
+    assert.include(body, "I think the colours are semaphore");
+    assert.include(body, "Transcribed automatically");
+  });
 });

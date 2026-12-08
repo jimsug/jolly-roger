@@ -33,6 +33,12 @@ export type VoiceTranscriptionStatus =
   | "off-busy"
   | "failed";
 
+export type VoiceTranscriptionControls = {
+  status: VoiceTranscriptionStatus;
+  pauseForCall: () => void;
+  resume: () => void;
+};
+
 // Transcribes the user's own speech in a puzzle call, when everything allows
 // it, and reports the bits around possible dingwords (docs/voice-dingwords.md).
 // Mounted while in a call; the tap is undefined otherwise.
@@ -48,11 +54,7 @@ export default function useVoiceTranscription({
   tap: MicTap | undefined;
   peerId: string | undefined;
   muted: boolean;
-}): {
-  status: VoiceTranscriptionStatus;
-  pauseForCall: () => void;
-  resume: () => void;
-} {
+}): VoiceTranscriptionControls {
   const [pausedByUser, setPausedByUser] = useState(false);
   const allowed = useTracker(
     () =>

@@ -104,5 +104,6 @@ import "./updateProfile";
 import "./updatePuzzle";
 import "./uploadCustomAvatar";
 import "./userLoginOptions";
+import "./voiceDingwordReceivers";
 import "./voiceModelLocation";
 import "./withdrawPuzzleInterest";

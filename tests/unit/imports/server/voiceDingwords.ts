@@ -14,6 +14,7 @@ import voiceDingwordVocabulary, {
 import mediasoupSetPeerTranscribing from "../../../../imports/methods/mediasoupSetPeerTranscribing";
 import reportCallSpeech from "../../../../imports/methods/reportCallSpeech";
 import setVoiceDingwordSettings from "../../../../imports/methods/setVoiceDingwordSettings";
+import voiceDingwordReceivers from "../../../../imports/methods/voiceDingwordReceivers";
 import asUser from "../../../lib/asUser";
 import createTestHunt from "../../../lib/createTestHunt";
 import resetDatabase from "../../../lib/resetDatabase";
@@ -371,6 +372,39 @@ describe("voice dingwords", function () {
       );
       await rejects(() => report(["x".repeat(301)]), 400);
       assert.isEmpty(await dingsFor(listenerId));
+    });
+  });
+
+  describe("voiceDingwordReceivers", function () {
+    it("says whether anyone else in the hunt wants voice dings", async function () {
+      assert.isTrue(
+        await asUser(chatOnlyId, () =>
+          voiceDingwordReceivers.callPromise({ huntId }),
+        ),
+      );
+      await MeteorUsers.updateAsync(
+        { _id: { $in: [listenerId, priyaId] } },
+        { $set: { voiceDingwords: false } },
+        { multi: true },
+      );
+      assert.isTrue(
+        await asUser(chatOnlyId, () =>
+          voiceDingwordReceivers.callPromise({ huntId }),
+        ),
+        "the speaker still wants them",
+      );
+      assert.isFalse(
+        await asUser(speakerId, () =>
+          voiceDingwordReceivers.callPromise({ huntId }),
+        ),
+        "nobody but themselves",
+      );
+      assert.isFalse(
+        await asUser(speakerId, () =>
+          voiceDingwordReceivers.callPromise({ huntId: Random.id() }),
+        ),
+        "not a hunt they're in",
+      );
     });
   });
 

@@ -27,6 +27,7 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import type { PeerType } from "../../lib/models/mediasoup/Peers";
 import mediasoupRemoteMutePeer from "../../methods/mediasoupRemoteMutePeer";
 import type { Action, CallState } from "../hooks/useCallState";
+import type { VoiceTranscriptionControls } from "../voice/useVoiceTranscription";
 import Avatar from "./Avatar";
 import Loading from "./Loading";
 import { PersonActions, SideBadge, useSideWords } from "./PersonActions";
@@ -40,6 +41,11 @@ import {
   PeopleItemDiv,
   PeopleListDiv,
 } from "./styling/PeopleComponents";
+import {
+  PeerTranscribingBadge,
+  SelfTranscribingBadge,
+  selfVoiceLine,
+} from "./VoiceTranscriptionBadge";
 
 const CallStateIcon = styled.span`
   font-size: 10px;
@@ -109,12 +115,14 @@ const SelfBox = ({
   audioContext,
   stream,
   popperBoundaryRef,
+  voice,
 }: {
   muted: boolean;
   deafened: boolean;
   audioContext: AudioContext;
   stream: MediaStream;
   popperBoundaryRef: React.RefObject<HTMLElement | null>;
+  voice?: VoiceTranscriptionControls;
 }) => {
   const spectraDisabled = useTracker(() => Flags.active("disable.spectra"));
   const { userId, name, discordAccount, customAvatar } = useTracker(() => {
@@ -165,6 +173,9 @@ const SelfBox = ({
               )}
             </div>
           )}
+          {voice && selfVoiceLine(voice.status, t) && (
+            <div>{selfVoiceLine(voice.status, t)}</div>
+          )}
         </Tooltip>
       }
     >
@@ -187,6 +198,13 @@ const SelfBox = ({
             <DeafenedIcon>
               <FontAwesomeIcon icon={faVolumeMute} />
             </DeafenedIcon>
+          )}
+          {voice && (
+            <SelfTranscribingBadge
+              status={voice.status}
+              onPause={voice.pauseForCall}
+              onResume={voice.resume}
+            />
           )}
           {!spectraDisabled && !muted && !deafened ? (
             <Spectrum
@@ -453,6 +471,14 @@ const PeerBox = ({
                 )}
               </div>
             )}
+            {peer.transcribing && (
+              <div>
+                {t(
+                  "audio.tooltip.otherTranscribing",
+                  "Their device is listening for teammates' dingwords",
+                )}
+              </div>
+            )}
           </ChatterTooltip>
         }
       >
@@ -489,6 +515,7 @@ const PeerBox = ({
                   <FontAwesomeIcon icon={faVolumeMute} />
                 </DeafenedIcon>
               )}
+              {peer.transcribing && <PeerTranscribingBadge />}
               {!spectraDisabled &&
               !muted &&
               stream &&
@@ -519,6 +546,7 @@ const Callers = ({
   onToggleCallersExpanded,
   otherPeers,
   peerStreams,
+  voice,
 }: {
   muted: boolean;
   deafened: boolean;
@@ -528,6 +556,7 @@ const Callers = ({
   onToggleCallersExpanded: () => void;
   otherPeers: PeerType[];
   peerStreams: Map<string, MediaStream>;
+  voice?: VoiceTranscriptionControls;
 }) => {
   const callersHeaderIcon = callersExpanded ? faCaretDown : faCaretRight;
   const callerCount = otherPeers.length + 1; // +1 for self
@@ -567,6 +596,7 @@ const Callers = ({
           audioContext={audioContext}
           stream={localStream}
           popperBoundaryRef={chatterRef}
+          voice={voice}
         />
         {peerBoxes}
       </PeopleListDiv>
@@ -583,6 +613,7 @@ const CallSection = ({
   onToggleCallersExpanded,
   callState,
   callDispatch,
+  voice,
 }: {
   muted: boolean;
   deafened: boolean;
@@ -592,6 +623,7 @@ const CallSection = ({
   onToggleCallersExpanded: () => void;
   callState: CallState;
   callDispatch: React.Dispatch<Action>;
+  voice?: VoiceTranscriptionControls;
 }) => {
   const onToggleMute = useCallback(() => {
     callDispatch({ type: "toggle-mute" });
@@ -744,6 +776,7 @@ const CallSection = ({
           onToggleCallersExpanded={onToggleCallersExpanded}
           otherPeers={callState.otherPeers}
           peerStreams={callState.peerStreams}
+          voice={voice}
         />
       )}
     </>

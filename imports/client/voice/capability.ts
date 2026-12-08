@@ -124,7 +124,8 @@ async function loadClip(url: string): Promise<Float32Array> {
 export type StoredCapability = {
   userAgent: string;
   model: string;
-  preScreen: PreScreen;
+  // Unset until it has run on this device
+  preScreen?: PreScreen;
   benchmark?: Benchmark;
   // Set when the device crashed the transcriber, or gave up on two calls in
   // a row
@@ -157,7 +158,6 @@ export function storeCapability(
 ) {
   const current = storedCapability();
   const next: StoredCapability = {
-    preScreen: { pass: false, reason: "not checked" },
     ...current,
     ...update,
     userAgent: navigator.userAgent,
