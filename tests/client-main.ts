@@ -54,6 +54,7 @@ import "./unit/imports/client/RelatedPuzzleGroup";
 import "./unit/imports/client/search";
 import "./unit/imports/client/typedSubscribe";
 import "./unit/imports/client/uploadChatImage";
+import "./unit/imports/client/micTap";
 import "./unit/imports/client/useCallState";
 import "./unit/imports/client/useMediaSessionMute";
 import "./unit/imports/client/usePushToTalk";

@@ -26,6 +26,7 @@ import Peers from "../../lib/models/mediasoup/Peers";
 import type { ViewerStatus } from "../../lib/presenceStatus";
 import { viewerStatus } from "../../lib/presenceStatus";
 import relativeTimeFormat from "../../lib/relativeTimeFormat";
+import micTap from "../audio/micTap";
 import type { Action, CallState, JoinCallOptions } from "../hooks/useCallState";
 import { CallJoinState } from "../hooks/useCallState";
 import useDocumentVisible from "../hooks/useDocumentVisible";
@@ -189,7 +190,8 @@ const ChatPeople = ({
 }) => {
   const chatterRef = useRef<HTMLDivElement>(null);
 
-  const { audioControls, audioState } = callState;
+  const { audioControls } = callState;
+  const tap = micTap(callState);
 
   const [callersExpanded, setCallersExpanded] = useState(true);
   const [viewersExpanded, setViewersExpanded] = useState(true);
@@ -432,12 +434,16 @@ const ChatPeople = ({
         );
       }
       case CallJoinState.IN_CALL:
+        // In the call, the tap is always there (joinCall sets both halves)
+        if (!tap) {
+          return null;
+        }
         return (
           <CallSection
             muted={muted || deafened}
             deafened={deafened}
-            audioContext={audioState!.audioContext!}
-            localStream={audioState!.mediaSource!}
+            audioContext={tap.audioContext}
+            localStream={tap.localStream}
             callersExpanded={callersExpanded}
             onToggleCallersExpanded={toggleCallersExpanded}
             callState={callState}
