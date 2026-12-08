@@ -84,6 +84,15 @@ const SettingDiscriminatedUnion = z.discriminatedUnion("name", [
     }),
   }),
   z.object({
+    // The voice dingword model files installed in the image bucket, under
+    // this prefix (see imports/lib/voiceModel.ts)
+    name: z.literal("voice.model"),
+    value: z.object({
+      prefix: nonEmptyString,
+      installedAt: z.date(),
+    }),
+  }),
+  z.object({
     name: z.literal("server.settings"),
     value: z.object({
       // Comma-separated tag names that new hunts start with, overriding the
