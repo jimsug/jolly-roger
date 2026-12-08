@@ -141,11 +141,17 @@ const VoiceDingwordSettings = () => {
   } else if (device.benchmark) {
     const seconds = (device.benchmark.ms / 1000).toFixed(1);
     deviceLine = device.benchmark.pass
-      ? t(
-          "profile.voice.passed",
-          "This device is fast enough: it transcribed 11 seconds of speech in {{seconds}} s.",
-          { seconds },
-        )
+      ? device.benchmark.device === "webgpu"
+        ? t(
+            "profile.voice.passedGpu",
+            "This device is fast enough: its GPU transcribed 11 seconds of speech in {{seconds}} s.",
+            { seconds },
+          )
+        : t(
+            "profile.voice.passed",
+            "This device is fast enough: it transcribed 11 seconds of speech in {{seconds}} s.",
+            { seconds },
+          )
       : t(
           "profile.voice.notPassed",
           "This device isn't fast enough: it took {{seconds}} s to transcribe 11 seconds of speech (it needs under {{limit}} s).",

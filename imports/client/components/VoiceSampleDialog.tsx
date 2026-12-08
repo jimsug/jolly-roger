@@ -5,6 +5,7 @@ import Modal from "react-bootstrap/Modal";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import voiceModelLocation from "../../methods/voiceModelLocation";
+import { transcriberDevice } from "../voice/capability";
 import type { ReadingRecorder } from "../voice/recordReading";
 import recordReading from "../voice/recordReading";
 import Transcriber from "../voice/Transcriber";
@@ -71,7 +72,10 @@ const VoiceSampleDialog = ({
           );
         }
         transcriber.current = new Transcriber();
-        loaded.current = transcriber.current.load(location.baseUrl);
+        loaded.current = transcriber.current.load(
+          location.baseUrl,
+          transcriberDevice(),
+        );
         recorder.current = await recordReading();
         setStep("reading");
       } catch (e) {

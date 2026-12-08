@@ -9,6 +9,7 @@ import { aliasesFor } from "../../lib/dingwordLogic";
 import setDingwordAliases from "../../methods/setDingwordAliases";
 import voiceModelLocation from "../../methods/voiceModelLocation";
 import { addRewrite, markCalibrated } from "../voice/calibration";
+import { transcriberDevice } from "../voice/capability";
 import type { ReadingResult } from "../voice/readingScript";
 import { buildReading, judgeReading } from "../voice/readingScript";
 import type { ReadingRecorder } from "../voice/recordReading";
@@ -97,7 +98,10 @@ const ReadingCheck = ({
           );
         }
         transcriber.current = new Transcriber();
-        loaded.current = transcriber.current.load(location.baseUrl);
+        loaded.current = transcriber.current.load(
+          location.baseUrl,
+          transcriberDevice(),
+        );
         recorder.current = await recordReading();
         setStep({ kind: "reading", index: 0 });
       } catch (e) {

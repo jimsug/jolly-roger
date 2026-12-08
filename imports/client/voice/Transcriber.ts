@@ -1,5 +1,6 @@
 import type { Voiceprint } from "./speakerScore";
 import type {
+  TranscriberDevice,
   TranscriberRequest,
   TranscriberResponse,
 } from "./transcriberProtocol";
@@ -100,10 +101,10 @@ export default class Transcriber {
 
   // Loads the model from baseUrl (see voiceModelLocation); resolves with how
   // long that took, in ms
-  load(baseUrl: string): Promise<number> {
+  load(baseUrl: string, device: TranscriberDevice = "wasm"): Promise<number> {
     return new Promise((resolve, reject) => {
       this.loading = { resolve, reject };
-      this.send({ type: "load", baseUrl });
+      this.send({ type: "load", baseUrl, device });
     });
   }
 

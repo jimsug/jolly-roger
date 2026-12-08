@@ -3,6 +3,7 @@ import { assert } from "chai";
 import {
   benchmark,
   judgePreScreen,
+  pickBenchmark,
 } from "../../../../imports/client/voice/capability";
 
 describe("voice capability", function () {
@@ -30,6 +31,41 @@ describe("voice capability", function () {
           cores: undefined,
           memoryGb: undefined,
         }).pass,
+      );
+    });
+  });
+
+  describe("pickBenchmark", function () {
+    const result = (device: "wasm" | "webgpu", pass: boolean, ms: number) => ({
+      pass,
+      ms,
+      rtf: ms / 11000,
+      heard: "",
+      device,
+    });
+
+    it("keeps the faster device that passed", function () {
+      assert.equal(
+        pickBenchmark([result("wasm", true, 1300), result("webgpu", true, 400)])
+          .device,
+        "webgpu",
+      );
+      assert.equal(
+        pickBenchmark([
+          result("wasm", true, 1300),
+          result("webgpu", false, 400),
+        ]).device,
+        "wasm",
+      );
+    });
+
+    it("says why the CPU failed when nothing passed", function () {
+      assert.deepEqual(
+        pickBenchmark([
+          result("wasm", false, 5000),
+          result("webgpu", false, 4000),
+        ]),
+        result("wasm", false, 5000),
       );
     });
   });

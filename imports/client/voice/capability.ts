@@ -5,6 +5,7 @@ import {
   VOICE_MODEL_PREFIX,
 } from "../../lib/voiceModel";
 import Transcriber from "./Transcriber";
+import type { TranscriberDevice } from "./transcriberProtocol";
 import { TRANSCRIBER_SAMPLE_RATE } from "./transcriberProtocol";
 
 // Whether this device can transcribe for voice dingwords, in two steps: a
@@ -69,33 +70,75 @@ export type Benchmark = {
   ms: number;
   rtf: number;
   heard: string;
+  // Where whisper ran: the faster of the CPU and the GPU, where there is one
+  device?: TranscriberDevice;
 };
 
 // Real-time factor a device must beat (time to transcribe / length of audio)
 export const BENCHMARK_MAX_RTF = 0.3;
 
-// Loads the model from baseUrl and times it on the benchmark clip (the
-// second run, since the first warms things up). The caller says when; it
-// downloads the model the first time.
-export async function benchmark(baseUrl: string): Promise<Benchmark> {
+async function benchmarkOn(
+  baseUrl: string,
+  clip: Float32Array,
+  device: TranscriberDevice,
+): Promise<Benchmark> {
   const transcriber = new Transcriber();
   try {
-    const [clip] = await Promise.all([
-      loadClip(`${baseUrl}/${VOICE_BENCHMARK_PATH}`),
-      transcriber.load(baseUrl),
-    ]);
+    await transcriber.load(baseUrl, device);
     await transcriber.transcribe([clip.slice()], []);
-    const { text, ms } = await transcriber.transcribe([clip], []);
+    const { text, ms } = await transcriber.transcribe([clip.slice()], []);
     const rtf = ms / 1000 / VOICE_BENCHMARK_SECONDS;
     return {
       pass: rtf < BENCHMARK_MAX_RTF && VOICE_BENCHMARK_EXPECTED.test(text),
       ms,
       rtf,
       heard: text,
+      device,
     };
   } finally {
     transcriber.terminate();
   }
+}
+
+// Loads the model from baseUrl and times it on the benchmark clip (the
+// second run, since the first warms things up), on the CPU and, where the
+// browser has one, the GPU, keeping whichever passes faster. The caller
+// says when; it downloads the model the first time.
+export async function benchmark(baseUrl: string): Promise<Benchmark> {
+  const clip = await loadClip(`${baseUrl}/${VOICE_BENCHMARK_PATH}`);
+  const results = [await benchmarkOn(baseUrl, clip, "wasm")];
+  if (await hasWebGpu()) {
+    try {
+      results.push(await benchmarkOn(baseUrl, clip, "webgpu"));
+    } catch {
+      // A GPU the browser offers but can't run this on: the CPU it is
+    }
+  }
+  return pickBenchmark(results);
+}
+
+// The fastest result that passed, or else the first (the CPU's), to say why
+export function pickBenchmark(results: Benchmark[]): Benchmark {
+  const passing = results.filter((r) => r.pass).toSorted((a, b) => a.ms - b.ms);
+  return passing[0] ?? results[0]!;
+}
+
+async function hasWebGpu(): Promise<boolean> {
+  try {
+    const gpu = (
+      navigator as Navigator & {
+        gpu?: { requestAdapter(): Promise<unknown> };
+      }
+    ).gpu;
+    return !!(await gpu?.requestAdapter());
+  } catch {
+    return false;
+  }
+}
+
+// Where this device should run whisper, by its benchmark
+export function transcriberDevice(): TranscriberDevice {
+  return storedCapability()?.benchmark?.device ?? "wasm";
 }
 
 // Decodes the clip to 16 kHz mono

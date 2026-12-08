@@ -2,8 +2,12 @@
 
 import type { Voiceprint } from "./speakerScore";
 
+// Where whisper runs: the CPU (WebAssembly, the floor everything is sized
+// for) or the GPU, where the device check found it faster
+export type TranscriberDevice = "wasm" | "webgpu";
+
 export type TranscriberRequest =
-  | { type: "load"; baseUrl: string }
+  | { type: "load"; baseUrl: string; device: TranscriberDevice }
   | {
       type: "transcribe";
       id: number;

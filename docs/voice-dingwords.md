@@ -22,7 +22,7 @@ files:
   - imports/client/voice/readingScript.ts
   - imports/client/voice/speakerScore.ts
   - imports/client/voice/transcriber.worker.ts
-updated: 2026-12-09T14:00:00Z
+updated: 2026-12-09T16:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -745,6 +745,20 @@ Done 2026-12-08, in one commit.
   20 s.
 - **The server-side whisper fallback** stays a maybe, with the same
   consent rules.
+
+## Follow-ups
+
+Done after the phases above, 2026-12-09:
+
+- **WebGPU.** The device check benchmarks whisper on the GPU as well as
+  the CPU where the browser offers one, and keeps whichever passes
+  faster. Calls, readings and the voice sample load on that device, and a
+  call falls back to the CPU if the GPU won't load. The same q8 weights
+  run on both, so nothing more is hosted.
+  - Checked on SwiftShader (a software GPU) that WebGPU transcribes the
+    benchmark clip correctly.
+  - Not measured on a real GPU, so whether it's faster on a given device
+    is for that device's benchmark to say.
 
 ## Decided
 

@@ -14,6 +14,7 @@ import {
   deviceCanTranscribe,
   storeCapability,
   storedCapability,
+  transcriberDevice,
 } from "./capability";
 import startMicCapture from "./micCapture";
 import Transcriber from "./Transcriber";
@@ -114,16 +115,28 @@ export default function useVoiceTranscription({
           setRunning(location ? undefined : "failed");
           return;
         }
-        const transcriber = new Transcriber();
-        cleanups.push(() => transcriber.terminate());
-        transcriber.onCrash = () => {
+        const onCrash = () => {
           // A crash (often running out of memory) means this device can't
           // do it: off until the benchmark is run again
           storeCapability({ failed: true });
           scheduler?.stop();
           setRunning("failed");
         };
-        await transcriber.load(location.baseUrl);
+        let transcriber = new Transcriber();
+        cleanups.push(() => transcriber.terminate());
+        transcriber.onCrash = onCrash;
+        const device = transcriberDevice();
+        try {
+          await transcriber.load(location.baseUrl, device);
+        } catch (e) {
+          // A GPU that worked in the benchmark but won't now: the CPU, which
+          // the device check also passed on or it wouldn't be here
+          if (device !== "webgpu") throw e;
+          transcriber.terminate();
+          transcriber = new Transcriber();
+          transcriber.onCrash = onCrash;
+          await transcriber.load(location.baseUrl, "wasm");
+        }
         if (stopped) return;
 
         scheduler = new VoiceScheduler({

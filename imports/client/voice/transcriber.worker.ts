@@ -18,6 +18,7 @@ import {
   voicedWindows,
 } from "./speakerScore";
 import type {
+  TranscriberDevice,
   TranscriberRequest,
   TranscriberResponse,
 } from "./transcriberProtocol";
@@ -203,7 +204,7 @@ async function ownUtterances(
   return kept;
 }
 
-async function load(baseUrl: string) {
+async function load(baseUrl: string, device: TranscriberDevice) {
   modelBase = baseUrl;
   const start = performance.now();
   const transformers = (await import(
@@ -224,11 +225,19 @@ async function load(baseUrl: string) {
     transformers.WhisperForConditionalGeneration.from_pretrained(
       VOICE_MODEL_ID,
       {
-        device: "wasm",
+        device,
+        // The same weights on either device, so there's one set to host
         dtype: { encoder_model: "q8", decoder_model_merged: "q8" },
-        // ONNX Runtime's memory arena holds on to about 100 MB more for no
-        // speed gain here
-        session_options: { enableCpuMemArena: false, enableMemPattern: false },
+        // On the CPU, ONNX Runtime's memory arena holds on to about 100 MB
+        // more for no speed gain here
+        ...(device === "wasm"
+          ? {
+              session_options: {
+                enableCpuMemArena: false,
+                enableMemPattern: false,
+              },
+            }
+          : {}),
       },
     ),
   ]);
@@ -272,7 +281,7 @@ scope.addEventListener("message", (event) => {
   void (async () => {
     try {
       if (request.type === "load") {
-        await load(request.baseUrl);
+        await load(request.baseUrl, request.device);
       } else if (request.type === "enrol") {
         reply({
           type: "enrolled",
