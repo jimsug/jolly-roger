@@ -19,6 +19,12 @@ export const VOICE_MODEL_ID = "whisper-tiny.en";
 export const VOICE_TRANSFORMERS_PATH = "transformers.min.js";
 export const VOICE_ORT_MJS_PATH = "ort/ort-wasm-simd-threaded.asyncify.mjs";
 export const VOICE_ORT_WASM_PATH = "ort/ort-wasm-simd-threaded.asyncify.wasm";
+// A public domain clip a device is benchmarked on before it may transcribe:
+// about 11 s of President Kennedy's inaugural address, which should come
+// out with this in it
+export const VOICE_BENCHMARK_PATH = "benchmark/jfk.wav";
+export const VOICE_BENCHMARK_SECONDS = 11;
+export const VOICE_BENCHMARK_EXPECTED = /ask not what your country/i;
 
 export type VoiceModelFile = {
   // Under VOICE_MODEL_PREFIX
@@ -46,6 +52,14 @@ const modelFile = (
 });
 
 export const VOICE_MODEL_FILES: VoiceModelFile[] = [
+  {
+    path: VOICE_BENCHMARK_PATH,
+    source:
+      "https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/542437c29cc5273cfd29e25c77696f2b349badd7/jfk.wav",
+    sha256: "aa81c2552465568567e670f3823117e633900d16bd6202346a72f3c8464c74c8",
+    bytes: 1940478,
+    contentType: "audio/wav",
+  },
   {
     path: VOICE_TRANSFORMERS_PATH,
     source: `https://cdn.jsdelivr.net/npm/@huggingface/transformers@${TRANSFORMERS_VERSION}/dist/transformers.min.js`,

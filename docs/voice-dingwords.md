@@ -1,5 +1,5 @@
 ---
-status: phase 2 done
+status: phase 3 done
 files:
   - imports/client/audio/micTap.ts
   - imports/client/hooks/useCallState.ts
@@ -13,7 +13,10 @@ files:
   - imports/server/methods/reportCallSpeech.ts
   - imports/server/publications/voiceDingwordVocabulary.ts
   - imports/server/voiceDingwordsAllowed.ts
-updated: 2026-12-08T10:00:00Z
+  - imports/lib/voiceModel.ts
+  - imports/client/voice/useVoiceTranscription.ts
+  - imports/client/voice/VoiceScheduler.ts
+updated: 2026-12-08T14:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -260,6 +263,67 @@ Phase 3, apart from the hunt switch on the hunt edit page.
   `TypedMethod` later means handing it the schema.
 
 ## Phase 3: client
+
+Done 2026-12-08, in three commits: model hosting, the worker, and the rest.
+Nothing runs yet. Opting in, running the benchmark and the badge are
+Phase 4, so the hook is mounted but stays idle.
+
+What was built, and where it differs from the plan below:
+
+- **Model hosting.**
+  - `imports/lib/voiceModel.ts` pins eleven files by source, size and
+    sha256:
+    - transformers.js's self-contained browser build
+    - the ONNX Runtime asyncify wasm and its loader
+    - whisper tiny.en's configs and q8 weights
+    - a public domain benchmark clip (JFK's "ask not")
+  - An admin installs them into the image bucket from the setup page. The
+    install is a job that fetches, checks hashes, gzips the runtime files
+    and uploads with immutable cache headers under a versioned prefix. A
+    browser downloads about 50 MB.
+  - **Deployment needs a CORS rule on the bucket** allowing `GET` from the
+    site. The setup page checks it.
+  - transformers.js is deliberately not an npm dependency: its package
+    pulls in `onnxruntime-node`, over 500 MB, on every server.
+- **Worker** (`transcriber.worker.ts`, `Transcriber.ts`).
+  - A bundled classic worker that `import()`s transformers.js from the
+    bucket at run time.
+  - It needs a one-line `module` shim, because Meteor's rspack preset
+    builds every client entry as a CommonJS library.
+  - WASM only for now. WebGPU can only help and hasn't been tried. The
+    Web Speech backend isn't built.
+  - The ONNX Runtime arena is off, which saves about 100 MB.
+- **Capture and chunking.**
+  - The AudioWorklet only copies samples out, about ten times a second.
+    It's loaded from a Blob so the bundler can't wrap it.
+  - The level-based chunker and the resampling to 16 kHz (by averaging)
+    run on the page. That's a sum of squares per 20 ms frame, and one
+    resample per utterance.
+- **`speechWindows`.** The device-side match, deliberately generous: it
+  folds accents and apostrophes, matches phrases, and treats a match on
+  the start of a word as a hit. It returns ±10-word windows in the
+  transcript's own words.
+- **`VoiceScheduler`.** Batching and the back-off steps, as written under
+  "Graceful degradation". Stopping at the end of a call is kept apart
+  from giving up, so only real give-ups count towards marking the device
+  failed.
+- **`capability.ts`.** The pre-screen rule, the benchmark (real-time
+  factor under 0.3, and the clip has to come out right), and the stored
+  result. Nothing calls the pre-screen or the benchmark until Phase 4.
+- **`useVoiceTranscription`.** Mounted in `ChatPeople`, it:
+  - checks every gate: the kill switches, the hunt, the opt-in, the
+    device, saveData, and a pause for this call
+  - subscribes to the vocabulary and sets `Peers.transcribing`
+  - watches Compute Pressure, battery and a mobile tab being hidden
+  - returns the status for the Phase 4 badge
+- **Calibration and the own-voice gate** aren't built. Both need the
+  Phase 4 UI, so they follow it.
+- **Tests.** There are unit tests for each piece, and opt-in tests that
+  run the real model (`voiceModelTestUrl` in the public settings,
+  pointing at a copy of the bucket's files). The worklet is checked
+  outside the test runner, because the test browser won't start audio.
+
+The plan as written before building:
 
 Everything is lazy: nothing loads unless the user has opted in.
 

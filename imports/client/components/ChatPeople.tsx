@@ -35,6 +35,7 @@ import usePushToTalk from "../hooks/usePushToTalk";
 import useSubscribeAvatars from "../hooks/useSubscribeAvatars";
 import { Subscribers } from "../subscribers";
 import { trace } from "../tracing";
+import useVoiceTranscription from "../voice/useVoiceTranscription";
 import Avatar from "./Avatar";
 import CallSection from "./CallSection";
 import { PersonActions, SideBadge, useSideWords } from "./PersonActions";
@@ -192,6 +193,14 @@ const ChatPeople = ({
 
   const { audioControls } = callState;
   const tap = micTap(callState);
+  // Phase 4 shows its status on the user's own face in the call
+  useVoiceTranscription({
+    huntId,
+    puzzleId,
+    tap,
+    peerId: callState.selfPeer?._id,
+    muted: audioControls.muted || audioControls.deafened,
+  });
 
   const [callersExpanded, setCallersExpanded] = useState(true);
   const [viewersExpanded, setViewersExpanded] = useState(true);

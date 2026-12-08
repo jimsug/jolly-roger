@@ -1,0 +1,244 @@
+import { Meteor } from "meteor/meteor";
+import { useTracker } from "meteor/react-meteor-data";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Flags from "../../Flags";
+import Hunts from "../../lib/models/Hunts";
+import voiceDingwordVocabulary from "../../lib/publications/voiceDingwordVocabulary";
+import mediasoupSetPeerTranscribing from "../../methods/mediasoupSetPeerTranscribing";
+import reportCallSpeech from "../../methods/reportCallSpeech";
+import voiceModelLocation from "../../methods/voiceModelLocation";
+import type { MicTap } from "../audio/micTap";
+import useTypedSubscribe from "../hooks/useTypedSubscribe";
+import VoiceDingwordVocabulary from "../voiceDingwordVocabulary";
+import {
+  deviceCanTranscribe,
+  storeCapability,
+  storedCapability,
+} from "./capability";
+import startMicCapture from "./micCapture";
+import Transcriber from "./Transcriber";
+import UtteranceChunker from "./UtteranceChunker";
+import type { PressureState, SchedulerState } from "./VoiceScheduler";
+import VoiceScheduler from "./VoiceScheduler";
+
+// What the speaker's badge shows. "unavailable" covers everything that keeps
+// it from starting (not opted in, the hunt or a kill switch says no, this
+// device hasn't passed, no model installed).
+export type VoiceTranscriptionStatus =
+  | "unavailable"
+  | "loading"
+  | "listening"
+  | "paused-busy"
+  | "paused-by-you"
+  | "off-busy"
+  | "failed";
+
+// Transcribes the user's own speech in a puzzle call, when everything allows
+// it, and reports the bits around possible dingwords (docs/voice-dingwords.md).
+// Mounted while in a call; the tap is undefined otherwise.
+export default function useVoiceTranscription({
+  huntId,
+  puzzleId,
+  tap,
+  peerId,
+  muted,
+}: {
+  huntId: string;
+  puzzleId: string;
+  tap: MicTap | undefined;
+  peerId: string | undefined;
+  muted: boolean;
+}): {
+  status: VoiceTranscriptionStatus;
+  pauseForCall: () => void;
+  resume: () => void;
+} {
+  const [pausedByUser, setPausedByUser] = useState(false);
+  const allowed = useTracker(
+    () =>
+      !Flags.active("disable.voice_dingwords") &&
+      !Flags.active("disable.dingwords") &&
+      !!Hunts.findOne(huntId)?.allowVoiceDingwords &&
+      !!Meteor.user()?.voiceTranscription,
+    [huntId],
+  );
+  const saveData = !!(
+    navigator as Navigator & { connection?: { saveData?: boolean } }
+  ).connection?.saveData;
+  const enabled =
+    allowed &&
+    !!tap &&
+    !!peerId &&
+    !pausedByUser &&
+    !saveData &&
+    deviceCanTranscribe();
+
+  useTypedSubscribe(enabled ? voiceDingwordVocabulary : undefined, { huntId });
+  const words = useTracker(
+    () => VoiceDingwordVocabulary.findOne(huntId)?.words ?? [],
+    [huntId],
+  );
+  // Read when transcribing, so a change doesn't restart anything
+  const vocabulary = useRef<string[]>(words);
+  vocabulary.current = words;
+
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+
+  const [running, setRunning] = useState<
+    "loading" | SchedulerState | "failed" | undefined
+  >();
+
+  useEffect(() => {
+    if (!enabled || !tap || !peerId) {
+      setRunning(undefined);
+      return undefined;
+    }
+    let stopped = false;
+    const cleanups: (() => void)[] = [];
+    let scheduler: VoiceScheduler | undefined;
+    setRunning("loading");
+
+    void (async () => {
+      try {
+        const location = await voiceModelLocation.callPromise();
+        if (!location || stopped) {
+          setRunning(location ? undefined : "failed");
+          return;
+        }
+        const transcriber = new Transcriber();
+        cleanups.push(() => transcriber.terminate());
+        transcriber.onCrash = () => {
+          // A crash (often running out of memory) means this device can't
+          // do it: off until the benchmark is run again
+          storeCapability({ failed: true });
+          scheduler?.stop();
+          setRunning("failed");
+        };
+        await transcriber.load(location.baseUrl);
+        if (stopped) return;
+
+        scheduler = new VoiceScheduler({
+          transcribe: (utterances) =>
+            transcriber.transcribe(utterances, vocabulary.current),
+          report: (windows) =>
+            reportCallSpeech.callPromise({ huntId, puzzleId, windows }),
+          vocabulary: () => vocabulary.current,
+          benchmarkMs: storedCapability()?.benchmark?.ms ?? 1000,
+          onState: (state) => {
+            setRunning(state);
+            if (state === "off") {
+              // Gave up on this call for being busy; twice running and the
+              // device is marked failed
+              const busyCalls = (storedCapability()?.busyCalls ?? 0) + 1;
+              storeCapability({ busyCalls, failed: busyCalls >= 2 });
+              transcriber.terminate();
+            }
+          },
+        });
+        const activeScheduler = scheduler;
+        cleanups.push(() => activeScheduler.stop());
+
+        await mediasoupSetPeerTranscribing.callPromise({
+          peerId,
+          transcribing: true,
+        });
+        cleanups.push(() => {
+          void mediasoupSetPeerTranscribing
+            .callPromise({ peerId, transcribing: false })
+            .catch(() => {
+              // The peer is gone once the call is left
+            });
+        });
+
+        // Puzzle work comes first: back off whenever the system is under
+        // pressure, where the browser can say
+        const Observer = (
+          window as Window & {
+            PressureObserver?: new (
+              callback: (records: { state: PressureState }[]) => void,
+            ) => { observe(source: "cpu"): Promise<void>; disconnect(): void };
+          }
+        ).PressureObserver;
+        if (Observer) {
+          const observer = new Observer((records) => {
+            const latest = records.at(-1);
+            if (latest) activeScheduler.setPressure(latest.state);
+          });
+          await observer.observe("cpu").catch(() => undefined);
+          cleanups.push(() => observer.disconnect());
+        }
+
+        // Low battery, or a phone's tab in the background: drop speech
+        // rather than transcribe it
+        let lowBattery = false;
+        const battery = await (
+          navigator as Navigator & {
+            getBattery?: () => Promise<{
+              charging: boolean;
+              level: number;
+              addEventListener(type: string, fn: () => void): void;
+            }>;
+          }
+        )
+          .getBattery?.()
+          .catch(() => undefined);
+        if (battery) {
+          const check = () => {
+            lowBattery = !battery.charging && battery.level < 0.2;
+          };
+          check();
+          battery.addEventListener("levelchange", check);
+          battery.addEventListener("chargingchange", check);
+        }
+        const mobile = !!(
+          navigator as Navigator & { userAgentData?: { mobile?: boolean } }
+        ).userAgentData?.mobile;
+
+        const chunker = new UtteranceChunker(
+          tap.audioContext.sampleRate,
+          (audio, endedAt) => activeScheduler.add(audio, endedAt),
+        );
+        const stopCapture = await startMicCapture(tap, (samples) => {
+          const skip =
+            mutedRef.current ||
+            lowBattery ||
+            (mobile && document.visibilityState === "hidden");
+          if (skip) {
+            chunker.finish();
+          } else {
+            chunker.push(samples);
+          }
+        });
+        cleanups.push(stopCapture);
+        if (stopped) return;
+
+        // A call that ends without giving up resets the run of busy calls
+        cleanups.push(() => {
+          if (activeScheduler.current !== "off") {
+            storeCapability({ busyCalls: 0 });
+          }
+        });
+        setRunning(activeScheduler.current);
+      } catch {
+        if (!stopped) setRunning("failed");
+      }
+    })();
+
+    return () => {
+      stopped = true;
+      cleanups.toReversed().forEach((cleanup) => cleanup());
+    };
+  }, [enabled, tap, peerId, huntId, puzzleId]);
+
+  const pauseForCall = useCallback(() => setPausedByUser(true), []);
+  const resume = useCallback(() => setPausedByUser(false), []);
+
+  let status: VoiceTranscriptionStatus;
+  if (pausedByUser && allowed) status = "paused-by-you";
+  else if (!running) status = "unavailable";
+  else if (running === "paused") status = "paused-busy";
+  else if (running === "off") status = "off-busy";
+  else status = running;
+  return { status, pauseForCall, resume };
+}
