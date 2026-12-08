@@ -51,6 +51,9 @@ const ChatNotification = withCommon(
     // `puzzle` is still the whiteboard's hidden puzzle the comment was sent
     // to.
     cardPuzzle: foreignKey.optional(),
+    // How many times a "voice" row's speaker has been heard saying its
+    // dingwords, as repeats within a couple of minutes fold into one row
+    count: z.int32().positive().optional(),
   }),
 );
 

@@ -135,6 +135,7 @@ defineMethod(reportCallSpeech, {
         if (recent) {
           await ChatNotifications.updateAsync(recent._id, {
             $set: { content, timestamp: now },
+            $inc: { count: 1 },
             $addToSet: { dingwords: { $each: dingwords } },
           });
         } else {
@@ -148,6 +149,7 @@ defineMethod(reportCallSpeech, {
             dingwords,
             mentioned: false,
             reason: "voice",
+            count: 1,
           });
         }
       }),

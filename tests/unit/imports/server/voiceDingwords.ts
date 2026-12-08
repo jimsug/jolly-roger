@@ -246,6 +246,7 @@ describe("voice dingwords", function () {
       assert.deepEqual(dings[0]?.content.children, [
         { text: "then a vigenere" },
       ]);
+      assert.equal(dings[0]?.count, 2);
     });
 
     it("refuses speakers who aren't audibly in that call", async function () {

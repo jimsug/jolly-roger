@@ -8,6 +8,12 @@ const Snippet = styled.blockquote`
   font-style: italic;
 `;
 
+const Repeats = styled.span`
+  margin-left: 0.5em;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+`;
+
 const Caveat = styled.div`
   font-size: 0.8em;
   opacity: 0.7;
@@ -42,6 +48,15 @@ const VoiceDingBody = ({
         values={{ speaker, words }}
         components={{ strong: <strong /> }}
       />
+      {(cn.count ?? 1) > 1 ? (
+        <Repeats
+          title={t("notification.voice.repeatsTitle", "Heard {{count}} times", {
+            count: cn.count,
+          })}
+        >
+          ×{cn.count}
+        </Repeats>
+      ) : null}
       <Snippet>{voiceDingSnippet(cn)}</Snippet>
       <Caveat>
         {t(

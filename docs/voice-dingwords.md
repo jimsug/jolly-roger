@@ -26,7 +26,7 @@ files:
   - imports/client/voice/webSpeechSession.ts
   - imports/client/voice/capability.ts
   - imports/client/voice/speechWindows.ts
-updated: 2026-12-09T20:00:00Z
+updated: 2026-12-09T21:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -789,6 +789,9 @@ Done after the phases above, 2026-12-09:
   dingwords of five or more letters and allows one between any two
   letters, so "pig pen" dings pigpen and the other way round. The
   client prefilter does the same. Typed text is matched as typed.
+- **×N on repeat voice dings.** A ding that folds into the last one from
+  the same speaker within two minutes counts up (`count` on the row), and
+  the toast shows ×N.
 
 ## Decided
 
