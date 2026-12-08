@@ -21,8 +21,14 @@ import { removeRewrite, storedCalibration } from "../voice/calibration";
 import { BENCHMARK_MAX_RTF } from "../voice/capability";
 import { pickReadingWords } from "../voice/readingScript";
 import useDeviceCheck from "../voice/useDeviceCheck";
+import {
+  deleteVoiceprint,
+  setGate,
+  storedVoiceprint,
+} from "../voice/voiceprint";
 import VoiceDingwordVocabulary from "../voiceDingwordVocabulary";
 import ReadingCheck from "./ReadingCheck";
+import VoiceSampleDialog from "./VoiceSampleDialog";
 
 // The voice dingword settings on your own profile (docs/voice-dingwords.md).
 // Each switch saves as soon as it changes.
@@ -82,6 +88,15 @@ const VoiceDingwordSettings = () => {
     [calibrationVersion, reading],
   );
   const teammateWords = pickReadingWords(huntWords, calibration.calibrated);
+
+  // The voiceprint lives in this browser; read it again after changes
+  const [sampling, setSampling] = useState(false);
+  const [voiceprintVersion, setVoiceprintVersion] = useState(0);
+  const voiceprint = useMemo(
+    () => storedVoiceprint(),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- re-read on purpose
+    [voiceprintVersion, sampling],
+  );
   const [saveError, setSaveError] = useState<string>();
 
   const save = useCallback(
@@ -369,6 +384,75 @@ const VoiceDingwordSettings = () => {
           )}
         </>
       ) : null}
+
+      {voiceTranscription && device.canTranscribe ? (
+        <>
+          <h3 className="h5 mt-4">
+            {t("profile.voice.ownHeading", "Only transcribe my voice")}
+          </h3>
+          <p>
+            {t(
+              "profile.voice.ownHelp",
+              "With a short voice sample, this device skips speech that isn't yours, such as someone else in the room. The sample becomes a voiceprint kept on this device only; it never leaves it.",
+            )}
+          </p>
+          {voiceprint ? (
+            <>
+              <FormCheck
+                id={`${idPrefix}-voice-gate`}
+                type="switch"
+                checked={voiceprint.gate}
+                onChange={(e) => {
+                  setGate(e.currentTarget.checked);
+                  setVoiceprintVersion((v) => v + 1);
+                }}
+                label={t(
+                  "profile.voice.gate",
+                  "Skip speech that isn't my voice",
+                )}
+              />
+              <FormText className="d-block mb-2">
+                {t(
+                  "profile.voice.recordedAt",
+                  "Voice sample recorded {{when}}.",
+                  {
+                    when: new Date(voiceprint.recordedAt).toLocaleDateString(),
+                  },
+                )}
+              </FormText>
+              <div className="d-flex gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setSampling(true)}
+                >
+                  {t("profile.voice.recordAgain", "Record it again")}
+                </Button>
+                <Button
+                  variant="outline-danger"
+                  size="sm"
+                  onClick={() => {
+                    deleteVoiceprint();
+                    setVoiceprintVersion((v) => v + 1);
+                  }}
+                >
+                  {t("profile.voice.deleteSample", "Delete voice sample")}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setSampling(true)}
+            >
+              {t("profile.voice.recordSample", "Record a voice sample")}
+            </Button>
+          )}
+        </>
+      ) : null}
+
+      <VoiceSampleDialog show={sampling} onHide={() => setSampling(false)} />
 
       <ReadingCheck
         show={reading !== undefined}

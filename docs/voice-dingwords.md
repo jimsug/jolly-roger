@@ -1,5 +1,5 @@
 ---
-status: calibration done
+status: own-voice gate done
 files:
   - imports/client/audio/micTap.ts
   - imports/client/hooks/useCallState.ts
@@ -20,7 +20,9 @@ files:
   - imports/client/components/VoiceDingwordsNudge.tsx
   - imports/client/components/ReadingCheck.tsx
   - imports/client/voice/readingScript.ts
-updated: 2026-12-09T11:00:00Z
+  - imports/client/voice/speakerScore.ts
+  - imports/client/voice/transcriber.worker.ts
+updated: 2026-12-09T14:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -528,6 +530,46 @@ from the profile. The gate itself stays a separate switch.
   including people who never transcribe.
 
 ### Own-voice gate (optional)
+
+Done 2026-12-09, in one commit. The spike's measurements are in
+voice-dingwords-spike/notes.md. What was built, and where it differs from
+the plan below:
+
+- **The model.** WeSpeaker's CAM++ (29 MB, from sherpa-onnx), chosen over
+  ResNet34 on cost.
+  - In browser WASM it takes about 195 ms per 3 s of speech, against
+    451 ms for ResNet34, with similar accuracy once scores are
+    normalised.
+  - It runs on ONNX Runtime's own bundle in the transcriber worker,
+    beside transformers.js, sharing the same wasm.
+  - The filterbank is ported to TypeScript (`fbank.ts`) and matches
+    kaldi-native-fbank to float rounding.
+- **One threshold for everyone.** Scores are AS-normalised against a
+  cohort of 185 embeddings from 20 LibriSpeech speakers
+  (`private/voice/cohort-campp-v1.f32`, CC BY 4.0). In the spike that
+  gave a pooled 0.3% equal error rate at 3.3. The app uses 3.0, a little
+  lenient.
+  - The voiceprint stores its own cohort statistics.
+  - Utterances under 1.5 s pass ungated.
+- **Enrolment** is its own short reading of a neutral passage (“Record
+  a voice sample” on the profile), apart from the dingword readings. It
+  needs at least four 1.5 s windows of speech. There's no room-tone
+  recording: the cohort normalisation does that job.
+- **Storage.** The voiceprint is kept in localStorage
+  (`voiceDingwords.voiceprint`), tied to the model version, with a
+  per-device “Skip speech that isn't my voice” switch, “Record it
+  again” and “Delete voice sample”.
+- **At runtime** the worker drops an utterance that scores below the
+  threshold before whisper sees it, which also saves its transcription.
+- **The model files** are three more pinned files under prefix v2: the
+  ORT bundle, the model, and the cohort, which the install job reads
+  from `private/`. Admins install again after upgrading.
+- **Checked in the app:**
+  - enrolment from the profile, with the switch appearing
+  - a gated speaker's own voice still dinging a teammate (in 9 s)
+  - in the worker test, JFK enrolled, his 1962 speech kept and FDR
+    dropped
+
 
 This only transcribes the enrolled speaker, so it drops housemates, the TV,
 and teammates in the same room. A teammate in the same room would otherwise

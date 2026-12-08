@@ -1,5 +1,7 @@
 // Messages between the page and the transcriber worker
 
+import type { Voiceprint } from "./speakerScore";
+
 export type TranscriberRequest =
   | { type: "load"; baseUrl: string }
   | {
@@ -9,11 +11,23 @@ export type TranscriberRequest =
       // silences), so a backlog costs about as much as one utterance
       utterances: Float32Array[];
       vocabulary: string[];
-    };
+      // With one, utterances that aren't this speaker are dropped first
+      voiceprint?: Voiceprint;
+    }
+  // Makes a voiceprint from 16 kHz recordings of one speaker
+  | { type: "enrol"; id: number; recordings: Float32Array[] };
 
 export type TranscriberResponse =
   | { type: "loaded"; loadMs: number }
-  | { type: "result"; id: number; text: string; ms: number }
+  | {
+      type: "result";
+      id: number;
+      text: string;
+      ms: number;
+      // Utterances the own-voice gate dropped as someone else
+      dropped: number;
+    }
+  | { type: "enrolled"; id: number; voiceprint: Voiceprint }
   | { type: "error"; id?: number; message: string };
 
 export const TRANSCRIBER_SAMPLE_RATE = 16000;

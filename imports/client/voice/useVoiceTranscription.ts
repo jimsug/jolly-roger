@@ -20,6 +20,7 @@ import Transcriber from "./Transcriber";
 import UtteranceChunker from "./UtteranceChunker";
 import type { PressureState, SchedulerState } from "./VoiceScheduler";
 import VoiceScheduler from "./VoiceScheduler";
+import { gateVoiceprint } from "./voiceprint";
 
 // What the speaker's badge shows. "unavailable" covers everything that keeps
 // it from starting (not opted in, the hunt or a kill switch says no, this
@@ -127,7 +128,11 @@ export default function useVoiceTranscription({
 
         scheduler = new VoiceScheduler({
           transcribe: (utterances) =>
-            transcriber.transcribe(utterances, vocabulary.current.words),
+            transcriber.transcribe(
+              utterances,
+              vocabulary.current.words,
+              gateVoiceprint(),
+            ),
           report: (windows) =>
             reportCallSpeech.callPromise({ huntId, puzzleId, windows }),
           vocabulary: () => [

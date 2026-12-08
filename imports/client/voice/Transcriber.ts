@@ -1,3 +1,4 @@
+import type { Voiceprint } from "./speakerScore";
 import type {
   TranscriberRequest,
   TranscriberResponse,
@@ -14,7 +15,15 @@ export default class Transcriber {
   private pending = new Map<
     number,
     {
-      resolve: (result: { text: string; ms: number }) => void;
+      resolve: (result: { text: string; ms: number; dropped: number }) => void;
+      reject: (error: Error) => void;
+    }
+  >();
+
+  private enrolling = new Map<
+    number,
+    {
+      resolve: (voiceprint: Voiceprint) => void;
       reject: (error: Error) => void;
     }
   >();
@@ -58,6 +67,10 @@ export default class Transcriber {
         this.pending.get(response.id)?.resolve(response);
         this.pending.delete(response.id);
         break;
+      case "enrolled":
+        this.enrolling.get(response.id)?.resolve(response.voiceprint);
+        this.enrolling.delete(response.id);
+        break;
       case "error": {
         const error = new Error(response.message);
         if (response.id === undefined) {
@@ -66,6 +79,8 @@ export default class Transcriber {
         } else {
           this.pending.get(response.id)?.reject(error);
           this.pending.delete(response.id);
+          this.enrolling.get(response.id)?.reject(error);
+          this.enrolling.delete(response.id);
         }
         break;
       }
@@ -79,6 +94,8 @@ export default class Transcriber {
     this.loading = undefined;
     this.pending.forEach(({ reject }) => reject(error));
     this.pending.clear();
+    this.enrolling.forEach(({ reject }) => reject(error));
+    this.enrolling.clear();
   }
 
   // Loads the model from baseUrl (see voiceModelLocation); resolves with how
@@ -92,16 +109,38 @@ export default class Transcriber {
 
   // Transcribes 16 kHz mono utterances as one input. The buffers move to
   // the worker, so the caller mustn't use them afterwards.
+  // With a voiceprint, utterances that aren't that speaker are dropped
+  // first (and counted in dropped)
   transcribe(
     utterances: Float32Array[],
     vocabulary: string[],
-  ): Promise<{ text: string; ms: number }> {
+    voiceprint?: Voiceprint,
+  ): Promise<{ text: string; ms: number; dropped: number }> {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
       this.send(
-        { type: "transcribe", id, utterances, vocabulary },
+        {
+          type: "transcribe",
+          id,
+          utterances,
+          vocabulary,
+          ...(voiceprint ? { voiceprint } : {}),
+        },
         utterances.map((u) => u.buffer),
+      );
+    });
+  }
+
+  // A voiceprint from recordings of the speaker (16 kHz), after load. The
+  // buffers move to the worker.
+  enrol(recordings: Float32Array[]): Promise<Voiceprint> {
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      this.enrolling.set(id, { resolve, reject });
+      this.send(
+        { type: "enrol", id, recordings },
+        recordings.map((r) => r.buffer),
       );
     });
   }

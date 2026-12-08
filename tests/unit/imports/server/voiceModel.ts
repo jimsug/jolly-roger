@@ -102,7 +102,7 @@ describe("voice model", function () {
       for (const file of VOICE_MODEL_FILES) {
         assert.match(file.sha256, /^[0-9a-f]{64}$/, file.path);
         assert.isAbove(file.bytes, 0, file.path);
-        assert.match(file.source, /^https:\/\//, file.path);
+        assert.match(file.source, /^(https:\/\/|private:)/, file.path);
       }
     });
   });

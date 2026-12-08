@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import {
   HeadObjectCommand,
   PutObjectCommand,
@@ -15,6 +16,11 @@ import defineJob from "./framework/defineJob";
 import PermanentJobError from "./framework/PermanentJobError";
 
 async function fetchBytes(url: string, signal?: AbortSignal) {
+  if (url.startsWith("private:")) {
+    const file = Assets.absoluteFilePath(url.slice("private:".length));
+    if (!file) throw new Error(`No private asset ${url}`);
+    return new Uint8Array(await readFile(file));
+  }
   const response = await fetch(url, { signal });
   if (!response.ok) {
     throw new Error(`Fetching ${url} failed: ${response.status}`);
