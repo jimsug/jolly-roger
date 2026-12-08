@@ -9,7 +9,8 @@ files:
   - imports/lib/models/mediasoup/Peers.ts
   - imports/server/findDingwordRecipients.ts
   - imports/server/hooks/ChatNotificationHooks.ts
-updated: 2026-12-08T07:00:00Z
+  - imports/server/hooks/TagNotificationHooks.ts
+updated: 2026-12-08T08:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -176,14 +177,13 @@ floor. What's left for the spike:
 
 ## Phase 1: prep refactors
 
-Done 2026-12-08. None of these change behaviour. There's one commit
-each.
+Done 2026-12-08, one commit each. Only the tag-ding change alters
+behaviour.
 
 - **`findDingwordRecipients`** (`imports/server/findDingwordRecipients.ts`).
   The per-user loop from `ChatNotificationHooks` moves here, ready for
-  voice. Tag dings still have their own loop and ignore
-  `suppressedDingwords`. Moving them onto this helper would fix that, but
-  it changes behaviour, so it's left for a decision.
+  voice. Tag dings use it too, so they now respect per-puzzle mutes. That's
+  the one behaviour change in this phase, and it was decided on purpose.
 - **Mic tap** (`imports/client/audio/micTap.ts`). The local stream and
   the call's AudioContext, only while in a call. `ChatPeople` uses it.
   `useSpeakingPeers` stays on `useCallState`'s own state, which it lives
