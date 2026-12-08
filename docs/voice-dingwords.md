@@ -10,6 +10,7 @@ files:
   - imports/server/findDingwordRecipients.ts
   - imports/server/hooks/ChatNotificationHooks.ts
   - imports/server/hooks/TagNotificationHooks.ts
+  - imports/lib/models/PuzzleNotifications.ts
   - imports/server/methods/reportCallSpeech.ts
   - imports/server/publications/voiceDingwordVocabulary.ts
   - imports/server/voiceDingwordsAllowed.ts
@@ -792,6 +793,9 @@ Done after the phases above, 2026-12-09:
 - **×N on repeat voice dings.** A ding that folds into the last one from
   the same speaker within two minutes counts up (`count` on the row), and
   the toast shows ×N.
+- **Muting from tag dings.** Tag dings now record which of the user's
+  words matched, and their toast has the same mute menu as a chat ding
+  (all dingwords, or one word, for that puzzle). Muting dismisses it.
 
 ## Decided
 

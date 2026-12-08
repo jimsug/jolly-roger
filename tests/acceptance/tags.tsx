@@ -889,6 +889,11 @@ if (Meteor.isClient) {
         assert.equal(notification.puzzle, puzzleIds[0]);
         assert.equal(notification.hunt, huntId);
         assert.include(notification.content, "group:events");
+        assert.deepEqual(
+          notification.dingwords,
+          ["events"],
+          "The matched words come along, for the toast's mute menu",
+        );
         assert.isDefined(
           await Puzzles.findOneAsync(puzzleIds[0]),
           "The puzzle is published alongside the notification",

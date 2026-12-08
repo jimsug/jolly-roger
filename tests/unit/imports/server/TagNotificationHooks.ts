@@ -104,6 +104,7 @@ describe("TagNotificationHooks", function () {
     assert.equal(notification.hunt, huntId);
     assert.equal(notification.puzzle, puzzleId);
     assert.equal(notification.background, "secondary");
+    assert.deepEqual(notification.dingwords, ["EVENTS"]);
     assert.include(notification.content, "Opening Ceremony");
     assert.include(notification.content, "group:events");
     assert.notInclude(

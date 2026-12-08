@@ -51,13 +51,14 @@ const TagNotificationHooks: Hookset = {
       normalizedText,
       exclude: [addingUserId],
     });
-    for (const userId of recipients.keys()) {
+    for (const [userId, dingwords] of recipients) {
       await PuzzleNotifications.insertAsync({
         user: userId,
         hunt: puzzle.hunt,
         puzzle: puzzleId,
         content,
         background: "secondary",
+        dingwords,
       });
     }
   },
