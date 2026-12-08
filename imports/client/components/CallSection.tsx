@@ -44,6 +44,7 @@ import {
 import {
   SelfTranscribingBadge,
   selfVoiceLine,
+  selfVoiceTopUpLine,
 } from "./VoiceTranscriptionBadge";
 
 const CallStateIcon = styled.span`
@@ -174,6 +175,9 @@ const SelfBox = ({
           )}
           {voice && selfVoiceLine(voice.status, t) && (
             <div>{selfVoiceLine(voice.status, t)}</div>
+          )}
+          {voice && selfVoiceTopUpLine(voice.newWords, t) && (
+            <div>{selfVoiceTopUpLine(voice.newWords, t)}</div>
           )}
         </Tooltip>
       }

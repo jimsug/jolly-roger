@@ -1,5 +1,5 @@
 ---
-status: own-voice gate done
+status: follow-ups done
 files:
   - imports/client/audio/micTap.ts
   - imports/client/hooks/useCallState.ts
@@ -27,7 +27,7 @@ files:
   - imports/client/voice/webSpeechSession.ts
   - imports/client/voice/capability.ts
   - imports/client/voice/speechWindows.ts
-updated: 2026-12-09T21:00:00Z
+updated: 2026-12-09T22:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -796,6 +796,14 @@ Done after the phases above, 2026-12-09:
 - **Muting from tag dings.** Tag dings now record which of the user's
   words matched, and their toast has the same mute menu as a chat ding
   (all dingwords, or one word, for that puzzle). Muting dismisses it.
+- **Reading top-up.** Once someone has done a reading, the tooltip on
+  their own call badge says how many teammate dingwords are new since,
+  and to read them from the profile after the call (reading during one
+  would go out over it). Only on whisper, which readings calibrate.
+
+Not done, waiting on upstream: converting the voice methods to
+`evan/zod-methods` (their arg schemas are already `z.strictObject`), and
+putting voice rows into `evan/dingwords-digest`'s grouped view.
 
 ## Decided
 

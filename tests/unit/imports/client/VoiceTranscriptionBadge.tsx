@@ -1,9 +1,13 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { assert } from "chai";
 import { ThemeProvider } from "styled-components";
-import { SelfTranscribingBadge } from "../../../../imports/client/components/VoiceTranscriptionBadge";
+import {
+  SelfTranscribingBadge,
+  selfVoiceTopUpLine,
+} from "../../../../imports/client/components/VoiceTranscriptionBadge";
 import { lightTheme } from "../../../../imports/client/theme";
 import type { VoiceTranscriptionStatus } from "../../../../imports/client/voice/useVoiceTranscription";
+import { countNewWords } from "../../../../imports/client/voice/useVoiceTranscription";
 
 describe("SelfTranscribingBadge", function () {
   afterEach(function () {
@@ -40,5 +44,35 @@ describe("SelfTranscribingBadge", function () {
     renderBadge("paused-busy");
     assert.isNotNull(document.querySelector("svg"));
     assert.isNull(screen.queryByRole("button"));
+  });
+});
+
+describe("calibration top-up", function () {
+  const whisper = () => "whisper";
+
+  it("counts teammates' words not yet read, once there's been a reading", function () {
+    assert.equal(
+      countNewWords(["Semaphore", "flag", "Vigenère"], ["semaphore"], whisper),
+      2,
+    );
+    assert.equal(countNewWords(["semaphore"], ["semaphore"], whisper), 0);
+  });
+
+  it("leaves people who never did a reading, or aren't on whisper, alone", function () {
+    assert.equal(countNewWords(["flag"], [], whisper), 0);
+    assert.equal(
+      countNewWords(["flag"], ["semaphore"], () => "webspeech"),
+      0,
+    );
+  });
+
+  it("says so in the badge's tooltip only when there are some", function () {
+    const t = ((_key: string, fallback: string, values?: object) =>
+      fallback.replace(
+        "{{count}}",
+        String((values as { count: number })?.count),
+      )) as unknown as Parameters<typeof selfVoiceTopUpLine>[1];
+    assert.isUndefined(selfVoiceTopUpLine(0, t));
+    assert.include(selfVoiceTopUpLine(3, t), ": 3.");
   });
 });

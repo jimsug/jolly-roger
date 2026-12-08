@@ -93,6 +93,19 @@ export function selfVoiceLine(
   }
 }
 
+// The nudge to read teammates' newer dingwords, for the same tooltip
+export function selfVoiceTopUpLine(
+  newWords: number,
+  t: TFunction,
+): string | undefined {
+  if (newWords === 0) return undefined;
+  return t(
+    "audio.voice.topUp",
+    "Teammate dingwords new since your reading: {{count}}. Read them from your profile after the call so they're heard right.",
+    { count: newWords },
+  );
+}
+
 // The badge on your own face: shows the state, and pauses or resumes for
 // this call
 export const SelfTranscribingBadge = ({

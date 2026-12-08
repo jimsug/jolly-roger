@@ -1,7 +1,8 @@
 import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Flags from "../../Flags";
+import { foldDingwordText } from "../../lib/dingwordLogic";
 import Hunts from "../../lib/models/Hunts";
 import voiceDingwordVocabulary from "../../lib/publications/voiceDingwordVocabulary";
 import reportCallSpeech from "../../methods/reportCallSpeech";
@@ -39,6 +40,9 @@ export type VoiceTranscriptionStatus =
 
 export type VoiceTranscriptionControls = {
   status: VoiceTranscriptionStatus;
+  // Teammates' dingwords this speaker hasn't read yet, once they've done a
+  // reading: worth topping up after the call
+  newWords: number;
   pauseForCall: () => void;
   resume: () => void;
 };
@@ -282,7 +286,14 @@ export default function useVoiceTranscription({
   else if (running === "paused") status = "paused-busy";
   else if (running === "off") status = "off-busy";
   else status = running;
-  return { status, pauseForCall, resume };
+  const newWords = useMemo(
+    () =>
+      status === "listening"
+        ? countNewWords(words, storedCalibration().calibrated, voiceEngine)
+        : 0,
+    [status, words],
+  );
+  return { status, newWords, pauseForCall, resume };
 }
 
 // The speaker's rewrites, as they are now
@@ -314,4 +325,19 @@ async function watchBattery(): Promise<{
       battery?.addEventListener("chargingchange", fn);
     },
   };
+}
+
+// How many of the words haven't been read in a reading, counted only for
+// someone who has done one (else it's the profile's job to suggest it) and
+// is on whisper, which readings calibrate
+export function countNewWords(
+  words: string[],
+  calibrated: string[],
+  engine: (gated: boolean) => string | undefined,
+): number {
+  if (calibrated.length === 0 || engine(!!gateVoiceprint()) !== "whisper") {
+    return 0;
+  }
+  const done = new Set(calibrated);
+  return new Set(words.map(foldDingwordText).filter((w) => !done.has(w))).size;
 }
