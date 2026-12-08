@@ -1,0 +1,501 @@
+---
+status: proposed
+files:
+  - imports/client/hooks/useCallState.ts
+  - imports/client/hooks/useSpeakingPeers.ts
+  - imports/lib/dingwordLogic.ts
+  - imports/lib/models/ChatNotifications.ts
+  - imports/lib/models/mediasoup/Peers.ts
+  - imports/server/hooks/ChatNotificationHooks.ts
+updated: 2026-12-08
+---
+
+# Voice dingwords (plan)
+
+Dingwords fire on chat messages and tags. This extends them to calls: if
+someone says one of your dingwords in a puzzle's call, you get a
+notification naming the speaker and the puzzle, with a short snippet around
+the word.
+
+Transcription is opportunistic. It runs in the speaker's browser, on devices
+that can afford it, and backs off quietly when they can't. It's best effort,
+never a guarantee, and never at the expense of call audio. It's opt-in on
+both sides, and the full transcript never leaves the speaker's machine.
+
+## Shape
+
+```
+speaker's browser (opted in, capable device)        server
+  mic MediaStream (muting already disables the track)
+   -> mic tap on the call's AudioContext
+   -> chunker (AudioWorklet, 16 kHz, cut on silence)
+   -> transcriber worker (whisper, or on-device Web Speech)
+   -> optional own-voice gate (enrolled voiceprint, local only)
+   -> local prefilter against the vocabulary
+   -> ~20-word window around each hit --------->  reportCallSpeech
+                                                    check: live, unmuted,
+                                                    transcribing peer; opt-ins;
+                                                    hunt switch; flag; rate limit
+                                                    real matching on the window
+                                                    (suppression, skip in-call)
+                                                    dedupe, ChatNotification
+                                                    with reason "voice"
+recipient: toast (or digest row), plus an OS notification if the tab is hidden
+```
+
+The speaker transcribes their own mic, so each utterance is transcribed
+once, from clean audio, and the load spreads out by itself. It also settles
+consent: only people who turned on "transcribe my voice" are ever
+transcribed. Their device matches against the vocabulary first and sends
+only short windows around candidate hits. The server re-runs the real
+matching on each window, so a client can't invent a ding that the words
+don't support.
+
+Rejected alternatives:
+
+- **The listener transcribes.** Every listener transcribes every speaker,
+  and it only works while you're in the call, when you'd mostly hear the
+  word anyway.
+- **Server-side whisper.** mediasoup has every producer, so a PlainTransport
+  into faster-whisper works, but it puts all the load in one place and wants
+  a GPU. It stays a possible fallback.
+
+## What's already there
+
+- Each peer's audio is a separate stream (`useCallState.ts`), so we already
+  know who's speaking.
+- Muting sets `track.enabled = false` on the shared mic track, so anything
+  tapping it gets silence while muted.
+- `useSpeakingPeers.ts` measures stream levels on the call's AudioContext;
+  the chunker uses the same threshold.
+- `dingwordsMatchingMessage` in `dingwordLogic.ts` takes normalised text, so
+  a window goes through it unchanged, and so do per-puzzle mutes
+  (`suppressedDingwords`).
+- `ChatNotifications` has a `reason` enum (`boardComment` today). A voice
+  ding is one of these with `reason: "voice"`.
+- `Peers` (`call` is the puzzle id) tells the server who is live and
+  unmuted. `boardCommentAudience.ts` already queries a puzzle's callers.
+- `raiseFindMeNotification` in `browserCall.ts` is the pattern for OS
+  notifications.
+
+## Upstream branches to keep in step with
+
+The fork's dingword code has diverged a long way from upstream, so this is
+fork-only, but it's shaped to match these open branches:
+
+- **`evan/zod-methods`.** New methods define their arguments as exported
+  `z.strictObject` schemas and `parse` them in `validate()`, so converting
+  them later is one line each.
+- **`evan/tailwind-gradual`.** It rewrites `OwnProfilePage` and deletes
+  `AudioConfig`. Voice settings live in their own component, mounted with
+  one line. We do its `PREFERRED_AUDIO_DEVICE_STORAGE_KEY` move into
+  `getAudioStream.ts` ourselves.
+- **`evan/dingwords-digest`.** Voice rows are ordinary dingword rows with a
+  `reason`, so they group into the digest. Their body is a small component
+  the digest row can reuse.
+- **`evan/attention-tracking`.** Later, "skip recipients in the call" could
+  become "skip recipients looking at the puzzle".
+
+## Phase 0: spike
+
+Accuracy on puzzle vocabulary is the thing most likely to sink this, so
+measure it first.
+
+Use the existing demos before writing anything:
+
+- Xenova's realtime-whisper-webgpu.
+- The whisper.cpp WASM demos.
+- A devtools check of Web Speech with `processLocally`.
+
+If they look promising, write a harness that replays recorded hunt chatter
+(recorded with everyone's OK), with and without the vocabulary prompt.
+
+Go/no-go:
+
+- At least 70% of spoken dingwords caught with the prompt, without a flood
+  of false matches.
+- Keeps up on weak hardware: on a 4x CPU-throttled run, most utterances
+  are transcribed within 10 s of being spoken. A late ding is fine,
+  because the recipient isn't in the call.
+- No call stutter on the weakest laptop we can find.
+
+Also check:
+
+- Whether Web Speech takes our `MediaStreamTrack`.
+- Whether transformers.js passes the ES2022 syntax check. If it doesn't,
+  load it as a prebuilt asset.
+- Whether rspack emits worker chunks.
+- For the voiceprint gate, the equal error rate with two people talking in
+  one room and call audio leaking from speakers, and the CPU it costs on top
+  of whisper.
+
+There's no COOP/COEP, so WASM runs single-threaded.
+
+### Results so far (2026-12-08)
+
+One take of the reading script, on a phone mic, read by one speaker.
+
+- **Accuracy.** whisper `tiny.en` with the vocabulary prompt caught 76% of
+  the spoken dingwords, against 45% without the prompt and 60% for Google
+  Recorder. It invented no vocabulary words, and the only extra hits were
+  misheard compounds ("chess bullet" for "chessboard").
+- **Browser speed.** In Chromium on single-threaded WASM, tiny took a
+  median 1.4 s per utterance (2.2 s worst case) and a 42 MB download.
+  `base.en` was no more accurate and took twice as long.
+- **Weak hardware.** Replaying the recording in real time with Chromium's
+  CPU throttling:
+  - At 2x, tiny kept up: 3 s median from the end of speech to text.
+  - At 4x, one utterance at a time fell behind: 14.5 s median, and 44 of
+    58 utterances took more than 10 s.
+  - Batching whatever had queued into one input (up to 30 s) brought that
+    back to 7 s median, with 4 over 10 s and no change in accuracy.
+  - Whisper pads every input to 30 s, so batching is nearly free.
+- **Looser matching doesn't pay.** Edit distance, m/n-style confusion
+  classes and Double Metaphone each gained at most one hit, for 3 to 19
+  false ones. They also make ordinary words ding: "pray" for Priya,
+  "monogram" for nonogram, "Janes" for James. Misheard words get
+  per-dingword aliases instead. Aliases are for matching only; they never
+  go in the prompt, which would only pull whisper towards the wrong
+  spelling.
+
+So tiny is the default everywhere, with batching under load. We skip a
+GPU test, because WebGPU can only help and the plan is built on the CPU
+floor. What's left for the spike:
+
+- The weakest real laptop available, in a live call, with heavy sheets open
+  in other tabs. That's the realistic worst case. Look for:
+  - Sheets lag
+  - heat and fan noise
+  - call crackle
+  - discarded tabs
+  - whether the degradation steps kick in before anyone notices
+- A second person talking near the mic, which is the case the own-voice
+  gate is for.
+
+## Phase 1: prep refactors
+
+These change no behaviour and each is its own PR.
+
+- **`findDingwordRecipients`.** Pull the per-user loop out of
+  `ChatNotificationHooks` and use it for chat, tags and voice. Tag dings
+  currently ignore `suppressedDingwords`; this would fix that, if wanted.
+- **Mic tap.** `useCallState` exposes `{ audioContext, localStream }` while
+  in a call, and `useSpeakingPeers` moves onto it. Close the AudioContext on
+  leave. Right now one leaks per join.
+- **Device-preference key.** Move `PREFERRED_AUDIO_DEVICE_STORAGE_KEY` into
+  `getAudioStream.ts`.
+- **Voice reason.** Add `"voice"` to `ChatNotifications.reason`, and branch
+  `NotificationCenter` on reason into leaf components.
+
+## Phase 2: server
+
+- **User settings.** All unset means off.
+  - `voiceTranscription`: transcribe my voice.
+  - `voiceDingwords`: send me dings from calls.
+  - `voiceTranscriptionNudgeDismissed`
+  - They're own-only in the publish fields, the enrolment path rejects them,
+    and `mergeUsers` sets each only when the target doesn't have it.
+- **Hunt switch.** `allowVoiceDingwords`, off by default.
+- **Kill switch.** `disable.voice_dingwords`, checked in the method, the
+  publication and the client.
+- **`Peers.transcribing`.** Set by an owner-only
+  `mediasoupSetPeerTranscribing`, so everyone in the call can see who is
+  being transcribed. It's per tab, because device capability is per device.
+- **`voiceDingwordVocabulary(hunt)`.** The deduplicated dingwords of members
+  with `voiceDingwords` on, with no names or ids attached. It's only sent to
+  members with `voiceTranscription` on, while the hunt switch is on.
+- **`reportCallSpeech({ huntId, puzzleId, windows })`.**
+  - At most 4 windows of 40 words each.
+  - Rate limited with `DDPRateLimiter`.
+  - Requires a live `Peers` row that is unmuted, undeafened and
+    transcribing.
+  - Excludes the speaker and anyone in the call.
+  - Dedupes on recipient, speaker, puzzle and word over 2 minutes, by
+    updating the existing row.
+  - Arguments are never logged: they're redacted in Bugsnag and dropped from
+    the client breadcrumb.
+
+## Phase 3: client
+
+Everything is lazy: nothing loads unless the user has opted in.
+
+- **Capability.**
+  - A silent pre-screen (see below).
+  - A benchmark on click: a bundled 10 s clip, passing on a real-time factor
+    under 0.3 with the known words coming out.
+  - The result is cached per device, browser version and backend.
+- **Chunker.** An AudioWorklet resamples to 16 kHz. It ends an utterance
+  after 600 ms of silence, caps it at 15 s, and stops while muted.
+  - It runs on the same audio thread as the call, so it stays trivial: it
+    copies samples and sums levels, and nothing else. It posts finished
+    utterances to the worker.
+  - Whisper never runs on the page's main thread. The spike's bench did,
+    and on a real page that would freeze chat input for a second or more
+    per utterance.
+- **Transcriber worker.**
+  - Whisper: `tiny.en` (q8) on every backend, using WebGPU where available.
+    Model files come from our own asset bucket.
+  - Adaptive batching. When the worker is free, it takes the next
+    utterance. When it's behind, it takes everything queued, up to 30 s,
+    joined with short gaps, as one input.
+  - Web Speech: only with `processLocally`.
+  - The vocabulary goes in as the initial prompt, about 224 tokens at most.
+    If it's longer, prefer the rare and long words.
+- **Prefilter.** Open-match the vocabulary and aliases against each
+  transcript, cut ±10-word windows around the hits, send them, and drop the
+  transcript.
+  - Matching folds accents, apostrophes and spaces inside a dingword, on
+    both client and server: "pig pen" matches pigpen, "Vigenere" matches
+    Vigenère.
+  - The folding lives in `dingwordLogic.ts`, so voice and chat can't
+    disagree.
+- **Aliases.** There are two kinds, both found by reading dingwords aloud
+  (see "Calibration" below). Neither goes in the vocabulary prompt.
+  - **Speaker rewrites** handle how my voice gets misheard.
+    - Stored on my device only, next to the voiceprint, as a map like
+      "shavon" to siobhan.
+    - Applied to my transcripts before the prefilter, so the window sent
+      already says "siobhan".
+    - The server's check stays strict, and it doesn't learn anything about
+      how anyone sounds.
+    - This is the main fix. Whisper copes with accents on ordinary words.
+      What breaks is rare words and names, where it falls back to the
+      nearest common phrase. Those mistakes depend on the speaker as well
+      as the word.
+    - Open: they depend on the speaker more than the mic, so they could
+      sync as an own-only user field. They hold spellings, not anything
+      biometric. They stay local until we decide that's fine.
+  - **Owner aliases** handle how my word gets misheard in general.
+    - "Also match" spellings on a dingword (Siobhan: shavon, shivawn), set
+      on the profile next to it.
+    - The server checks them like the dingword itself.
+    - They cover speakers who haven't calibrated.
+- **Graceful degradation.** Puzzle work matters more than dings, so the
+  transcriber is always the first thing to give way.
+  - **Symptoms to avoid,** in the order people notice them:
+    - sluggish Sheets and puzzle tabs
+    - heat, fan noise (which the mic also picks up) and battery drain
+    - call crackle on the weakest machines
+    - other tabs being discarded for memory
+  - **Signals.** We can't see other tabs directly, so watch the device:
+    - The Compute Pressure API (`PressureObserver`, Chromium). It reports
+      whole-system CPU and thermal pressure, so it reacts to a heavy sheet
+      in another tab. `serious` or `critical` counts as busy.
+    - Our own speed. If whisper's median time per utterance over the last
+      few runs rises above twice the device's benchmark, something else is
+      competing. That counts as busy even before a queue builds, and it
+      works where Compute Pressure doesn't exist.
+    - The queue: more than 3 utterances waiting after batching.
+  - **Steps, one at a time while busy:**
+    1. Batch whatever has queued, up to 30 s, as one input.
+    2. Drop utterances older than 30 s. A late ding is fine, because the
+       recipient isn't in the call.
+    3. Pause, then try again. The pauses grow each time within a call:
+       1 minute, then 2, then 4.
+    4. Off for the rest of the call after a third pause. Terminate the
+       worker, since WASM memory only comes back that way.
+  - **Recovery.** Pause quickly and resume cautiously. Resume only after
+    the pause has run out and the signals have been calm for 30 s. Start
+    back at step 1. A new call starts fresh.
+  - **Always pause** while hidden on mobile and when the battery is low.
+    Never download the model when `navigator.connection.saveData` is on.
+  - **Quiet.**
+    - The badge changes ("Paused, device busy"; "Off for this call,
+      device busy").
+    - No toasts, modals or nagging, and the speaker's work is never
+      interrupted.
+  - **Failure is for real trouble only.** The device is marked failed
+    (until the benchmark is rerun) only for:
+    - worker crashes or out-of-memory errors
+    - reaching step 4 in two calls in a row
+
+    One heavy Sheets session is an ordinary busy period, not a failure.
+  - **Copy says best effort.** The profile text and the nudge describe it
+    as running when the device has room, so some things said in calls won't
+    produce a ding. A missed ding is then expected, not a broken promise.
+- **Memory.** There's no web API for free system memory, and the
+  footprint is real.
+  - **Floor.** `deviceMemory` of 8 on every backend, which is the most
+    Chrome reports. 8 GB can't be told apart from 64 GB, so there's no
+    higher floor to ask for. WebGPU doesn't exempt a device: integrated
+    GPUs share system RAM.
+  - **Footprint.** Load tiny with q8 weights and ONNX Runtime's CPU memory
+    arena off (`enableCpuMemArena: false`, `enableMemPattern: false`).
+    - In the spike that peaked at 651 MB for the renderer, against 759 MB
+      with defaults and 144 MB for an empty page. That's about 450 MB for
+      the transcriber, at the same speed.
+    - A q4 decoder was worse (1.35 GB peak) and slower.
+  - **Release.** Terminate the worker when transcription stops: the end of
+    the call, step 4, or the setting turned off.
+  - **What the browser does with the rest.** Chrome protects tabs playing
+    audio or in a WebRTC call from being discarded, so the call tab
+    survives. Memory pressure lands on inactive tabs instead, which means
+    Sheets tabs reloading when someone switches back.
+    - We can't detect that from our page, so we rely on the floor and the
+      footprint.
+    - The real-call test checks for it, with heavy sheets open alongside,
+      by watching `chrome://discards`.
+
+### Calibration (optional)
+
+One reading session, offered after the device benchmark passes, and again
+from the profile. The gate itself stays a separate switch.
+
+- **The script.**
+  - **A neutral passage.** It gives the voiceprint varied, natural speech
+    and acts as a control (see below).
+  - **Carrier sentences.** Built from up to 15 words of the hunt's
+    vocabulary, using simple templates: "has anyone finished the ___
+    puzzle", "I think it's a ___ with the title as the key".
+  - **Each word is read at least twice,** in different sentences.
+  - **Which words.** Names and rare or long words go first, since those get
+    misheard most. Words already calibrated are skipped.
+  - **Sentences, not a list.** The voiceprint needs natural speech, and
+    whisper's mistakes in a sentence are the ones it makes live. People
+    read bare lists in a flat, careful voice nobody uses on a call.
+- **What it does with the reading.**
+  - Each sentence is transcribed with the normal pipeline, prompt
+    included. The point is to learn what it still gets wrong with the
+    prompt, which is what's left over in a real call.
+  - A rewrite is only offered when the same mistake happens on both
+    readings.
+  - It's rejected if the misheard form turned up in the neutral passage,
+    or is an ordinary dictionary word ("monogram" for nonogram). Those
+    would ding on real speech. Instead the user is told the word can't be
+    matched reliably for them.
+  - Every vocabulary word that doesn't come out is shown with what whisper
+    heard instead.
+  - One tap turns that into a speaker rewrite. A dingword the user owns
+    can become an owner alias instead.
+  - Words that came out right need nothing.
+- **Storage.** The audio is discarded. The voiceprint centroid and the
+  rewrite map stay in IndexedDB on the device, and both can be deleted.
+  - The voiceprint depends on the mic, so it's per device no matter what.
+  - The rewrites mostly depend on the speaker (see the open question
+    under Aliases).
+- **Keeping it current.** When the hunt's vocabulary gains words this
+  device hasn't been calibrated on, the speaker's badge offers "3 new
+  dingwords, read them?". It's a short top-up, never blocking.
+- **For dingword owners.** The same check, without the voiceprint, sits
+  next to the dingwords field on the profile. You read your own dingwords
+  and add owner aliases for whatever doesn't come out. Anyone can use it,
+  including people who never transcribe.
+
+### Own-voice gate (optional)
+
+This only transcribes the enrolled speaker, so it drops housemates, the TV,
+and teammates in the same room. A teammate in the same room would otherwise
+be reported twice and pinned on the wrong person.
+
+- **What it does.** It's speaker verification, not separation.
+- **Enrolment.** This is part of calibration (below): about 20 s of
+  reading, plus 5 s of room tone.
+- **The model.** A small speaker-embedding model (ECAPA-TDNN or a WeSpeaker
+  ResNet on onnxruntime-web) turns the enrolment into a centroid. The
+  enrolment audio is thrown away afterwards.
+- **At runtime.** Each ~1.5 s span of an utterance is embedded and compared
+  with the centroid. Spans that aren't the speaker are dropped before
+  transcription, or their words are dropped using whisper word timestamps.
+- **Storage.** The centroid is biometric data. It stays in IndexedDB on that
+  device, is never sent anywhere, and can be deleted or re-enrolled from the
+  profile.
+- **Not doing.** True target-speaker extraction (pulling one voice out of
+  overlapping speech, VoiceFilter style). There's no browser-ready model
+  worth trusting, and it would stack heavy inference on top of whisper.
+  Revisit if the spike shows overlap is the main source of false dings.
+
+## Phase 4: UX
+
+### Speaker
+
+- **Profile settings.** Two toggles:
+  - Transcribe my voice. Only offered if the pre-screen passes, with a
+    "Check this device" button.
+  - Send me dings from calls. Offered to everyone.
+
+  Also there: voiceprint enrol and delete, and a line on what is kept.
+- **In the call.** A captions badge on your own avatar shows the state:
+  listening, paused because the device is busy, paused by you, or loading.
+  Clicking it pauses transcription for this call. The first time, a popover
+  explains it.
+
+### Enable nudge
+
+- **The pre-screen.** Opt-in stays opt-in, but capable devices get asked.
+  A silent pre-screen runs once per device:
+  - a WebGPU adapter, or enough cores and memory, or Web Speech reporting
+    on-device en-US
+  - Memory matters as much as cores: see "Memory" under Phase 3.
+    `deviceMemory` must be 8, the most Chrome reports, whatever the
+    backend.
+
+  It asks for no permissions, touches no mic, and downloads nothing.
+  - It runs in idle time on the first hunt page where the hunt has voice
+    dingwords on.
+  - The result is cached in localStorage, keyed by browser version. It
+    reruns only when the browser updates, or if storage was cleared.
+- **When the nudge shows.** On any page in that hunt, never mid-load and
+  not necessarily in a call, once all of these hold:
+  - the cached result passes
+  - someone in the hunt receives voice dings
+  - the user hasn't decided yet
+
+  Most people will see it before their first call, which is a calmer time
+  to decide than mid-puzzle.
+- **What the benchmark misses.** Outside a call it doesn't measure call
+  load, so the in-call back-off is what catches a device that passes at
+  rest but struggles for real.
+
+- **What it says.** Audio is transcribed on this device and never uploaded.
+  Only a snippet around a matched word is sent, to the person it's for.
+  Others see a badge.
+- **Choices.**
+  - **Turn on.** Runs the benchmark, stating the download size (about 40 MB). It sets the
+    setting only if the benchmark passes, then offers voice enrolment.
+  - **Not now.** Snoozes for 7 days on this device.
+  - **Don't ask again.** Stored on the user.
+- **For receivers.** A lighter one-off "get dingwords from calls too?"
+  nudge, with no device check.
+
+### Others in the call
+
+- The same badge on a peer's avatar, plus a tooltip line.
+- Before joining, a line in the join area saying someone in the call is
+  being transcribed.
+
+### Recipient
+
+- **The toast.** "{speaker} said "{word}" in the {puzzle} call", with the
+  snippet marked as auto-transcribed and possibly wrong. Actions: open the
+  puzzle, join the call, mute the word for this puzzle, dismiss. Repeats
+  update one row, shown as ×N.
+- **OS notification.** Raised only when the tab is hidden and permission is
+  already granted. It's tagged per puzzle and word, and raised by one tab
+  only.
+
+### Hunt admins
+
+A checkbox on the hunt edit page.
+
+## Phase 5: hardening
+
+- Load-test `reportCallSpeech` with a full call. Cache recipients for a few
+  seconds if needed.
+- Check that hunt purge and user merge pick up voice rows. Both already
+  sweep `ChatNotifications`.
+- The server-side whisper fallback stays a maybe, with the same consent
+  rules.
+
+## Decided
+
+- Opt-in for both speaker and recipient, plus a hunt switch. Capable
+  devices are nudged, not enrolled.
+- The speaker's device prefilters; the server verifies on the window only.
+  Full transcripts stay on the device.
+- The voiceprint is optional, local only, and deletable.
+- The vocabulary has no names attached.
+- Recipients in the call are skipped. Voice dings last until dismissed.
+- Whisper is the baseline. Web Speech is used only on-device, never the
+  cloud version.
+- An OS notification only when the tab is hidden and permission is already
+  granted.
