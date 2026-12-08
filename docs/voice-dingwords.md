@@ -1,5 +1,5 @@
 ---
-status: phase 5 done
+status: calibration done
 files:
   - imports/client/audio/micTap.ts
   - imports/client/hooks/useCallState.ts
@@ -18,7 +18,9 @@ files:
   - imports/client/voice/VoiceScheduler.ts
   - imports/client/components/VoiceDingwordSettings.tsx
   - imports/client/components/VoiceDingwordsNudge.tsx
-updated: 2026-12-09T09:00:00Z
+  - imports/client/components/ReadingCheck.tsx
+  - imports/client/voice/readingScript.ts
+updated: 2026-12-09T11:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -447,6 +449,40 @@ Everything is lazy: nothing loads unless the user has opted in.
       by watching `chrome://discards`.
 
 ### Calibration (optional)
+
+Done 2026-12-09, in two commits (server, then client). It differs from
+the plan below in a few ways:
+
+- **Owner aliases.**
+  - `dingwordAliases` on the user is a list of `{dingword, aliases}`,
+    since a dingword can hold a dot. It's set per dingword by
+    `setDingwordAliases`: at most 5 aliases of up to 40 characters, lower
+    cased, never the word itself.
+  - Aliases count only when matching speech (`folded`), never chat.
+  - The vocabulary publication sends them as `aliases`, apart from
+    `words`, so they're matched but never prompted.
+  - Merging users unions them.
+- **Speaker rewrites** are kept in localStorage
+  (`voiceDingwords.calibration`) and applied to each transcript before
+  the prefilter, so the window sent already holds the dingword. They
+  aren't synced.
+- **The reading** is a dialog launched from the profile, in two kinds.
+  - "Read my dingwords" keeps mishearings as owner aliases.
+  - "Teach this device teammates' words" picks a hunt that allows voice
+    dingwords, and keeps mishearings as rewrites on this device.
+  - It's up to 6 words, each read twice in different sentences, with the
+    reader pressing Next between sentences rather than the chunker
+    cutting them. It's recorded from the call microphone and transcribed
+    with the same prompt as in a call.
+  - A word is kept only when it came out as the same other thing both
+    times, and then only when the reader chooses, with a caution that it
+    shouldn't be something people say anyway. There's no dictionary
+    check, and no neutral passage yet; that arrives with the voiceprint.
+  - A word counts as read only when the reading taught something, so an
+    unclear one is offered again.
+- **Not built:** the badge offering a top-up when the hunt gains words.
+  Re-reading from the profile covers it for now.
+
 
 One reading session, offered after the device benchmark passes, and again
 from the profile. The gate itself stays a separate switch.

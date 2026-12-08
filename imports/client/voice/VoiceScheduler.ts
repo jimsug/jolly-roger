@@ -26,7 +26,10 @@ type Timer = ReturnType<typeof setTimeout>;
 export type SchedulerDeps = {
   transcribe(utterances: Float32Array[]): Promise<{ text: string; ms: number }>;
   report(windows: string[]): Promise<void>;
+  // What to look for in a transcript: dingwords and their aliases
   vocabulary(): string[];
+  // Applied to each transcript first (the speaker's rewrites)
+  rewrite?: (transcript: string) => string;
   // The device's time to transcribe the benchmark clip, in ms
   benchmarkMs: number;
   onState(state: SchedulerState): void;
@@ -139,7 +142,10 @@ export default class VoiceScheduler {
     try {
       const { text, ms } = await this.deps.transcribe(batch);
       this.recentMs = [...this.recentMs, ms].slice(-3);
-      const windows = speechWindows(text, this.deps.vocabulary());
+      const windows = speechWindows(
+        this.deps.rewrite ? this.deps.rewrite(text) : text,
+        this.deps.vocabulary(),
+      );
       for (let i = 0; i < windows.length; i += WINDOWS_PER_REPORT) {
         await this.deps.report(windows.slice(i, i + WINDOWS_PER_REPORT));
       }

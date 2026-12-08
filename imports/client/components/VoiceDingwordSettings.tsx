@@ -1,17 +1,28 @@
 import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
 import FormCheck from "react-bootstrap/FormCheck";
 import FormGroup from "react-bootstrap/FormGroup";
+import FormSelect from "react-bootstrap/FormSelect";
 import FormText from "react-bootstrap/FormText";
 import { useTranslation } from "react-i18next";
 import Flags from "../../Flags";
+import { aliasesFor } from "../../lib/dingwordLogic";
+import Hunts from "../../lib/models/Hunts";
+import huntsAll from "../../lib/publications/huntsAll";
+import voiceDingwordVocabulary from "../../lib/publications/voiceDingwordVocabulary";
 import { VOICE_MODEL_DOWNLOAD_BYTES } from "../../lib/voiceModel";
+import setDingwordAliases from "../../methods/setDingwordAliases";
 import setVoiceDingwordSettings from "../../methods/setVoiceDingwordSettings";
+import useTypedSubscribe from "../hooks/useTypedSubscribe";
+import { removeRewrite, storedCalibration } from "../voice/calibration";
 import { BENCHMARK_MAX_RTF } from "../voice/capability";
+import { pickReadingWords } from "../voice/readingScript";
 import useDeviceCheck from "../voice/useDeviceCheck";
+import VoiceDingwordVocabulary from "../voiceDingwordVocabulary";
+import ReadingCheck from "./ReadingCheck";
 
 // The voice dingword settings on your own profile (docs/voice-dingwords.md).
 // Each switch saves as soon as it changes.
@@ -31,6 +42,46 @@ const VoiceDingwordSettings = () => {
       };
     }, []);
   const device = useDeviceCheck();
+
+  // Reading dingwords aloud: the user's own, or a hunt's for this device
+  const ownWords = useTracker(() => Meteor.user()?.dingwords ?? [], []);
+  const ownAliases = useTracker(() => {
+    const user = Meteor.user();
+    return (user?.dingwords ?? [])
+      .map((word) => ({ word, aliases: user ? aliasesFor(user, word) : [] }))
+      .filter((a) => a.aliases.length > 0);
+  }, []);
+  const [reading, setReading] = useState<"own" | "teammates">();
+  useTypedSubscribe(voiceTranscription ? huntsAll : undefined);
+  const voiceHunts = useTracker(
+    () =>
+      Hunts.find(
+        {
+          _id: { $in: Meteor.user()?.hunts ?? [] },
+          allowVoiceDingwords: true,
+        },
+        { sort: { name: 1 } },
+      ).fetch(),
+    [],
+  );
+  const [chosenHunt, setChosenHunt] = useState<string>();
+  const huntId = chosenHunt ?? voiceHunts[0]?._id;
+  useTypedSubscribe(
+    voiceTranscription && huntId ? voiceDingwordVocabulary : undefined,
+    { huntId: huntId ?? "" },
+  );
+  const huntWords = useTracker(
+    () => (huntId ? VoiceDingwordVocabulary.findOne(huntId)?.words : []) ?? [],
+    [huntId],
+  );
+  // Read again after a reading or a removal changes it
+  const [calibrationVersion, setCalibrationVersion] = useState(0);
+  const calibration = useMemo(
+    () => storedCalibration(),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- re-read on purpose
+    [calibrationVersion, reading],
+  );
+  const teammateWords = pickReadingWords(huntWords, calibration.calibrated);
   const [saveError, setSaveError] = useState<string>();
 
   const save = useCallback(
@@ -42,6 +93,13 @@ const VoiceDingwordSettings = () => {
     },
     [],
   );
+
+  const saveAliases = useCallback((dingword: string, aliases: string[]) => {
+    setSaveError(undefined);
+    setDingwordAliases.call({ dingword, aliases }, (err) => {
+      if (err) setSaveError(err.message);
+    });
+  }, []);
 
   const checkDevice = useCallback(() => {
     void device.runBenchmark();
@@ -170,6 +228,157 @@ const VoiceDingwordSettings = () => {
           </FormText>
         ) : null}
       </FormGroup>
+
+      <h3 className="h5 mt-4">
+        {t("profile.voice.heardHeading", "How your dingwords are heard")}
+      </h3>
+      <p>
+        {t(
+          "profile.voice.heardHelp",
+          "Some words come out of transcription as something else (a name as “shavon”, say). Read your dingwords aloud to find out, and keep what they come out as so it still counts.",
+        )}
+      </p>
+      {ownAliases.length > 0 ? (
+        <ul>
+          {ownAliases.map(({ word, aliases }) => (
+            <li key={word}>
+              <strong>{word}</strong>{" "}
+              {t("profile.voice.alsoMatches", "also matches")}{" "}
+              {aliases.map((alias) => (
+                <span key={alias} className="me-2">
+                  “{alias}”
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="p-0 ms-1 align-baseline"
+                    aria-label={t(
+                      "profile.voice.removeAlias",
+                      "Remove “{{alias}}”",
+                      { alias },
+                    )}
+                    onClick={() =>
+                      saveAliases(
+                        word,
+                        aliases.filter((a) => a !== alias),
+                      )
+                    }
+                  >
+                    ×
+                  </Button>
+                </span>
+              ))}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={!device.canTranscribe || ownWords.length === 0}
+        onClick={() => setReading("own")}
+      >
+        {t("profile.voice.readOwn", "Read my dingwords")}
+      </Button>
+      {!device.canTranscribe ? (
+        <FormText className="d-block">
+          {t(
+            "profile.voice.readNeedsCheck",
+            "This needs a device that has passed the check above.",
+          )}
+        </FormText>
+      ) : null}
+
+      {voiceTranscription && device.canTranscribe ? (
+        <>
+          <h3 className="h5 mt-4">
+            {t(
+              "profile.voice.teachHeading",
+              "Teach this device teammates' words",
+            )}
+          </h3>
+          <p>
+            {t(
+              "profile.voice.teachHelp",
+              "Read a hunt's dingwords aloud so this device knows how your voice gets them wrong. What it learns stays on this device.",
+            )}
+          </p>
+          {voiceHunts.length > 1 ? (
+            <FormSelect
+              className="mb-2"
+              value={huntId}
+              onChange={(e) => setChosenHunt(e.currentTarget.value)}
+              aria-label={t("profile.voice.whichHunt", "Hunt")}
+            >
+              {voiceHunts.map((hunt) => (
+                <option key={hunt._id} value={hunt._id}>
+                  {hunt.name}
+                </option>
+              ))}
+            </FormSelect>
+          ) : null}
+          {calibration.rewrites.length > 0 ? (
+            <ul>
+              {calibration.rewrites.map(({ heard, word }) => (
+                <li key={heard}>
+                  {t(
+                    "profile.voice.rewrite",
+                    "“{{heard}}” is read as {{word}}",
+                    {
+                      heard,
+                      word,
+                    },
+                  )}
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="p-0 ms-1 align-baseline"
+                    aria-label={t(
+                      "profile.voice.removeRewrite",
+                      "Forget “{{heard}}”",
+                      { heard },
+                    )}
+                    onClick={() => {
+                      removeRewrite(heard);
+                      setCalibrationVersion((v) => v + 1);
+                    }}
+                  >
+                    ×
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {huntId && teammateWords.length === 0 ? (
+            <FormText className="d-block">
+              {t(
+                "profile.voice.teachNothing",
+                "Every dingword in this hunt has been read on this device.",
+              )}
+            </FormText>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!huntId}
+              onClick={() => setReading("teammates")}
+            >
+              {t("profile.voice.teach", "Read {{count}} of their words", {
+                count: teammateWords.length,
+              })}
+            </Button>
+          )}
+        </>
+      ) : null}
+
+      <ReadingCheck
+        show={reading !== undefined}
+        onHide={() => setReading(undefined)}
+        mode={reading ?? "own"}
+        words={
+          reading === "teammates" ? teammateWords : pickReadingWords(ownWords)
+        }
+        promptWords={reading === "teammates" ? huntWords : ownWords}
+      />
     </section>
   );
 };

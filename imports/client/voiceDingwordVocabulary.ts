@@ -6,6 +6,7 @@ import { VOICE_DINGWORD_VOCABULARY_COLLECTION } from "../lib/publications/voiceD
 const VoiceDingwordVocabulary = new Mongo.Collection<{
   _id: string;
   words: string[];
+  aliases?: string[];
 }>(VOICE_DINGWORD_VOCABULARY_COLLECTION);
 
 export default VoiceDingwordVocabulary;

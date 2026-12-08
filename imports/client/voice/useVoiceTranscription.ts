@@ -9,6 +9,7 @@ import voiceModelLocation from "../../methods/voiceModelLocation";
 import type { MicTap } from "../audio/micTap";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import VoiceDingwordVocabulary from "../voiceDingwordVocabulary";
+import { applyRewrites, storedCalibration } from "./calibration";
 import {
   deviceCanTranscribe,
   storeCapability,
@@ -78,13 +79,14 @@ export default function useVoiceTranscription({
     deviceCanTranscribe();
 
   useTypedSubscribe(enabled ? voiceDingwordVocabulary : undefined, { huntId });
-  const words = useTracker(
-    () => VoiceDingwordVocabulary.findOne(huntId)?.words ?? [],
-    [huntId],
-  );
-  // Read when transcribing, so a change doesn't restart anything
-  const vocabulary = useRef<string[]>(words);
-  vocabulary.current = words;
+  const { words, aliases } = useTracker(() => {
+    const doc = VoiceDingwordVocabulary.findOne(huntId);
+    return { words: doc?.words ?? [], aliases: doc?.aliases ?? [] };
+  }, [huntId]);
+  // Read when transcribing, so a change doesn't restart anything. The
+  // dingwords prompt the transcriber; their aliases are only matched.
+  const vocabulary = useRef({ words, aliases });
+  vocabulary.current = { words, aliases };
 
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
@@ -125,10 +127,14 @@ export default function useVoiceTranscription({
 
         scheduler = new VoiceScheduler({
           transcribe: (utterances) =>
-            transcriber.transcribe(utterances, vocabulary.current),
+            transcriber.transcribe(utterances, vocabulary.current.words),
           report: (windows) =>
             reportCallSpeech.callPromise({ huntId, puzzleId, windows }),
-          vocabulary: () => vocabulary.current,
+          vocabulary: () => [
+            ...vocabulary.current.words,
+            ...vocabulary.current.aliases,
+          ],
+          rewrite: (text) => applyRewrites(text, storedCalibration().rewrites),
           benchmarkMs: storedCapability()?.benchmark?.ms ?? 1000,
           onState: (state) => {
             setRunning(state);
