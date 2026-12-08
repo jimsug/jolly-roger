@@ -1,13 +1,15 @@
 ---
-status: proposed
+status: phase 1 done
 files:
+  - imports/client/audio/micTap.ts
   - imports/client/hooks/useCallState.ts
   - imports/client/hooks/useSpeakingPeers.ts
   - imports/lib/dingwordLogic.ts
   - imports/lib/models/ChatNotifications.ts
   - imports/lib/models/mediasoup/Peers.ts
+  - imports/server/findDingwordRecipients.ts
   - imports/server/hooks/ChatNotificationHooks.ts
-updated: 2026-12-08
+updated: 2026-12-08T07:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -174,18 +176,27 @@ floor. What's left for the spike:
 
 ## Phase 1: prep refactors
 
-These change no behaviour and each is its own PR.
+Done 2026-12-08. None of these change behaviour. There's one commit
+each.
 
-- **`findDingwordRecipients`.** Pull the per-user loop out of
-  `ChatNotificationHooks` and use it for chat, tags and voice. Tag dings
-  currently ignore `suppressedDingwords`; this would fix that, if wanted.
-- **Mic tap.** `useCallState` exposes `{ audioContext, localStream }` while
-  in a call, and `useSpeakingPeers` moves onto it. Close the AudioContext on
-  leave. Right now one leaks per join.
-- **Device-preference key.** Move `PREFERRED_AUDIO_DEVICE_STORAGE_KEY` into
-  `getAudioStream.ts`.
-- **Voice reason.** Add `"voice"` to `ChatNotifications.reason`, and branch
-  `NotificationCenter` on reason into leaf components.
+- **`findDingwordRecipients`** (`imports/server/findDingwordRecipients.ts`).
+  The per-user loop from `ChatNotificationHooks` moves here, ready for
+  voice. Tag dings still have their own loop and ignore
+  `suppressedDingwords`. Moving them onto this helper would fix that, but
+  it changes behaviour, so it's left for a decision.
+- **Mic tap** (`imports/client/audio/micTap.ts`). The local stream and
+  the call's AudioContext, only while in a call. `ChatPeople` uses it.
+  `useSpeakingPeers` stays on `useCallState`'s own state, which it lives
+  inside anyway. The AudioContext is now closed on leave; one leaked per
+  join before.
+- **Device-preference key.** `PREFERRED_AUDIO_DEVICE_STORAGE_KEY` now
+  lives in `getAudioStream.ts`. The file is identical to upstream's
+  tailwind branch.
+- **Voice reason.** `"voice"` is on `ChatNotifications.reason`.
+  `NotificationCenter` switches on the reason with an exhaustiveness
+  check, and voice rows render as chat dings until Phase 4. Muting a word
+  clears voice rows the same way it clears chat rows; there's a test for
+  that.
 
 ## Phase 2: server
 
