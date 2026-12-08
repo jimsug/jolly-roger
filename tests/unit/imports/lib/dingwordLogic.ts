@@ -6,6 +6,7 @@ import {
   dingwordsMatchingMessage,
   foldDingwordText,
   messageDingsUser,
+  normalizeDingwordText,
   normalizedForDingwordSearch,
   normalizedTagForDingwordSearch,
 } from "../../../../imports/lib/dingwordLogic";
@@ -159,6 +160,22 @@ describe("dingwordLogic", function () {
 
     it("still only matches whole words", function () {
       assert.isEmpty(folded("the metal box", ["meta"]));
+    });
+
+    it("ignores spacing inside longer dingwords", function () {
+      assert.deepEqual(folded("a pig pen cipher", ["pigpen"]), ["pigpen"]);
+      assert.deepEqual(folded("a pigpen cipher", ["pig pen"]), ["pig pen"]);
+      assert.deepEqual(folded("the cross word", ["crossword"]), ["crossword"]);
+      // Short ones would match by chance, and whole words still count
+      assert.isEmpty(folded("a met a box", ["meta"]));
+      assert.isEmpty(folded("pig pens", ["pigpen"]));
+      // Typed text is matched as typed
+      assert.isEmpty(
+        dingwordsMatchingMessage(
+          normalizeDingwordText("a pig pen cipher"),
+          user(["pigpen"]),
+        ),
+      );
     });
 
     it("matches aliases in speech, and never in typed text", function () {

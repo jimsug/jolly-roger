@@ -1,4 +1,4 @@
-import { foldDingwordText } from "../../lib/dingwordLogic";
+import { foldDingwordText, SPACING_MIN_LETTERS } from "../../lib/dingwordLogic";
 
 // How many words either side of a possible dingword go to the server
 export const WINDOW_RADIUS = 10;
@@ -44,6 +44,10 @@ export default function speechWindows(
   });
 
   const vocabularyForms = vocabulary.flatMap(forms);
+  // The same, with spacing ignored, as the server's folded matching does
+  const collapsedForms = [
+    ...new Set(vocabularyForms.map((form) => form.join(""))),
+  ].filter((form) => Array.from(form).length >= SPACING_MIN_LETTERS);
   const hits: [number, number][] = [];
   for (let start = 0; start < tokens.length; start++) {
     for (const form of vocabularyForms) {
@@ -54,6 +58,12 @@ export default function speechWindows(
         return i === form.length - 1 ? token.startsWith(part) : token === part;
       });
       if (matches) {
+        hits.push([tokens[start]!.word, tokens[end]!.word]);
+      }
+    }
+    for (const form of collapsedForms) {
+      const end = collapsedEnd(tokens, start, form);
+      if (end !== undefined) {
         hits.push([tokens[start]!.word, tokens[end]!.word]);
       }
     }
@@ -71,4 +81,24 @@ export default function speechWindows(
     }
   }
   return ranges.map(([from, to]) => words.slice(from, to + 1).join(" "));
+}
+
+// Where a form spelled across tokens starting at start ends ("pig" "pen" for
+// pigpen, or "pigpen" for pig pen), if it does. The last token need only
+// start with what's left, as with the other matching here.
+function collapsedEnd(
+  tokens: { token: string }[],
+  start: number,
+  form: string,
+): number | undefined {
+  let rest = form;
+  for (let k = start; k < tokens.length; k++) {
+    const token = tokens[k]!.token;
+    if (token.length >= rest.length) {
+      return token.startsWith(rest) ? k : undefined;
+    }
+    if (!rest.startsWith(token)) return undefined;
+    rest = rest.slice(token.length);
+  }
+  return undefined;
 }

@@ -25,6 +25,7 @@ files:
   - imports/client/voice/WebSpeechListener.ts
   - imports/client/voice/webSpeechSession.ts
   - imports/client/voice/capability.ts
+  - imports/client/voice/speechWindows.ts
 updated: 2026-12-09T20:00:00Z
 ---
 
@@ -784,6 +785,10 @@ Done after the phases above, 2026-12-09:
   - Not tested end to end: the language pack never finished installing
     in the test browser, so only the API surface (Chromium 156) and the
     logic, with a fake recognition, are covered.
+- **Spaces inside dingwords.** Folded (speech) matching ignores spaces in
+  dingwords of five or more letters and allows one between any two
+  letters, so "pig pen" dings pigpen and the other way round. The
+  client prefilter does the same. Typed text is matched as typed.
 
 ## Decided
 

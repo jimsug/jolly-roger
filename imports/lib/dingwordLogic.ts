@@ -116,12 +116,34 @@ function dingwordForms(dingword: string, folded: boolean): string[] {
   ];
 }
 
+// Transcribers split and join compounds as they please ("pig pen" for
+// pigpen, and the other way), so folded matching ignores the spaces in a
+// dingword and allows one between any two of its letters. Only for
+// dingwords long enough that this can't find them by chance.
+export const SPACING_MIN_LETTERS = 5;
+const REGEX_SYNTAX = /[\\^$.*+?()[\]{}|/]/g;
+
+function appearsAnySpacing(
+  message: string,
+  form: string,
+  openMatch: boolean | undefined,
+): boolean {
+  const letters = Array.from(form.replaceAll(" ", ""));
+  if (letters.length < SPACING_MIN_LETTERS) return false;
+  const body = letters
+    .map((c) => c.replaceAll(REGEX_SYNTAX, "\\$&"))
+    .join(" ?");
+  const end = openMatch ? "" : "(?![\\p{L}\\p{N}_])";
+  return new RegExp(`(?<![\\p{L}\\p{N}_])${body}${end}`, "u").test(message);
+}
+
 // Returns the dingwords that appear in the message, so callers can tell the
 // user which word dinged them (and offer to mute it). With folded, the
 // message was normalised by foldDingwordText rather than
 // normalizeDingwordText.
 // With folded, a dingword's aliases (other spellings a transcriber writes
-// for it) count as the dingword too.
+// for it) count as the dingword too, and spaces inside a dingword don't
+// matter (appearsAnySpacing).
 export function dingwordsMatchingMessage(
   normalizedMessage: string,
   user: Pick<
@@ -135,7 +157,13 @@ export function dingwordsMatchingMessage(
       dingwordForms(spelling, folded).some(
         (form) =>
           form !== "" &&
-          dingwordAppears(normalizedMessage, form, user.dingwordsOpenMatch),
+          (dingwordAppears(normalizedMessage, form, user.dingwordsOpenMatch) ||
+            (folded &&
+              appearsAnySpacing(
+                normalizedMessage,
+                form,
+                user.dingwordsOpenMatch,
+              ))),
       ),
     ),
   );

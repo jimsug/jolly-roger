@@ -27,4 +27,16 @@ describe("speechWindows", function () {
     assert.isEmpty(speechWindows("a metal box", ["flag"]));
     assert.isEmpty(speechWindows("", ["flag"]));
   });
+
+  it("finds longer words however they're spaced, as the server does", function () {
+    assert.deepEqual(speechWindows("a pig pen one", ["pigpen"], 1), [
+      "a pig pen one",
+    ]);
+    assert.deepEqual(speechWindows("a pigpen one", ["pig pen"], 1), [
+      "a pigpen one",
+    ]);
+    assert.lengthOf(speechWindows("cross words", ["crossword"]), 1);
+    assert.isEmpty(speechWindows("pig farm", ["pigpen"]));
+    assert.isEmpty(speechWindows("met a", ["meta"]));
+  });
 });
