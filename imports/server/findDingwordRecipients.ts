@@ -6,6 +6,14 @@ import {
 } from "../lib/dingwordLogic";
 import MeteorUsers from "../lib/models/MeteorUsers";
 
+type RecipientOptions = {
+  hunt: string;
+  puzzle: string;
+  exclude?: string[];
+  extraFilter?: Mongo.Selector<Meteor.User>;
+  folded?: boolean;
+};
+
 // Who in the hunt has a dingword in this (normalised) text, and which of
 // their words matched, leaving out the words each has muted on this puzzle
 // and anyone listed in exclude. extraFilter narrows the users considered
@@ -13,22 +21,32 @@ import MeteorUsers from "../lib/models/MeteorUsers";
 // text was normalised by foldDingwordText (a speech transcript). Checking the
 // dingwords flag is up to the caller.
 export default async function findDingwordRecipients({
+  normalizedText,
+  ...options
+}: RecipientOptions & { normalizedText: string }): Promise<
+  Map<string, string[]>
+> {
+  const [recipients] = await findDingwordRecipientsForEach({
+    ...options,
+    normalizedTexts: [normalizedText],
+  });
+  return recipients!;
+}
+
+// The same for several texts at once, in one pass over the hunt's members:
+// one map per text, in order
+export async function findDingwordRecipientsForEach({
   hunt,
   puzzle,
-  normalizedText,
+  normalizedTexts,
   exclude = [],
   extraFilter = {},
   folded = false,
-}: {
-  hunt: string;
-  puzzle: string;
-  normalizedText: string;
-  exclude?: string[];
-  extraFilter?: Mongo.Selector<Meteor.User>;
-  folded?: boolean;
-}): Promise<Map<string, string[]>> {
+}: RecipientOptions & { normalizedTexts: string[] }): Promise<
+  Map<string, string[]>[]
+> {
   const excluded = new Set(exclude);
-  const recipients = new Map<string, string[]>();
+  const recipients = normalizedTexts.map(() => new Map<string, string[]>());
   for await (const u of MeteorUsers.find(
     {
       ...extraFilter,
@@ -55,12 +73,14 @@ export default async function findDingwordRecipients({
     if (suppressed.has(SUPPRESS_ALL_DINGWORDS)) {
       continue;
     }
-    const matches = dingwordsMatchingMessage(normalizedText, u, {
-      folded,
-    }).filter((word) => !suppressed.has(word));
-    if (matches.length > 0) {
-      recipients.set(u._id, matches);
-    }
+    normalizedTexts.forEach((text, i) => {
+      const matches = dingwordsMatchingMessage(text, u, { folded }).filter(
+        (word) => !suppressed.has(word),
+      );
+      if (matches.length > 0) {
+        recipients[i]!.set(u._id, matches);
+      }
+    });
   }
   return recipients;
 }

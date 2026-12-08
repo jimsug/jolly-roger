@@ -9,7 +9,7 @@ import Puzzles from "../../lib/models/Puzzles";
 import reportCallSpeech, {
   ReportCallSpeechArgs,
 } from "../../methods/reportCallSpeech";
-import findDingwordRecipients from "../findDingwordRecipients";
+import { findDingwordRecipientsForEach } from "../findDingwordRecipients";
 import voiceDingwordsAllowed from "../voiceDingwordsAllowed";
 import defineMethod from "./defineMethod";
 import parseMethodArgs from "./parseMethodArgs";
@@ -84,23 +84,42 @@ defineMethod(reportCallSpeech, {
     // Anyone in the call heard it themselves
     const inCall = new Set(peers.map((p) => p.createdBy));
 
-    for (const window of windows) {
-      const text = window.trim().replaceAll(/\s+/g, " ");
-      const recipients = await findDingwordRecipients({
-        hunt: huntId,
-        puzzle: puzzleId,
-        normalizedText: foldDingwordText(text),
-        folded: true,
-        exclude: [speaker, ...inCall],
-        extraFilter: { voiceDingwords: true },
+    // One pass over the hunt's members for every window, then one ding per
+    // recipient: the words from every window that matched them, and the
+    // last such window as its text
+    const texts = windows.map((window) =>
+      window.trim().replaceAll(/\s+/g, " "),
+    );
+    const perWindow = await findDingwordRecipientsForEach({
+      hunt: huntId,
+      puzzle: puzzleId,
+      normalizedTexts: texts.map(foldDingwordText),
+      folded: true,
+      exclude: [speaker, ...inCall],
+      extraFilter: { voiceDingwords: true },
+    });
+    const dings = new Map<string, { text: string; dingwords: Set<string> }>();
+    perWindow.forEach((recipients, i) => {
+      recipients.forEach((words, recipient) => {
+        const ding = dings.get(recipient) ?? {
+          text: "",
+          dingwords: new Set<string>(),
+        };
+        ding.text = texts[i]!;
+        words.forEach((word) => ding.dingwords.add(word));
+        dings.set(recipient, ding);
       });
+    });
 
-      const content: ChatMessageContentType = {
-        type: "message",
-        children: [{ text }],
-      };
-      const now = new Date();
-      for (const [recipient, dingwords] of recipients) {
+    // Each recipient's ding is its own, so write them side by side
+    const now = new Date();
+    await Promise.all(
+      [...dings].map(async ([recipient, ding]) => {
+        const content: ChatMessageContentType = {
+          type: "message",
+          children: [{ text: ding.text }],
+        };
+        const dingwords = [...ding.dingwords];
         const recent = await ChatNotifications.findOneAsync(
           {
             user: recipient,
@@ -131,7 +150,7 @@ defineMethod(reportCallSpeech, {
             reason: "voice",
           });
         }
-      }
-    }
+      }),
+    );
   },
 });

@@ -835,6 +835,10 @@ if (Meteor.isClient) {
     });
 
     describe("tag dings", function () {
+      // Each test logs three users in and out, which takes most of mocha's
+      // default 2 s on its own and tipped over under full-suite load
+      this.timeout(20000);
+
       it("notifies members whose dingwords match a newly added tag", async function () {
         const { huntId, puzzleIds } = await setUpHunt("tags dings", [[]]);
         await createUser.callPromise({

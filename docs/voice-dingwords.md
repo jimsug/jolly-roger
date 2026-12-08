@@ -1,5 +1,5 @@
 ---
-status: phase 4 done
+status: phase 5 done
 files:
   - imports/client/audio/micTap.ts
   - imports/client/hooks/useCallState.ts
@@ -18,7 +18,7 @@ files:
   - imports/client/voice/VoiceScheduler.ts
   - imports/client/components/VoiceDingwordSettings.tsx
   - imports/client/components/VoiceDingwordsNudge.tsx
-updated: 2026-12-08T23:00:00Z
+updated: 2026-12-09T00:30:00Z
 ---
 
 # Voice dingwords (plan)
@@ -643,12 +643,30 @@ A checkbox on the hunt edit page.
 
 ## Phase 5: hardening
 
-- Load-test `reportCallSpeech` with a full call. Cache recipients for a few
-  seconds if needed.
-- Check that hunt purge and user merge pick up voice rows. Both already
-  sweep `ChatNotifications`.
-- The server-side whisper fallback stays a maybe, with the same consent
-  rules.
+Done 2026-12-08, in one commit.
+
+- **Purge and merge.**
+  - Purging a hunt removes its voice dings.
+  - Merging users moves the source's sent dings to the target, drops the
+    dings addressed to the source (as chat dings), and fills in any voice
+    settings the target lacks.
+  - Both already worked; `voiceDingwordLifecycle.ts` now tests them.
+- **Load.** `voiceDingwordLoad.ts`, opt-in with `{"voiceLoadTest": true}`
+  in the settings, has 8 speakers each send 3 four-window reports at once
+  in a hunt of 300 members (100 receiving).
+  - Each report there matches about 60 people, far more than a real one.
+  - Before: a median of 432 ms per report, a worst case of 661 ms, 1.4 s
+    for all 24.
+  - A report now scans the hunt's members once rather than once per
+    window (`findDingwordRecipientsForEach`), and writes one ding per
+    recipient, in parallel.
+  - After: a median of 382 ms, a worst case of 513 ms, 1.2 s for all 24.
+  - The recipient cache wasn't needed.
+- **Tag ding tests.** They log three users in and out, close to mocha's
+  2 s default, and timed out once under full-suite load; they now allow
+  20 s.
+- **The server-side whisper fallback** stays a maybe, with the same
+  consent rules.
 
 ## Decided
 

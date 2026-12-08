@@ -95,6 +95,8 @@ import "./unit/imports/server/subscriberPresence";
 import "./unit/imports/server/tagSynonyms";
 import "./unit/imports/server/TagNotificationHooks";
 import "./unit/imports/server/updateProfile";
+import "./unit/imports/server/voiceDingwordLifecycle";
+import "./unit/imports/server/voiceDingwordLoad";
 import "./unit/imports/server/voiceDingwords";
 import "./unit/imports/server/voiceModel";
 import "./unit/imports/server/updatePuzzleNote";
