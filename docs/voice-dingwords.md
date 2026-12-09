@@ -29,7 +29,7 @@ files:
   - imports/client/voice/speechWindows.ts
   - imports/client/voice/transcriberProtocol.ts
   - imports/client/voice/UtteranceChunker.ts
-updated: 2026-12-09T23:30:00Z
+updated: 2026-12-09T00:07:00Z
 ---
 
 # Voice dingwords (plan)
