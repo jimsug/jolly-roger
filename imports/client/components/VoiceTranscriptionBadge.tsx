@@ -56,6 +56,11 @@ export function selfVoiceLine(
   t: TFunction,
 ): string | undefined {
   switch (status) {
+    case "idle":
+      return t(
+        "audio.voice.idle",
+        "Nobody outside this call wants voice dings right now, so your device isn't listening.",
+      );
     case "loading":
       return t(
         "audio.voice.loading",

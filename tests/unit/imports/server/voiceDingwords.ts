@@ -10,11 +10,13 @@ import Peers from "../../../../imports/lib/models/mediasoup/Peers";
 import Puzzles from "../../../../imports/lib/models/Puzzles";
 import voiceDingwordVocabulary, {
   VOICE_DINGWORD_VOCABULARY_COLLECTION,
+  vocabularyId,
 } from "../../../../imports/lib/publications/voiceDingwordVocabulary";
 import reportCallSpeech from "../../../../imports/methods/reportCallSpeech";
 import setDingwordAliases from "../../../../imports/methods/setDingwordAliases";
 import setVoiceDingwordSettings from "../../../../imports/methods/setVoiceDingwordSettings";
 import voiceDingwordReceivers from "../../../../imports/methods/voiceDingwordReceivers";
+import { inTurns } from "../../../../imports/server/publications/voiceDingwordVocabulary";
 import asUser from "../../../lib/asUser";
 import createTestHunt from "../../../lib/createTestHunt";
 import resetDatabase from "../../../lib/resetDatabase";
@@ -24,11 +26,23 @@ import StubSubscription, {
 
 // Runs the vocabulary publication for a user and returns the stub
 // subscription it published to
-async function subscribeVocabulary(userId: string, huntId: string) {
+async function subscribeVocabulary(
+  userId: string,
+  huntId: string,
+  puzzleId?: string,
+) {
   const sub = new StubSubscription(userId);
-  await publishHandler(voiceDingwordVocabulary.name).call(sub, { huntId });
+  await publishHandler(voiceDingwordVocabulary.name).call(
+    sub,
+    puzzleId ? { huntId, puzzleId } : { huntId },
+  );
   return sub;
 }
+
+const settle = () =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 200);
+  });
 
 const rejects = async (fn: () => Promise<unknown>, code: number) => {
   try {
@@ -434,10 +448,12 @@ describe("voice dingwords", function () {
           [...sub.published(VOICE_DINGWORD_VOCABULARY_COLLECTION).keys()],
           [huntId],
         );
-        assert.deepEqual(words(sub), {
-          words: ["Vigenère", "priya", "semaphore"],
-          aliases: [],
-        });
+        assert.sameMembers(words(sub)!.words, [
+          "Vigenère",
+          "priya",
+          "semaphore",
+        ]);
+        assert.deepEqual(words(sub)!.aliases, []);
 
         // Aliases come separately, since they're never a prompt
         await asUser(listenerId, () =>
@@ -449,10 +465,12 @@ describe("voice dingwords", function () {
         await new Promise((resolve) => {
           setTimeout(resolve, 200);
         });
-        assert.deepEqual(words(sub), {
-          words: ["Vigenère", "priya", "semaphore"],
-          aliases: ["vision of the era"],
-        });
+        assert.sameMembers(words(sub)!.words, [
+          "Vigenère",
+          "priya",
+          "semaphore",
+        ]);
+        assert.deepEqual(words(sub)!.aliases, ["vision of the era"]);
 
         await MeteorUsers.updateAsync(priyaId, {
           $set: { voiceDingwords: false },
@@ -460,13 +478,81 @@ describe("voice dingwords", function () {
         await new Promise((resolve) => {
           setTimeout(resolve, 200);
         });
-        assert.deepEqual(words(sub), {
-          words: ["Vigenère", "semaphore"],
-          aliases: ["vision of the era"],
-        });
+        assert.sameMembers(words(sub)!.words, ["Vigenère", "semaphore"]);
+        assert.deepEqual(words(sub)!.aliases, ["vision of the era"]);
       } finally {
         sub.stop();
       }
+    });
+
+    it("leaves out the words of people in the call, while they're in it", async function () {
+      const sub = await subscribeVocabulary(speakerId, huntId, puzzleId);
+      const callWords = () =>
+        sub
+          .published(VOICE_DINGWORD_VOCABULARY_COLLECTION)
+          .get(vocabularyId(huntId, puzzleId))?.words;
+      try {
+        assert.sameMembers(callWords(), ["Vigenère", "priya", "semaphore"]);
+        const peer = await join(listenerId);
+        await settle();
+        assert.deepEqual(callWords(), ["priya"]);
+        await Peers.collection.rawCollection().deleteOne({ _id: peer });
+        await settle();
+        assert.sameMembers(callWords(), ["Vigenère", "priya", "semaphore"]);
+        // Someone in another puzzle's call still counts
+        await asUser(priyaId, () =>
+          Peers.insertAsync({
+            createdServer: Random.id(),
+            hunt: huntId,
+            call: otherPuzzleId,
+            tab: Random.id(),
+            initialPeerState: "active",
+            muted: false,
+            deafened: false,
+          }),
+        );
+        await settle();
+        assert.include(callWords(), "priya");
+      } finally {
+        sub.stop();
+      }
+    });
+
+    it("lists a word once however it's accented, and takes turns between people", async function () {
+      await MeteorUsers.updateAsync(priyaId, {
+        $set: { dingwords: ["priya", "vigenere", "kenken", "nurikabe"] },
+      });
+      const sub = await subscribeVocabulary(speakerId, huntId);
+      try {
+        const listed = words(sub)!.words as string[];
+        assert.lengthOf(
+          listed.filter((w) => w.toLowerCase().startsWith("vigen")),
+          1,
+        );
+        assert.sameMembers(listed, [
+          "semaphore",
+          "nurikabe",
+          "priya",
+          "kenken",
+          listed.find((w) => w.toLowerCase().startsWith("vigen"))!,
+        ]);
+      } finally {
+        sub.stop();
+        await MeteorUsers.updateAsync(priyaId, {
+          $set: { dingwords: ["priya"] },
+        });
+      }
+    });
+
+    it("orders each person's longest words first, one from each in turn", function () {
+      assert.deepEqual(inTurns([["a", "ccc", "bb", "dddd"], ["xx", "y"], []]), [
+        "dddd",
+        "xx",
+        "ccc",
+        "y",
+        "bb",
+        "a",
+      ]);
     });
 
     it("publishes nothing to members who don't transcribe, or when the hunt says no", async function () {

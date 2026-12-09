@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Flags from "../../Flags";
 import { foldDingwordText } from "../../lib/dingwordLogic";
 import Hunts from "../../lib/models/Hunts";
-import voiceDingwordVocabulary from "../../lib/publications/voiceDingwordVocabulary";
+import voiceDingwordVocabulary, {
+  vocabularyId,
+} from "../../lib/publications/voiceDingwordVocabulary";
 import reportCallSpeech from "../../methods/reportCallSpeech";
 import voiceModelLocation from "../../methods/voiceModelLocation";
 import type { MicTap } from "../audio/micTap";
@@ -31,6 +33,7 @@ import WebSpeechSession from "./webSpeechSession";
 // device hasn't passed, no model installed).
 export type VoiceTranscriptionStatus =
   | "unavailable"
+  | "idle"
   | "loading"
   | "listening"
   | "paused-busy"
@@ -78,7 +81,7 @@ export default function useVoiceTranscription({
   // The tap is a new object on every render; what it holds isn't
   const audioContext = tap?.audioContext;
   const localStream = tap?.localStream;
-  const enabled =
+  const ready =
     allowed &&
     !!tap &&
     !!peerId &&
@@ -86,11 +89,19 @@ export default function useVoiceTranscription({
     !saveData &&
     deviceCanTranscribe();
 
-  useTypedSubscribe(enabled ? voiceDingwordVocabulary : undefined, { huntId });
+  // Only the words of people outside this call: those in it hear it anyway
+  useTypedSubscribe(ready ? voiceDingwordVocabulary : undefined, {
+    huntId,
+    puzzleId,
+  });
   const { words, aliases } = useTracker(() => {
-    const doc = VoiceDingwordVocabulary.findOne(huntId);
+    const doc = VoiceDingwordVocabulary.findOne(vocabularyId(huntId, puzzleId));
     return { words: doc?.words ?? [], aliases: doc?.aliases ?? [] };
-  }, [huntId]);
+  }, [huntId, puzzleId]);
+  // With nobody to listen for, nothing loads (or what's loaded goes, freeing
+  // the transcriber's memory) until somebody is
+  const hasWords = words.length > 0;
+  const enabled = ready && hasWords;
   // Read when transcribing, so a change doesn't restart anything. The
   // dingwords prompt the transcriber; their aliases are only matched.
   const vocabulary = useRef({ words, aliases });
@@ -282,6 +293,7 @@ export default function useVoiceTranscription({
 
   let status: VoiceTranscriptionStatus;
   if (pausedByUser && allowed) status = "paused-by-you";
+  else if (ready && !hasWords) status = "idle";
   else if (!running) status = "unavailable";
   else if (running === "paused") status = "paused-busy";
   else if (running === "off") status = "off-busy";

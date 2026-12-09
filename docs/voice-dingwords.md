@@ -27,7 +27,7 @@ files:
   - imports/client/voice/webSpeechSession.ts
   - imports/client/voice/capability.ts
   - imports/client/voice/speechWindows.ts
-updated: 2026-12-09T22:00:00Z
+updated: 2026-12-09T23:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -800,6 +800,16 @@ Done after the phases above, 2026-12-09:
   their own call badge says how many teammate dingwords are new since,
   and to read them from the profile after the call (reading during one
   would go out over it). Only on whisper, which readings calibrate.
+
+- **A call's vocabulary, and nothing to do without one.** The speaker's
+  device subscribes to the vocabulary for its puzzle, which leaves out
+  anyone in that call (they hear it, and the server never dings them for
+  it). With an empty list nothing loads, and what was loaded goes, freeing
+  the transcriber's memory, until someone outside the call wants voice
+  dings again; the badge says so meanwhile. Spellings that differ only by
+  accents count once, and words are listed one from each receiver in turn,
+  each's longest first, so a long list can't crowd out the others in the
+  prompt.
 
 Not done, waiting on upstream: converting the voice methods to
 `evan/zod-methods` (their arg schemas are already `z.strictObject`), and
