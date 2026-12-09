@@ -7,8 +7,10 @@ const FRAME_SECONDS = 0.02;
 // An utterance ends after this much quiet, or at this length
 const END_SILENCE_SECONDS = 0.6;
 const MAX_UTTERANCE_SECONDS = 15;
-// Shorter than this is a cough or a click, not worth transcribing
-const MIN_SPEECH_SECONDS = 0.3;
+// Less speech than this is a cough, a click or a "yeah", not worth a
+// transcriber pass. A dingword said on its own ("kakuro?") is about half a
+// second, so not much higher.
+export const MIN_SPEECH_SECONDS = 0.5;
 // Kept from before speech starts, so the first syllable isn't clipped
 const PRE_ROLL_SECONDS = 0.2;
 

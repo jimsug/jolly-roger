@@ -28,7 +28,8 @@ files:
   - imports/client/voice/capability.ts
   - imports/client/voice/speechWindows.ts
   - imports/client/voice/transcriberProtocol.ts
-updated: 2026-12-09T23:10:00Z
+  - imports/client/voice/UtteranceChunker.ts
+updated: 2026-12-09T23:20:00Z
 ---
 
 # Voice dingwords (plan)
@@ -819,6 +820,10 @@ Done after the phases above, 2026-12-09:
   three or more, which the prompt lifted to 10. Decoding stops at about six
   tokens a second of audio plus ten, so a transcriber stuck repeating
   itself on noise doesn't run on to 224.
+
+- **No pass for a blip.** An utterance needs half a second of speech to be
+  transcribed (up from 0.3 s): a cough or a "yeah" is less, a dingword
+  said on its own about that.
 
 Not done, waiting on upstream: converting the voice methods to
 `evan/zod-methods` (their arg schemas are already `z.strictObject`), and

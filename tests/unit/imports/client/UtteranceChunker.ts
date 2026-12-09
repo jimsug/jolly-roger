@@ -27,6 +27,9 @@ describe("UtteranceChunker", function () {
 
   it("ignores blips, and keeps a short pause inside one utterance", function () {
     assert.isEmpty(run(tone(0.1), quiet(1)).out);
+    // A "yeah" is dropped; a word said on its own isn't
+    assert.isEmpty(run(tone(0.4), quiet(1)).out);
+    assert.lengthOf(run(tone(0.6), quiet(1)).out, 1);
     assert.lengthOf(run(tone(1), quiet(0.3), tone(1), quiet(1)).out, 1);
   });
 
