@@ -59,6 +59,8 @@ export async function installOnDeviceRecognition(): Promise<boolean> {
     | RecognitionStatics
     | undefined;
   if (!SR) return false;
+  // Headless Chrome crashes the tab on available() (see capability.ts)
+  if (navigator.webdriver) return false;
   try {
     const options = { langs: LANGS, processLocally: true };
     if ((await SR.available(options)) === "available") return true;

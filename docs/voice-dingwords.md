@@ -29,7 +29,7 @@ files:
   - imports/client/voice/speechWindows.ts
   - imports/client/voice/transcriberProtocol.ts
   - imports/client/voice/UtteranceChunker.ts
-updated: 2026-12-09T23:20:00Z
+updated: 2026-12-09T23:30:00Z
 ---
 
 # Voice dingwords (plan)
@@ -824,6 +824,10 @@ Done after the phases above, 2026-12-09:
 - **No pass for a blip.** An utterance needs half a second of speech to be
   transcribed (up from 0.3 s): a cough or a "yeah" is less, a dingword
   said on its own about that.
+
+- **Automation guard.** `SpeechRecognition.available()` crashes the tab in
+  headless Chrome, so the pre-screen and the install skip it when
+  `navigator.webdriver` is set.
 
 Not done, waiting on upstream: converting the voice methods to
 `evan/zod-methods` (their arg schemas are already `z.strictObject`), and

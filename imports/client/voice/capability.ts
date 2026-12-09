@@ -80,6 +80,9 @@ export async function preScreen(): Promise<PreScreen> {
 
 // Asking doesn't download anything or need a permission
 async function localSpeechAvailable(): Promise<boolean> {
+  // Headless Chrome, as automated tests run it, crashes the tab on
+  // available(); a browser under automation isn't someone's to listen on
+  if (navigator.webdriver) return false;
   const SR = recognitionConstructor() as unknown as
     | {
         available(options: {
