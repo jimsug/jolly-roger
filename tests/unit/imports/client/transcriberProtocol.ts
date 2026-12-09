@@ -1,6 +1,8 @@
 import { assert } from "chai";
 import {
   joinUtterances,
+  MAX_DECODE_TOKENS,
+  maxNewTokens,
   TRANSCRIBER_SAMPLE_RATE,
   UTTERANCE_GAP_SECONDS,
   vocabularyPrompt,
@@ -23,21 +25,41 @@ describe("transcriberProtocol", function () {
   });
 
   describe("vocabularyPrompt", function () {
-    // One token per character, near enough for testing the cut
-    const chars = (text: string) => text.length;
+    // Tokens as whisper would count them: a word's band is set here, and a
+    // whole prompt is one token per character, near enough to test the cut
+    const counter = (bands: Record<string, number>) => (text: string) =>
+      bands[text.trim()] ?? text.length;
 
-    it("lists the words, longest first", function () {
+    it("puts the words whisper finds rarest first, otherwise in the order given", function () {
       assert.equal(
-        vocabularyPrompt(["meta", "semaphore", "flag"], chars),
-        " semaphore, flag, meta.",
+        vocabularyPrompt(
+          ["flag", "meta", "priya", "semaphore", "kakuro"],
+          counter({ flag: 1, meta: 1, priya: 2, semaphore: 3, kakuro: 4 }),
+        ),
+        " semaphore, kakuro, priya, flag, meta.",
       );
-      assert.equal(vocabularyPrompt([], chars), "");
+      assert.equal(vocabularyPrompt([], counter({})), "");
     });
 
-    it("drops words that don't fit, keeping the long ones", function () {
+    it("leaves out what doesn't fit, everyday words first", function () {
       assert.equal(
-        vocabularyPrompt(["meta", "semaphore", "slitherlink"], chars, 25),
-        " slitherlink, semaphore.",
+        vocabularyPrompt(
+          ["flag", "slitherlink", "semaphore", "meta"],
+          counter({ flag: 1, meta: 1, slitherlink: 3, semaphore: 3 }),
+          30,
+        ),
+        " slitherlink, semaphore, flag.",
+      );
+    });
+  });
+
+  describe("maxNewTokens", function () {
+    it("allows about six tokens a second, up to whisper's limit", function () {
+      assert.equal(maxNewTokens(TRANSCRIBER_SAMPLE_RATE * 3), 28);
+      assert.equal(maxNewTokens(0), 10);
+      assert.equal(
+        maxNewTokens(TRANSCRIBER_SAMPLE_RATE * 60),
+        MAX_DECODE_TOKENS,
       );
     });
   });

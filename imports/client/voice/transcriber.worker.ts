@@ -24,6 +24,7 @@ import type {
 } from "./transcriberProtocol";
 import {
   joinUtterances,
+  maxNewTokens,
   TRANSCRIBER_SAMPLE_RATE,
   vocabularyPrompt,
 } from "./transcriberProtocol";
@@ -266,11 +267,12 @@ async function transcribe(
     gc.decoder_start_token_id,
     gc.no_timestamps_token_id,
   ];
-  const { input_features } = await processor(joinUtterances(utterances));
+  const audio = joinUtterances(utterances);
+  const { input_features } = await processor(audio);
   const output = await model.generate({
     inputs: input_features,
     decoder_input_ids: init,
-    max_new_tokens: 224,
+    max_new_tokens: maxNewTokens(audio.length),
   });
   const ids = Array.from(output.tolist()[0] ?? [], Number).slice(init.length);
   return tokenizer.decode(ids, { skip_special_tokens: true }).trim();

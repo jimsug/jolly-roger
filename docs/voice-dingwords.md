@@ -27,7 +27,8 @@ files:
   - imports/client/voice/webSpeechSession.ts
   - imports/client/voice/capability.ts
   - imports/client/voice/speechWindows.ts
-updated: 2026-12-09T23:00:00Z
+  - imports/client/voice/transcriberProtocol.ts
+updated: 2026-12-09T23:10:00Z
 ---
 
 # Voice dingwords (plan)
@@ -810,6 +811,14 @@ Done after the phases above, 2026-12-09:
   accents count once, and words are listed one from each receiver in turn,
   each's longest first, so a long list can't crowd out the others in the
   prompt.
+
+- **Prompting the rarest words, and decoding no more than the audio
+  needs.** The prompt fills in bands: words whisper spells in three tokens
+  or more, then two, then one, each band in the publication's order. In the
+  spike, unprompted tiny.en got 10 of 14 one-token dingwords but 2 of 14 of
+  three or more, which the prompt lifted to 10. Decoding stops at about six
+  tokens a second of audio plus ten, so a transcriber stuck repeating
+  itself on noise doesn't run on to 224.
 
 Not done, waiting on upstream: converting the voice methods to
 `evan/zod-methods` (their arg schemas are already `z.strictObject`), and

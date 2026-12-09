@@ -57,22 +57,38 @@ export function joinUtterances(utterances: Float32Array[]): Float32Array {
 }
 
 // The vocabulary as whisper's "previous text" prompt. Whisper only takes
-// about 224 prompt tokens, so when the list is long, the longest words (the
-// rarest, and the likeliest to come out wrong unprompted) go first and the
-// rest are left out.
+// about 224 prompt tokens, so on a long list some words can't be prompted
+// (they're still matched). The more tokens whisper spells a word with, the
+// rarer it is to whisper and the more the prompt helps: in the spike,
+// unprompted tiny.en got 10 of 14 one-token dingwords but 2 of 14 of three
+// tokens or more, and the prompt lifted those to 10. So words go in bands
+// (three tokens or more, then two, then one), each band in the
+// publication's order, which takes turns between receivers, and whatever
+// doesn't fit is left out.
 export function vocabularyPrompt(
   vocabulary: string[],
   tokenCount: (text: string) => number,
   maxTokens = 200,
 ): string {
-  const words = [...new Set(vocabulary)].toSorted(
-    (a, b) => b.length - a.length || a.localeCompare(b),
-  );
+  const band = (w: string) => Math.min(3, tokenCount(` ${w}`));
+  const ordered = [...new Set(vocabulary)]
+    .map((word) => ({ word, band: band(word) }))
+    .toSorted((a, b) => b.band - a.band)
+    .map(({ word }) => word);
   const kept: string[] = [];
-  for (const word of words) {
+  for (const word of ordered) {
     const candidate = ` ${[...kept, word].join(", ")}.`;
     if (tokenCount(candidate) > maxTokens) continue;
     kept.push(word);
   }
   return kept.length > 0 ? ` ${kept.join(", ")}.` : "";
+}
+
+// The most tokens worth decoding for this much audio. Fast speech is about
+// 4 tokens a second; the cap stops a transcriber stuck repeating itself on
+// noise from running on to whisper's own limit.
+export const MAX_DECODE_TOKENS = 224;
+export function maxNewTokens(samples: number): number {
+  const seconds = samples / TRANSCRIBER_SAMPLE_RATE;
+  return Math.min(MAX_DECODE_TOKENS, Math.ceil(seconds * 6) + 10);
 }
