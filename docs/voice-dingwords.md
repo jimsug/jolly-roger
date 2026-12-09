@@ -29,7 +29,9 @@ files:
   - imports/client/voice/speechWindows.ts
   - imports/client/voice/transcriberProtocol.ts
   - imports/client/voice/UtteranceChunker.ts
-updated: 2026-12-09T00:07:00Z
+  - imports/lib/voiceSamplePassage.ts
+  - imports/server/methods/configureVoiceSamplePassage.ts
+updated: 2026-12-09T02:40:00Z
 ---
 
 # Voice dingwords (plan)
@@ -828,6 +830,13 @@ Done after the phases above, 2026-12-09:
 - **Automation guard.** `SpeechRecognition.available()` crashes the tab in
   headless Chrome, so the pre-screen and the install skip it when
   `navigator.webdriver` is set.
+
+- **Voice sample passage.** The built-in passage is now "The North Wind
+  and the Sun" (the IPA handbooks' standard text, Australian spelling)
+  instead of one with lorikeets and a jacaranda that not everyone can say.
+  The speaker model only cares about the voice, so an admin can set any
+  passage on the Setup page (`voice.samplePassage`); blank goes back to the
+  built-in one.
 
 Not done, waiting on upstream: converting the voice methods to
 `evan/zod-methods` (their arg schemas are already `z.strictObject`), and

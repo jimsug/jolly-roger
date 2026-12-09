@@ -47,6 +47,10 @@ import {
   VOICE_MODEL_ID,
   VOICE_MODEL_PREFIX,
 } from "../../lib/voiceModel";
+import {
+  DEFAULT_VOICE_SAMPLE_PASSAGE,
+  MAX_VOICE_SAMPLE_PASSAGE_LENGTH,
+} from "../../lib/voiceSamplePassage";
 import type { BoardServiceCredentials } from "../../methods/configureBoardService";
 import configureBoardService from "../../methods/configureBoardService";
 import configureClearBoardService from "../../methods/configureClearBoardService";
@@ -68,6 +72,7 @@ import configureS3ImageBucket from "../../methods/configureS3ImageBucket";
 import configureServerLanguage from "../../methods/configureServerLanguage";
 import configureTagSynonyms from "../../methods/configureTagSynonyms";
 import configureTeamName from "../../methods/configureTeamName";
+import configureVoiceSamplePassage from "../../methods/configureVoiceSamplePassage";
 import generateUploadToken from "../../methods/generateUploadToken";
 import installVoiceModel from "../../methods/installVoiceModel";
 import rotateBoardServiceCredentials from "../../methods/rotateBoardServiceCredentials";
@@ -1768,7 +1773,76 @@ const VoiceModelSection = () => {
         </Button>
       </ActionButtonRow>
       {bucketConfigured ? null : <p>Configure an image bucket above first.</p>}
+      <VoiceSamplePassageForm />
     </Section>
+  );
+};
+
+// What people read aloud for a voice sample. Any natural passage works:
+// the speaker model listens to the voice, not the words.
+const VoiceSamplePassageForm = () => {
+  const saved = useTracker(() => {
+    const setting = Settings.findOne({ name: "voice.samplePassage" });
+    return setting?.name === "voice.samplePassage" ? setting.value.text : "";
+  }, []);
+  const [text, setText] = useState(saved);
+  const [state, setState] = useState<
+    "idle" | "saving" | "saved" | { error: string }
+  >("idle");
+  const onChange: NonNullable<FormControlProps["onChange"]> = useCallback(
+    (e) => setText(e.currentTarget.value),
+    [],
+  );
+  const onSubmit = useCallback(
+    (e: React.SubmitEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      setState("saving");
+      configureVoiceSamplePassage.call({ text }, (err) => {
+        setState(err ? { error: err.message } : "saved");
+      });
+    },
+    [text],
+  );
+  const idPrefix = useId();
+
+  return (
+    <form onSubmit={onSubmit} className="mt-4">
+      {state === "saved" ? (
+        <Alert variant="success" dismissible onClose={() => setState("idle")}>
+          Saved.
+        </Alert>
+      ) : null}
+      {typeof state === "object" ? (
+        <Alert variant="danger" dismissible onClose={() => setState("idle")}>
+          Saving failed: {state.error}
+        </Alert>
+      ) : null}
+      <FormGroup className="mb-3" controlId={`${idPrefix}-sample-passage`}>
+        <FormLabel>Voice sample passage</FormLabel>
+        <FormControl
+          as="textarea"
+          rows={5}
+          placeholder={DEFAULT_VOICE_SAMPLE_PASSAGE}
+          value={text}
+          maxLength={MAX_VOICE_SAMPLE_PASSAGE_LENGTH}
+          disabled={state === "saving"}
+          onChange={onChange}
+        />
+        <FormText>
+          What people read aloud when they record a voice sample, so their
+          device only transcribes them. Any natural passage that takes about
+          half a minute to read works: the voiceprint comes from the voice, not
+          the words, so pick something your hunters can read comfortably. Leave
+          it blank for the built-in one, Aesop&apos;s &ldquo;The North Wind and
+          the Sun&rdquo;.
+        </FormText>
+      </FormGroup>
+      <ActionButtonRow>
+        <Button variant="primary" type="submit" disabled={state === "saving"}>
+          Save
+        </Button>
+      </ActionButtonRow>
+    </form>
   );
 };
 

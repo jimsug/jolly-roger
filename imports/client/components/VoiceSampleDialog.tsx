@@ -4,7 +4,9 @@ import Button from "react-bootstrap/Button";
 import Modal from "react-bootstrap/Modal";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
+import { DEFAULT_VOICE_SAMPLE_PASSAGE } from "../../lib/voiceSamplePassage";
 import voiceModelLocation from "../../methods/voiceModelLocation";
+import voiceSamplePassage from "../../methods/voiceSamplePassage";
 import { transcriberDevice } from "../voice/capability";
 import type { ReadingRecorder } from "../voice/recordReading";
 import recordReading from "../voice/recordReading";
@@ -30,6 +32,8 @@ const VoiceSampleDialog = ({
 }) => {
   const { t } = useTranslation();
   const [step, setStep] = useState<Step>("intro");
+  // This server's own passage, if it set one
+  const [passage, setPassage] = useState<string>();
   const [error, setError] = useState<string>();
   const recorder = useRef<ReadingRecorder | undefined>(undefined);
   const transcriber = useRef<Transcriber | undefined>(undefined);
@@ -62,7 +66,11 @@ const VoiceSampleDialog = ({
   const start = useCallback(() => {
     void (async () => {
       try {
-        const location = await voiceModelLocation.callPromise();
+        const [location, serverPassage] = await Promise.all([
+          voiceModelLocation.callPromise(),
+          voiceSamplePassage.callPromise(),
+        ]);
+        setPassage(serverPassage ?? undefined);
         if (!location) {
           throw new Error(
             t(
@@ -108,7 +116,7 @@ const VoiceSampleDialog = ({
         <p>
           {t(
             "profile.voice.sample.intro",
-            "Read a short passage aloud, about 20 seconds, the way you'd talk in a call. It becomes a voiceprint on this device, so that it only transcribes you and not other people near your microphone. The voiceprint never leaves this device, and you can delete it.",
+            "Read a short passage aloud, the way you'd talk in a call. It becomes a voiceprint on this device, so that it only transcribes you and not other people near your microphone. The voiceprint never leaves this device, and you can delete it.",
           )}
         </p>
       );
@@ -126,10 +134,8 @@ const VoiceSampleDialog = ({
     case "reading":
       body = (
         <Passage>
-          {t(
-            "profile.voice.sample.passage",
-            "Yesterday afternoon the weather turned, so we packed up the garden chairs and went inside. My neighbour was fixing an old bicycle in the garage, and the radio was playing something with far too much trumpet. I made a pot of tea, burnt the toast, and decided the evening would be a quiet one after all. Outside, a few lorikeets argued in the jacaranda until it got dark.",
-          )}
+          {passage ??
+            t("profile.voice.sample.passage", DEFAULT_VOICE_SAMPLE_PASSAGE)}
         </Passage>
       );
       footer = (

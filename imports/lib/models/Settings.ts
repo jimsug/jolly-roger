@@ -93,6 +93,12 @@ const SettingDiscriminatedUnion = z.discriminatedUnion("name", [
     }),
   }),
   z.object({
+    // The passage people read for a voice sample on this server, replacing
+    // DEFAULT_VOICE_SAMPLE_PASSAGE in imports/lib/voiceSamplePassage.ts
+    name: z.literal("voice.samplePassage"),
+    value: z.object({ text: nonEmptyString }),
+  }),
+  z.object({
     name: z.literal("server.settings"),
     value: z.object({
       // Comma-separated tag names that new hunts start with, overriding the
