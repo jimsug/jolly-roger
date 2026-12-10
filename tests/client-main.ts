@@ -57,6 +57,7 @@ import "./unit/imports/client/speakerGate";
 import "./unit/imports/client/speechWindows";
 import "./unit/imports/client/transcriber";
 import "./unit/imports/client/transcriberProtocol";
+import "./unit/imports/client/transcriptionTest";
 import "./unit/imports/client/typedSubscribe";
 import "./unit/imports/client/uploadChatImage";
 import "./unit/imports/client/micCapture";

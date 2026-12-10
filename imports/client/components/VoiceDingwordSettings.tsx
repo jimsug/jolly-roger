@@ -28,6 +28,7 @@ import {
 } from "../voice/voiceprint";
 import VoiceDingwordVocabulary from "../voiceDingwordVocabulary";
 import ReadingCheck from "./ReadingCheck";
+import TranscriptionTest from "./TranscriptionTest";
 import VoiceSampleDialog from "./VoiceSampleDialog";
 
 // The voice dingword settings on your own profile (docs/voice-dingwords.md).
@@ -80,6 +81,12 @@ const VoiceDingwordSettings = () => {
     () => (huntId ? VoiceDingwordVocabulary.findOne(huntId)?.words : []) ?? [],
     [huntId],
   );
+  const huntAliases = useTracker(
+    () =>
+      (huntId ? VoiceDingwordVocabulary.findOne(huntId)?.aliases : []) ?? [],
+    [huntId],
+  );
+  const [testing, setTesting] = useState(false);
   // Read again after a reading or a removal changes it
   const [calibrationVersion, setCalibrationVersion] = useState(0);
   const calibration = useMemo(
@@ -237,6 +244,14 @@ const VoiceDingwordSettings = () => {
             disabled={device.checking}
           >
             {t("profile.voice.check", "Check this device")}
+          </Button>{" "}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setTesting(true)}
+            disabled={device.checking || !device.canTranscribe}
+          >
+            {t("profile.voice.tryIt", "Try transcription")}
           </Button>
         </div>
         {nudgeDismissed && !voiceTranscription ? (
@@ -467,6 +482,19 @@ const VoiceDingwordSettings = () => {
 
       <VoiceSampleDialog show={sampling} onHide={() => setSampling(false)} />
 
+      <TranscriptionTest
+        show={testing}
+        onHide={() => setTesting(false)}
+        ownWordsOnly={!voiceTranscription}
+        vocabulary={
+          voiceTranscription
+            ? { words: huntWords, aliases: huntAliases }
+            : {
+                words: ownWords,
+                aliases: ownAliases.flatMap(({ aliases }) => aliases),
+              }
+        }
+      />
       <ReadingCheck
         show={reading !== undefined}
         onHide={() => setReading(undefined)}

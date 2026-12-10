@@ -31,7 +31,9 @@ files:
   - imports/client/voice/UtteranceChunker.ts
   - imports/lib/voiceSamplePassage.ts
   - imports/server/methods/configureVoiceSamplePassage.ts
-updated: 2026-12-09T02:40:00Z
+  - imports/client/components/TranscriptionTest.tsx
+  - imports/client/voice/transcriptionTest.ts
+updated: 2026-12-10T10:26:00Z
 ---
 
 # Voice dingwords (plan)
@@ -837,6 +839,17 @@ Done after the phases above, 2026-12-09:
   The speaker model only cares about the voice, so an admin can set any
   passage on the Setup page (`voice.samplePassage`); blank goes back to the
   built-in one.
+
+- **Try transcription.** A profile dialog, beside "Check this device",
+  that runs the call pipeline as a dry run: talk, and each utterance shows
+  what was heard (after rewrites), which words might ding (open matching,
+  as the prefilter; the server goes by each person's own setting), what
+  would have been sent or that it would stay on the device, and how long
+  it took. A level meter shows the mic is working. The own-voice gate and
+  back-off apply as in a call. Nothing is sent or kept, and it stops itself
+  after three minutes. Before someone turns transcription on, the hunt's
+  vocabulary isn't published to them, so it listens for their own
+  dingwords instead.
 
 Not done, waiting on upstream: converting the voice methods to
 `evan/zod-methods` (their arg schemas are already `z.strictObject`), and
