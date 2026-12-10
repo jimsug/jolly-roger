@@ -64,14 +64,12 @@ const TranscriptionTest = ({
   show,
   onHide,
   vocabulary,
-  ownWordsOnly,
 }: {
   show: boolean;
   onHide: () => void;
+  // The user's own dingwords and aliases, which they can change and try
+  // again; with none, it just transcribes
   vocabulary: { words: string[]; aliases: string[] };
-  // Before opting in, the hunt's words aren't available, so it listens for
-  // the user's own
-  ownWordsOnly: boolean;
 }) => {
   const { t } = useTranslation();
   const [phase, setPhase] = useState<Phase>("intro");
@@ -257,20 +255,19 @@ const TranscriptionTest = ({
         <p>
           {t(
             "profile.voice.test.intro",
-            "Talk as you would in a call and see what this device makes of it: what it heard, which dingwords it might ding for, and what would have been sent to the server. Nothing is sent or kept; it all goes when you close this.",
+            "Talk as you would in a call and see what this device makes of it. Nothing is sent or kept; it all goes when you close this.",
           )}
         </p>
         <p className="small">
-          {ownWordsOnly
+          {words > 0
             ? t(
                 "profile.voice.test.ownWords",
-                "Listening for your own dingwords ({{count}}). Once you turn transcription on, it listens for your teammates' instead, as in a call.",
+                "It listens for your own dingwords ({{count}}), so you can say them and see how they come out, what would catch them, and what would have been sent to the server. Change them on this page and try again. In a call it listens for your teammates' words instead.",
                 { count: words },
               )
             : t(
-                "profile.voice.test.huntWords",
-                "Listening for your teammates' dingwords in this hunt ({{count}}), as in a call.",
-                { count: words },
+                "profile.voice.test.noWords",
+                "You have no dingwords, so this just shows what it hears. Add some on this page to see which would be caught.",
               )}
         </p>
         {phase === "error" && error ? (
@@ -318,24 +315,28 @@ const TranscriptionTest = ({
                       ))}
                     </Said>
                     <Detail>
-                      {line.wouldSend.length > 0 ? (
-                        <>
-                          {t("profile.voice.test.wouldSend", "Would send:")}{" "}
-                          {line.wouldSend.map((w) => (
-                            <Sent key={w}>{w}</Sent>
-                          ))}
-                        </>
-                      ) : (
-                        t(
-                          "profile.voice.test.staysHere",
-                          "Would stay on this device.",
-                        )
-                      )}
-                      {line.ms === undefined
-                        ? null
-                        : ` · ${t("profile.voice.test.took", "{{seconds}} s", {
-                            seconds: (line.ms / 1000).toFixed(1),
-                          })}`}
+                      {[
+                        words === 0 ? undefined : line.wouldSend.length > 0 ? (
+                          <span key="send">
+                            {t("profile.voice.test.wouldSend", "Would send:")}{" "}
+                            {line.wouldSend.map((w) => (
+                              <Sent key={w}>{w}</Sent>
+                            ))}
+                          </span>
+                        ) : (
+                          t(
+                            "profile.voice.test.staysHere",
+                            "Would stay on this device.",
+                          )
+                        ),
+                        line.ms === undefined
+                          ? undefined
+                          : t("profile.voice.test.took", "{{seconds}} s", {
+                              seconds: (line.ms / 1000).toFixed(1),
+                            }),
+                      ]
+                        .filter((part) => part !== undefined)
+                        .flatMap((part, i) => (i > 0 ? [" · ", part] : [part]))}
                     </Detail>
                   </>
                 )}

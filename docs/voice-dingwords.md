@@ -33,7 +33,7 @@ files:
   - imports/server/methods/configureVoiceSamplePassage.ts
   - imports/client/components/TranscriptionTest.tsx
   - imports/client/voice/transcriptionTest.ts
-updated: 2026-12-10T10:26:00Z
+updated: 2026-12-10T10:32:00Z
 ---
 
 # Voice dingwords (plan)
@@ -847,9 +847,10 @@ Done after the phases above, 2026-12-09:
   would have been sent or that it would stay on the device, and how long
   it took. A level meter shows the mic is working. The own-voice gate and
   back-off apply as in a call. Nothing is sent or kept, and it stops itself
-  after three minutes. Before someone turns transcription on, the hunt's
-  vocabulary isn't published to them, so it listens for their own
-  dingwords instead.
+  after three minutes. It listens for the user's own dingwords and aliases,
+  which they can change and try again (and which are always there, opted
+  in or not); with none it just transcribes, unprompted, which comes out a
+  little rougher than in a call.
 
 Not done, waiting on upstream: converting the voice methods to
 `evan/zod-methods` (their arg schemas are already `z.strictObject`), and

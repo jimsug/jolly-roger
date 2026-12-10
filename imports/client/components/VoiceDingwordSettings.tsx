@@ -81,11 +81,6 @@ const VoiceDingwordSettings = () => {
     () => (huntId ? VoiceDingwordVocabulary.findOne(huntId)?.words : []) ?? [],
     [huntId],
   );
-  const huntAliases = useTracker(
-    () =>
-      (huntId ? VoiceDingwordVocabulary.findOne(huntId)?.aliases : []) ?? [],
-    [huntId],
-  );
   const [testing, setTesting] = useState(false);
   // Read again after a reading or a removal changes it
   const [calibrationVersion, setCalibrationVersion] = useState(0);
@@ -485,15 +480,10 @@ const VoiceDingwordSettings = () => {
       <TranscriptionTest
         show={testing}
         onHide={() => setTesting(false)}
-        ownWordsOnly={!voiceTranscription}
-        vocabulary={
-          voiceTranscription
-            ? { words: huntWords, aliases: huntAliases }
-            : {
-                words: ownWords,
-                aliases: ownAliases.flatMap(({ aliases }) => aliases),
-              }
-        }
+        vocabulary={{
+          words: ownWords,
+          aliases: ownAliases.flatMap(({ aliases }) => aliases),
+        }}
       />
       <ReadingCheck
         show={reading !== undefined}
