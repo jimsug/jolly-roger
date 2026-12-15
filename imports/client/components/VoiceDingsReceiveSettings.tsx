@@ -71,10 +71,11 @@ const VoiceDingsReceiveSettings = () => {
           checked={voiceDingwords}
           onChange={(e) => save(e.currentTarget.checked)}
           label={t("profile.voice.receive", "Dingwords said in calls")}
+          aria-describedby={`${idPrefix}-voice-dingwords-help`}
         />
         <SaveStatus state={switchStatus} />
       </LabelRow>
-      <FormText>
+      <FormText id={`${idPrefix}-voice-dingwords-help`}>
         {t(
           "profile.voice.receiveHelp",
           "When a teammate says one of your dingwords in a call you're not in, you get a notification with what they said. Best effort: their device does the listening.",
@@ -97,6 +98,7 @@ const VoiceDingsReceiveSettings = () => {
                       {t("profile.voice.alias", "{{word}} as “{{alias}}”", {
                         word,
                         alias,
+                        interpolation: { escapeValue: false },
                       })}
                       <Button
                         variant="link"
@@ -105,7 +107,7 @@ const VoiceDingsReceiveSettings = () => {
                         aria-label={t(
                           "profile.voice.removeAlias",
                           "Remove “{{alias}}”",
-                          { alias },
+                          { alias, interpolation: { escapeValue: false } },
                         )}
                         onClick={() =>
                           saveAliases(

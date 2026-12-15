@@ -215,17 +215,22 @@ const VoiceTranscriptionSettings = () => {
             "profile.voice.transcribe",
             "Listen for teammates' dingwords when I talk",
           )}
+          aria-describedby={`${idPrefix}-transcribe-help ${idPrefix}-device-status`}
         />
         <SaveStatus state={saveStatus} />
       </LabelRow>
-      <FormText>
+      <FormText id={`${idPrefix}-transcribe-help`}>
         {t(
           "profile.voice.transcribeHelp",
           "Your speech is transcribed on this device and never uploaded. Only the few words around a possible dingword are sent, and only the teammate it's for sees them.",
         )}
       </FormText>
       <Nested>
-        <VoiceDeviceStatus status={device.status} on={voiceTranscription}>
+        <VoiceDeviceStatus
+          status={device.status}
+          on={voiceTranscription}
+          id={`${idPrefix}-device-status`}
+        >
           <StatusRow label={t("profile.voice.ownVoiceRow", "Only my voice")}>
             {ownVoiceLine}
           </StatusRow>

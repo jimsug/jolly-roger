@@ -42,22 +42,50 @@ describe("SelfTranscribingBadge", function () {
     return calls;
   };
 
-  it("pauses while listening and resumes when paused by you", function () {
+  it("explains itself on a click, and pauses or resumes from there", async function () {
     const calls = renderBadge("listening");
-    fireEvent.click(screen.getByRole("button", { name: /pause listening/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Listening for dingwords" }),
+    );
+    assert.deepEqual(calls, [], "explaining isn't pausing");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pause for this call" }),
+    );
     cleanup();
     const more = renderBadge("paused-by-you");
-    fireEvent.click(screen.getByRole("button", { name: /resume listening/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Listening for dingwords paused" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Resume listening" }),
+    );
     assert.deepEqual([...calls, ...more], ["pause", "resume"]);
   });
 
-  it("shows nothing when transcription isn't available, and no button when the device is busy", function () {
+  it("is a 24 px target round the same small corner", function () {
+    renderBadge("listening");
+    const button = screen.getByRole("button");
+    const { width, height } = button.getBoundingClientRect();
+    assert.isAtLeast(width, 24);
+    assert.isAtLeast(height, 24);
+    const icon = button.querySelector("span")!.getBoundingClientRect();
+    assert.isBelow(icon.width, 24);
+  });
+
+  it("shows nothing when transcription isn't on, and explains a busy pause", async function () {
     renderBadge("unavailable");
     assert.isNull(document.querySelector("svg"));
     cleanup();
     renderBadge("paused-busy");
-    assert.isNotNull(document.querySelector("svg"));
-    assert.isNull(screen.queryByRole("button"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Not listening for dingwords now" }),
+    );
+    await waitFor(() =>
+      assert.include(
+        document.querySelector(".popover")?.textContent,
+        "paused while your device is busy",
+      ),
+    );
   });
 
   it("stays, muted, when on for the account but not set up here, and says where to set it up", async function () {

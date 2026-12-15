@@ -119,6 +119,15 @@ describe("OwnProfilePage", function () {
     );
   });
 
+  it("ties each checkbox's help to it", function () {
+    renderPage();
+    const offsite = screen.getByLabelText("I'm hunting remotely");
+    const help = document.querySelector(
+      `#${CSS.escape(offsite.getAttribute("aria-describedby") ?? "")}`,
+    );
+    assert.include(help?.textContent, "sort below the rest of their group");
+  });
+
   it("saves the fork's preferences as they change, on their own", function () {
     renderPage();
     fireEvent.click(screen.getByLabelText("I'm hunting remotely"));

@@ -285,6 +285,7 @@ const SetUpDeviceDialog = ({
                     {t("profile.voice.rewrite", "“{{heard}}” → {{word}}", {
                       heard,
                       word,
+                      interpolation: { escapeValue: false },
                     })}
                     <Button
                       variant="link"
@@ -293,7 +294,7 @@ const SetUpDeviceDialog = ({
                       aria-label={t(
                         "profile.voice.removeRewrite",
                         "Forget “{{heard}}”",
-                        { heard },
+                        { heard, interpolation: { escapeValue: false } },
                       )}
                       onClick={() => {
                         removeRewrite(heard);
@@ -357,8 +358,9 @@ const SetUpDeviceDialog = ({
                 onLocalChange();
               }}
               label={t("profile.voice.gate", "Skip speech that isn't my voice")}
+              aria-describedby={`${idPrefix}-voice-gate-help`}
             />
-            <FormText className="d-block">
+            <FormText className="d-block" id={`${idPrefix}-voice-gate-help`}>
               {t(
                 "profile.voice.recordedAt",
                 "Voice sample recorded {{when}}.",

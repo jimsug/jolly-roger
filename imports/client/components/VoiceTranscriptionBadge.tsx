@@ -3,7 +3,9 @@ import { faClosedCaptioning } from "@fortawesome/free-solid-svg-icons/faClosedCa
 import { faClosedCaptioningSlash } from "@fortawesome/free-solid-svg-icons/faClosedCaptioningSlash";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { TFunction } from "i18next";
+import type React from "react";
 import { useId } from "react";
+import Button from "react-bootstrap/Button";
 import OverlayTrigger from "react-bootstrap/OverlayTrigger";
 import Popover from "react-bootstrap/Popover";
 import { useTranslation } from "react-i18next";
@@ -35,14 +37,14 @@ export const TranscribingIcon = styled.span<{ $paused?: boolean }>`
 `;
 
 // The clickable corner itself, above the speaking spectrum like the icon
-// sitting inside it
+// sitting inside it, and bigger than it so it's a fair target
 const SelfBadgeButton = styled.button`
   position: absolute;
   left: 0;
   bottom: 0;
   z-index: 1;
-  width: 15px;
-  height: 14px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
   background: none;
@@ -52,13 +54,6 @@ const SelfBadgeButton = styled.button`
     left: 0;
     bottom: 0;
   }
-`;
-
-// A bigger target around the same corner, for the muted states, which open
-// an explanation rather than act
-const SelfBadgeMenuButton = styled(SelfBadgeButton)`
-  width: 24px;
-  height: 24px;
 `;
 
 // Where this device gets set up: the profile, which opens the set-up there
@@ -84,7 +79,7 @@ export function selfVoiceLine(
     case "listening":
       return t(
         "audio.voice.listening",
-        "Your device is listening for teammates' dingwords. Click the corner badge to pause for this call.",
+        "Your device is listening for teammates' dingwords. The corner badge pauses it for this call.",
       );
     case "paused-busy":
       return t(
@@ -94,7 +89,7 @@ export function selfVoiceLine(
     case "paused-by-you":
       return t(
         "audio.voice.pausedByYou",
-        "You paused dingword listening for this call. Click the corner badge to resume.",
+        "You paused dingword listening for this call. The corner badge resumes it.",
       );
     case "off-busy":
       return t(
@@ -147,64 +142,70 @@ export const SelfTranscribingBadge = ({
   if (status === "unavailable") {
     return null;
   }
-  if (status === "not-set-up" || status === "failed") {
-    // On for the account, but this device can't: say so, muted, rather than
-    // show nothing, and point at where to fix it
-    return (
-      <OverlayTrigger
-        trigger="click"
-        rootClose
-        placement="top"
-        overlay={
-          <Popover id={popoverId}>
-            <Popover.Body>
-              <p className="mb-2">{selfVoiceLine(status, t)}</p>
-              <a href={setUpDeviceHref()} target="_blank" rel="noopener">
-                {status === "failed"
-                  ? t("audio.voice.checkAgain", "Check this device again")
-                  : t("audio.voice.setUp", "Set up this device")}
-              </a>
-            </Popover.Body>
-          </Popover>
-        }
-      >
-        <SelfBadgeMenuButton
-          type="button"
-          aria-label={t(
-            "audio.voice.notListening",
-            "Not listening for dingwords on this device",
-          )}
-        >
-          <TranscribingIcon $paused>
-            <FontAwesomeIcon icon={faClosedCaptioningSlash} />
-          </TranscribingIcon>
-        </SelfBadgeMenuButton>
-      </OverlayTrigger>
-    );
-  }
   const active = status === "listening" || status === "loading";
-  const pausedByYou = status === "paused-by-you";
-  const icon = (
-    <TranscribingIcon $paused={!active}>
-      <FontAwesomeIcon
-        icon={active ? faClosedCaptioning : faClosedCaptioningSlash}
-      />
-    </TranscribingIcon>
-  );
-  if (!active && !pausedByYou) {
-    return icon;
+  let label: string;
+  let action: React.ReactNode = null;
+  switch (status) {
+    case "listening":
+    case "loading":
+      label = t("audio.voice.listeningLabel", "Listening for dingwords");
+      action = (
+        <Button size="sm" variant="outline-secondary" onClick={onPause}>
+          {t("audio.voice.pause", "Pause for this call")}
+        </Button>
+      );
+      break;
+    case "paused-by-you":
+      label = t("audio.voice.pausedLabel", "Listening for dingwords paused");
+      action = (
+        <Button size="sm" onClick={onResume}>
+          {t("audio.voice.resume", "Resume listening")}
+        </Button>
+      );
+      break;
+    case "not-set-up":
+    case "failed":
+      // On for the account, but this device can't: say so, muted, rather
+      // than show nothing, and point at where to fix it
+      label = t(
+        "audio.voice.notListening",
+        "Not listening for dingwords on this device",
+      );
+      action = (
+        <a href={setUpDeviceHref()} target="_blank" rel="noopener">
+          {status === "failed"
+            ? t("audio.voice.checkAgain", "Check this device again")
+            : t("audio.voice.setUp", "Set up this device")}
+        </a>
+      );
+      break;
+    default:
+      label = t("audio.voice.notNowLabel", "Not listening for dingwords now");
   }
+  // A tap or click explains it, so it doesn't rely on hovering
   return (
-    <SelfBadgeButton
-      type="button"
-      onClick={pausedByYou ? onResume : onPause}
-      aria-label={
-        pausedByYou
-          ? t("audio.voice.resume", "Resume listening for dingwords")
-          : t("audio.voice.pause", "Pause listening for dingwords")
+    <OverlayTrigger
+      trigger="click"
+      rootClose
+      placement="top"
+      overlay={
+        <Popover id={popoverId}>
+          <Popover.Body>
+            <p className={action ? "mb-2" : "mb-0"}>
+              {selfVoiceLine(status, t)}
+            </p>
+            {action}
+          </Popover.Body>
+        </Popover>
       }
     >
-      {icon}
-    </SelfBadgeButton>
+      <SelfBadgeButton type="button" aria-label={label}>
+        <TranscribingIcon $paused={!active}>
+          <FontAwesomeIcon
+            icon={active ? faClosedCaptioning : faClosedCaptioningSlash}
+          />
+        </TranscribingIcon>
+      </SelfBadgeButton>
+    </OverlayTrigger>
   );
 };

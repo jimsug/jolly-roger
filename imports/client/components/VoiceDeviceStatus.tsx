@@ -227,10 +227,13 @@ export function deviceStatusText(
 const VoiceDeviceStatus = ({
   status,
   on,
+  id,
   children,
 }: {
   status: DeviceStatus;
   on: boolean;
+  // For the status line, to describe a control by
+  id?: string;
   // More StatusRows
   children?: React.ReactNode;
 }) => {
@@ -238,7 +241,7 @@ const VoiceDeviceStatus = ({
   return (
     <Box>
       <StatusRow label={t("profile.voice.thisDevice", "This device")}>
-        <DeviceStatusLine status={status} on={on} />
+        <DeviceStatusLine status={status} on={on} id={id} />
       </StatusRow>
       {children}
     </Box>
@@ -250,14 +253,16 @@ const VoiceDeviceStatus = ({
 export const DeviceStatusLine = ({
   status,
   on,
+  id,
 }: {
   status: DeviceStatus;
   on: boolean;
+  id?: string;
 }) => {
   const { t } = useTranslation();
   const { badge, line } = deviceStatusText(status, on, t);
   return (
-    <output className="d-block">
+    <output className="d-block" id={id}>
       {status.kind === "checking" ? (
         <FontAwesomeIcon icon={faSpinner} spin className="me-2" />
       ) : null}

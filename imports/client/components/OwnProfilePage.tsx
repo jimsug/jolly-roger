@@ -909,8 +909,9 @@ const OwnProfilePage = ({
             "profile.boardComments.checkbox",
             "Tell me about board comments on puzzles I'm on",
           )}
+          aria-describedby={`${idPrefix}-board-comments-help`}
         />
-        <FormText>
+        <FormText id={`${idPrefix}-board-comments-help`}>
           {t(
             "profile.boardComments.help",
             "When someone pins a new comment to a puzzle's card on the whiteboard, you'll get a notification if you've had that puzzle open in the last few minutes, are in its call, or have bookmarked it.",
@@ -931,8 +932,9 @@ const OwnProfilePage = ({
           checked={isOffsite}
           onChange={handleIsOffsiteChange}
           label={t("profile.offsite.checkbox", "I'm hunting remotely")}
+          aria-describedby={`${idPrefix}-is-offsite-help`}
         />
-        <FormText>
+        <FormText id={`${idPrefix}-is-offsite-help`}>
           <Trans
             i18nKey="profile.offsite.help"
             t={t}

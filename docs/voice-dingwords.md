@@ -40,7 +40,7 @@ files:
   - imports/client/components/VoiceTranscriptionBadge.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-16T08:45:00Z
+updated: 2026-12-16T09:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -958,6 +958,16 @@ Done 2026-12-16, after a review of the profile page, one commit each:
     run at all; it now says why it stayed off (no model, the error, or too
     slow), shows the size before "Turn on", and says if saving an answer
     failed.
+- **The call badge, and accessibility.**
+  - The badge was a 15×14 px button explained only on hover. It's a 24 px
+    target round the same small corner now, and a click or tap opens what
+    it means, with Pause or Resume there, in every state.
+  - The check's progress and result are in a live region, and the help
+    text under each of the fork's switches and checkboxes describes it
+    (`aria-describedby`). The transcribe switch is also described by the
+    device's status.
+  - "Whisper" no longer appears in anything people read, and free text
+    (aliases, fixes, error messages) is no longer HTML-escaped twice.
 
 ## Running it locally
 

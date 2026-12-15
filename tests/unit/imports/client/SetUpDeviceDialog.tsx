@@ -121,6 +121,7 @@ describe("setting up a device for voice dingwords", function () {
         screen.getByRole("dialog").textContent,
         "This needs a faster device",
       );
+      assert.notMatch(document.body.textContent ?? "", /whisper/i);
     });
   });
 
@@ -134,6 +135,18 @@ describe("setting up a device for voice dingwords", function () {
         hunts: [],
       });
       save = sinon.stub(setVoiceDingwordSettings, "call");
+    });
+
+    it("is described by its help and the device's status", function () {
+      render(<VoiceTranscriptionSettings />);
+      const description = (
+        screen.getByLabelText(SWITCH).getAttribute("aria-describedby") ?? ""
+      )
+        .split(" ")
+        .map((id) => document.querySelector(`#${CSS.escape(id)}`)?.textContent)
+        .join(" ");
+      assert.include(description, "never uploaded");
+      assert.include(description, "Not set up");
     });
 
     it("turns straight on where the device is set up", function () {
