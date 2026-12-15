@@ -6,8 +6,13 @@ import { assert } from "chai";
 import Settings from "../../../../imports/lib/models/Settings";
 import type { VoiceModelFile } from "../../../../imports/lib/voiceModel";
 import {
+  VOICE_COHORT_PATH,
   VOICE_MODEL_FILES,
   VOICE_MODEL_PREFIX,
+  VOICE_ORT_BUNDLE_PATH,
+  VOICE_SPEAKER_DOWNLOAD_BYTES,
+  VOICE_SPEAKER_MODEL_PATH,
+  VOICE_TRANSCRIBER_DOWNLOAD_BYTES,
 } from "../../../../imports/lib/voiceModel";
 import installVoiceModelFiles from "../../../../imports/server/installVoiceModelFiles";
 import voiceModelBaseUrl from "../../../../imports/server/voiceModelBaseUrl";
@@ -105,6 +110,18 @@ describe("voice model", function () {
         assert.isAbove(file.bytes, 0, file.path);
         assert.match(file.source, /^(https:\/\/|private:)/, file.path);
       }
+    });
+  });
+
+  describe("download sizes", function () {
+    it("counts what the check loads apart from what a voice sample adds", function () {
+      const mb = (bytes: number) => Math.round(bytes / 1e6);
+      assert.equal(mb(VOICE_TRANSCRIBER_DOWNLOAD_BYTES), 52);
+      assert.equal(mb(VOICE_SPEAKER_DOWNLOAD_BYTES), 30);
+      assert.deepEqual(
+        VOICE_MODEL_FILES.filter((f) => f.speaker).map((f) => f.path),
+        [VOICE_ORT_BUNDLE_PATH, VOICE_SPEAKER_MODEL_PATH, VOICE_COHORT_PATH],
+      );
     });
   });
 

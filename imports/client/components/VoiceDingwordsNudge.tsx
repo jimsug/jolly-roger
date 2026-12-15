@@ -2,16 +2,18 @@ import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faMicrophone } from "@fortawesome/free-solid-svg-icons/faMicrophone";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { TFunction } from "i18next";
 import { useCallback, useEffect, useState } from "react";
 import Button from "react-bootstrap/Button";
 import Toast from "react-bootstrap/Toast";
 import { useTranslation } from "react-i18next";
 import Flags from "../../Flags";
 import Hunts from "../../lib/models/Hunts";
-import { VOICE_MODEL_DOWNLOAD_BYTES } from "../../lib/voiceModel";
 import setVoiceDingwordSettings from "../../methods/setVoiceDingwordSettings";
 import voiceDingwordReceivers from "../../methods/voiceDingwordReceivers";
-import useDeviceCheck from "../voice/useDeviceCheck";
+import type { DeviceStatus } from "../voice/useDeviceCheck";
+import useDeviceCheck, { currentDeviceStatus } from "../voice/useDeviceCheck";
+import { megabytes } from "./VoiceDeviceStatus";
 
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 type NudgeKind = "transcribe" | "receive" | "setUp";
@@ -46,6 +48,37 @@ function snooze(kind: NudgeKind, how: "close" | "later" | "forever") {
   } catch {
     // Without storage it may just ask again
   }
+}
+
+// Why a check from the nudge didn't turn listening on, by how it ended
+export function whyNotOn(status: DeviceStatus, t: TFunction): string {
+  if (status.kind === "unavailable") {
+    switch (status.why) {
+      case "noModel":
+        return t(
+          "notification.voiceNudge.noModel",
+          "The speech model isn't installed on this server yet, so it stays off here.",
+        );
+      case "error":
+        return t(
+          "notification.voiceNudge.checkFailed",
+          "The check couldn't run, so it stays off here: {{message}}",
+          // Plain text, which React escapes itself
+          { message: status.message, interpolation: { escapeValue: false } },
+        );
+      case "tooSlow":
+        return t(
+          "notification.voiceNudge.notFastEnough",
+          "This device isn't fast enough for it, so it stays off here. You can check again from your profile.",
+        );
+      default:
+        break;
+    }
+  }
+  return t(
+    "notification.voiceNudge.notOn",
+    "It didn't pass, so it stays off here. Your profile says why.",
+  );
 }
 
 // Offers voice dingwords on a hunt that allows them (docs/voice-dingwords.md):
@@ -110,18 +143,37 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
               "notification.voiceNudge.setUpDone",
               "It's set up. A captions badge on your face in calls shows it's listening, and you can pause it there.",
             )
-          : t(
-              "notification.voiceNudge.setUpFailed",
-              "It didn't pass, so this device won't listen. Your profile says why.",
-            ),
+          : whyNotOn(currentDeviceStatus(), t),
       );
     });
   }, [device, t]);
 
+  // A save that fails says so, where the nudge was
+  const [saveError, setSaveError] = useState<string>();
+  const save = useCallback(
+    (settings: Parameters<typeof setVoiceDingwordSettings.call>[0]) => {
+      setVoiceDingwordSettings.call(settings, (error) => {
+        if (error) {
+          setSaveError(
+            t(
+              "notification.voiceNudge.saveFailed",
+              "Couldn't save that: {{message}}",
+              {
+                message: error.reason ?? error.message,
+                interpolation: { escapeValue: false },
+              },
+            ),
+          );
+        }
+      });
+    },
+    [t],
+  );
+
   const turnOnTranscription = useCallback(() => {
     void device.runBenchmark().then((passed) => {
       if (passed) {
-        setVoiceDingwordSettings.call({ voiceTranscription: true });
+        save({ voiceTranscription: true });
         setOutcome(
           t(
             "notification.voiceNudge.on",
@@ -129,17 +181,26 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
           ),
         );
       } else {
-        setOutcome(
-          t(
-            "notification.voiceNudge.notFastEnough",
-            "This device isn't fast enough for it, so it stays off. You can check again from your profile.",
-          ),
-        );
+        setOutcome(whyNotOn(currentDeviceStatus(), t));
       }
     });
-  }, [device, t]);
+  }, [device, save, t]);
 
   if (!state.allowed) return null;
+
+  if (saveError) {
+    return (
+      <Toast onClose={() => setSaveError(undefined)}>
+        <Toast.Header>
+          <FontAwesomeIcon icon={faMicrophone} className="me-2" />
+          <strong className="me-auto">
+            {t("notification.voiceNudge.title", "Voice dingwords")}
+          </strong>
+        </Toast.Header>
+        <Toast.Body>{saveError}</Toast.Body>
+      </Toast>
+    );
+  }
 
   const offerTranscribe =
     !hidden.has("transcribe") &&
@@ -165,7 +226,6 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
     !snoozed("receive");
 
   if (offerTranscribe) {
-    const megabytes = Math.round(VOICE_MODEL_DOWNLOAD_BYTES / 1e6);
     return (
       <Toast onClose={() => hide("transcribe", "close")}>
         <Toast.Header>
@@ -180,7 +240,7 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
               <p>
                 {t(
                   "notification.voiceNudge.transcribe",
-                  "This device can listen for teammates' dingwords while you talk in calls. Your speech is transcribed on this device and never uploaded; only the few words around a match are sent, to the person it's for.",
+                  "This device can listen for teammates' dingwords while you talk in calls. Your speech is transcribed here and never uploaded. Only the few words around a possible dingword are sent, and only the teammate it's for sees them.",
                 )}
               </p>
               {device.checking ? (
@@ -188,34 +248,41 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
                   {t(
                     "notification.voiceNudge.checking",
                     "Checking this device (downloads about {{megabytes}} MB)…",
-                    { megabytes },
+                    { megabytes: megabytes() },
                   )}
                 </p>
               ) : (
-                <div className="d-flex gap-2 flex-wrap">
-                  <Button size="sm" onClick={turnOnTranscription}>
-                    {t("notification.voiceNudge.turnOn", "Turn on")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => hide("transcribe", "later")}
-                  >
-                    {t("notification.voiceNudge.notNow", "Not now")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="link"
-                    onClick={() => {
-                      setVoiceDingwordSettings.call({
-                        voiceTranscriptionNudgeDismissed: true,
-                      });
-                      hide("transcribe", "close");
-                    }}
-                  >
-                    {t("notification.voiceNudge.dontAsk", "Don't ask again")}
-                  </Button>
-                </div>
+                <>
+                  <p className="small">
+                    {t(
+                      "notification.voiceNudge.size",
+                      "Turning it on checks this device first, which downloads about {{megabytes}} MB.",
+                      { megabytes: megabytes() },
+                    )}
+                  </p>
+                  <div className="d-flex gap-2 flex-wrap">
+                    <Button size="sm" onClick={turnOnTranscription}>
+                      {t("notification.voiceNudge.turnOn", "Turn on")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => hide("transcribe", "later")}
+                    >
+                      {t("notification.voiceNudge.notNow", "Not now")}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="link"
+                      onClick={() => {
+                        save({ voiceTranscriptionNudgeDismissed: true });
+                        hide("transcribe", "close");
+                      }}
+                    >
+                      {t("notification.voiceNudge.dontAsk", "Don't ask again")}
+                    </Button>
+                  </div>
+                </>
               )}
             </>
           )}
@@ -253,7 +320,7 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
                   {t(
                     "notification.voiceNudge.checking",
                     "Checking this device (downloads about {{megabytes}} MB)…",
-                    { megabytes: Math.round(VOICE_MODEL_DOWNLOAD_BYTES / 1e6) },
+                    { megabytes: megabytes() },
                   )}
                 </p>
               ) : (
@@ -305,11 +372,11 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
               "Get dingwords from calls too? When a teammate who has turned it on says one of your dingwords in a call you're not in, you'll get a notification with what they said.",
             )}
           </p>
-          <div className="d-flex gap-2">
+          <div className="d-flex gap-2 flex-wrap">
             <Button
               size="sm"
               onClick={() => {
-                setVoiceDingwordSettings.call({ voiceDingwords: true });
+                save({ voiceDingwords: true });
                 hide("receive", "close");
               }}
             >
@@ -321,6 +388,17 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
               onClick={() => hide("receive", "later")}
             >
               {t("notification.voiceNudge.notNow", "Not now")}
+            </Button>
+            <Button
+              size="sm"
+              variant="link"
+              onClick={() => {
+                // Deciding no is deciding: it only asks while undecided
+                save({ voiceDingwords: false });
+                hide("receive", "close");
+              }}
+            >
+              {t("notification.voiceNudge.dontAsk", "Don't ask again")}
             </Button>
           </div>
         </Toast.Body>

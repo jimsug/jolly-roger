@@ -43,9 +43,10 @@ import {
   tagSynonymRuleProblems,
 } from "../../lib/tagNames";
 import {
-  VOICE_MODEL_DOWNLOAD_BYTES,
   VOICE_MODEL_ID,
   VOICE_MODEL_PREFIX,
+  VOICE_SPEAKER_DOWNLOAD_BYTES,
+  VOICE_TRANSCRIBER_DOWNLOAD_BYTES,
 } from "../../lib/voiceModel";
 import {
   DEFAULT_VOICE_SAMPLE_PASSAGE,
@@ -1715,7 +1716,8 @@ const VoiceModelSection = () => {
   const progress = job?.result as
     | { filesCompleted?: number; filesTotal?: number }
     | undefined;
-  const megabytes = Math.round(VOICE_MODEL_DOWNLOAD_BYTES / 1e6);
+  const megabytes = Math.round(VOICE_TRANSCRIBER_DOWNLOAD_BYTES / 1e6);
+  const speakerMegabytes = Math.round(VOICE_SPEAKER_DOWNLOAD_BYTES / 1e6);
 
   return (
     <Section id="voice-model">
@@ -1728,9 +1730,9 @@ const VoiceModelSection = () => {
         browser, using a speech model that browsers load from the image bucket.
         Installing copies the model and the code that runs it into the bucket
         from Hugging Face and jsDelivr, checking each file against a pinned
-        hash. A browser downloads about {megabytes} MB the first time someone
-        turns transcription on there. Hunts still need voice dingwords allowed
-        before anyone can use them.
+        hash. A browser downloads about {megabytes} MB the first time its device
+        is checked, and about {speakerMegabytes} MB more for a voice sample.
+        Hunts still need voice dingwords allowed before anyone can use them.
       </p>
       <p>
         Browsers fetch these files from the bucket directly, so the bucket needs

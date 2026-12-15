@@ -54,6 +54,8 @@ export type VoiceModelFile = {
   // Stored gzipped (and served with Content-Encoding: gzip), for files that
   // shrink a lot
   gzip?: boolean;
+  // Only for the own-voice gate, so only loaded for a voice sample
+  speaker?: boolean;
 };
 
 const modelFile = (
@@ -109,6 +111,7 @@ export const VOICE_MODEL_FILES: VoiceModelFile[] = [
     bytes: 117929,
     contentType: "text/javascript",
     gzip: true,
+    speaker: true,
   },
   {
     path: VOICE_SPEAKER_MODEL_PATH,
@@ -117,6 +120,7 @@ export const VOICE_MODEL_FILES: VoiceModelFile[] = [
     sha256: "00eddc01af58afef93d870df1138e41711619b4b7c1c505b48106ee003daa833",
     bytes: 29281675,
     contentType: "application/octet-stream",
+    speaker: true,
   },
   {
     path: VOICE_COHORT_PATH,
@@ -124,6 +128,7 @@ export const VOICE_MODEL_FILES: VoiceModelFile[] = [
     sha256: "90747740b02508f17388762caa8efcbd512f04bc82913c999921d0aab072e2ab",
     bytes: 378880,
     contentType: "application/octet-stream",
+    speaker: true,
   },
   modelFile(
     "config.json",
@@ -165,8 +170,16 @@ export const VOICE_MODEL_FILES: VoiceModelFile[] = [
 ];
 
 // Roughly what a browser downloads the first time (the gzipped files come to
-// about a quarter of their size)
-export const VOICE_MODEL_DOWNLOAD_BYTES = VOICE_MODEL_FILES.reduce(
-  (total, file) => total + (file.gzip ? file.bytes / 4 : file.bytes),
-  0,
+// about a quarter of their size): for the device check and transcribing,
+// and on top of that for a voice sample, which also needs the speaker model
+const downloadBytes = (files: VoiceModelFile[]) =>
+  files.reduce(
+    (total, file) => total + (file.gzip ? file.bytes / 4 : file.bytes),
+    0,
+  );
+export const VOICE_TRANSCRIBER_DOWNLOAD_BYTES = downloadBytes(
+  VOICE_MODEL_FILES.filter((file) => !file.speaker),
+);
+export const VOICE_SPEAKER_DOWNLOAD_BYTES = downloadBytes(
+  VOICE_MODEL_FILES.filter((file) => file.speaker),
 );

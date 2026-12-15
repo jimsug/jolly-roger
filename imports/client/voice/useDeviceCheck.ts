@@ -184,6 +184,12 @@ export function runDeviceCheck(): Promise<boolean> {
   return running;
 }
 
+// Where this device stands now, for after a check
+export function currentDeviceStatus(): DeviceStatus {
+  const now = getSnapshot();
+  return deviceStatus(now.stored, now.checking, now.error, navigator.userAgent);
+}
+
 // Forgets a check that couldn't run, for tests to start clean
 export function resetDeviceCheck() {
   error = undefined;

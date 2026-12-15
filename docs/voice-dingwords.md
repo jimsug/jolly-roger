@@ -40,7 +40,7 @@ files:
   - imports/client/components/VoiceTranscriptionBadge.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-16T08:30:00Z
+updated: 2026-12-16T08:45:00Z
 ---
 
 # Voice dingwords (plan)
@@ -947,6 +947,17 @@ Done 2026-12-16, after a review of the profile page, one commit each:
   left the load's "Transcriber stopped" rejection unhandled, which the dev
   overlay showed over the page. It's caught now, and a start that's
   cancelled while it waits for the microphone lets go of it.
+- **The nudge and the download size.**
+  - "About 82 MB" counted every pinned file. The check loads about 52 MB;
+    the speaker model and cohort, about 30 MB more, only load for a voice
+    sample (`speaker` on those files in `voiceModel.ts`). The check, the
+    nudge, the voice sample step and the Setup page say so.
+  - The receive nudge has "Don't ask again", which answers no
+    (`voiceDingwords: false`); it only ever asks while undecided.
+  - The transcribe nudge said "isn't fast enough" when the check couldn't
+    run at all; it now says why it stayed off (no model, the error, or too
+    slow), shows the size before "Turn on", and says if saving an answer
+    failed.
 
 ## Running it locally
 

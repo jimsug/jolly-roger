@@ -17,7 +17,11 @@ import type { StoredVoiceprint } from "../voice/voiceprint";
 import { deleteVoiceprint, setGate } from "../voice/voiceprint";
 import ReadingCheck from "./ReadingCheck";
 import TranscriptionTest from "./TranscriptionTest";
-import { DeviceStatusLine } from "./VoiceDeviceStatus";
+import {
+  DeviceStatusLine,
+  megabytes,
+  sampleMegabytes,
+} from "./VoiceDeviceStatus";
 import VoiceSamplePanel from "./VoiceSamplePanel";
 
 const Steps = styled.ol`
@@ -397,7 +401,8 @@ const SetUpDeviceDialog = ({
   const helps: Record<SetUpStep, string> = {
     check: t(
       "profile.voice.setup.checkHelp",
-      "It times this device on a short clip, and downloads the speech model the first time.",
+      "It times this device on a short clip. The first time, it downloads about {{megabytes}} MB.",
+      { megabytes: megabytes() },
     ),
     try: t(
       "profile.voice.setup.tryHelp",
@@ -409,7 +414,8 @@ const SetUpDeviceDialog = ({
     ),
     sample: t(
       "profile.voice.setup.sampleHelp",
-      "Read a short passage so this device skips other people's speech, like someone else in the room. The sample stays on this device.",
+      "Read a short passage so this device skips other people's speech, like someone else in the room. The sample stays on this device. The first one downloads about {{megabytes}} MB more.",
+      { megabytes: sampleMegabytes() },
     ),
   };
 

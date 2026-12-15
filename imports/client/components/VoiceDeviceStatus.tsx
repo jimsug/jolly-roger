@@ -5,7 +5,10 @@ import type React from "react";
 import Badge from "react-bootstrap/Badge";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
-import { VOICE_MODEL_DOWNLOAD_BYTES } from "../../lib/voiceModel";
+import {
+  VOICE_SPEAKER_DOWNLOAD_BYTES,
+  VOICE_TRANSCRIBER_DOWNLOAD_BYTES,
+} from "../../lib/voiceModel";
 import { BENCHMARK_MAX_RTF, browserName } from "../voice/capability";
 import type { DeviceStatus } from "../voice/useDeviceCheck";
 
@@ -49,7 +52,11 @@ export const StatusRow = ({
   </Row>
 );
 
-export const megabytes = () => Math.round(VOICE_MODEL_DOWNLOAD_BYTES / 1e6);
+// What the check downloads the first time, and what a voice sample adds
+export const megabytes = () =>
+  Math.round(VOICE_TRANSCRIBER_DOWNLOAD_BYTES / 1e6);
+export const sampleMegabytes = () =>
+  Math.round(VOICE_SPEAKER_DOWNLOAD_BYTES / 1e6);
 
 type StatusText = {
   badge?: { label: string; bg: string; text?: "dark" };
