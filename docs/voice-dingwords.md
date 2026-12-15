@@ -33,7 +33,8 @@ files:
   - imports/server/methods/configureVoiceSamplePassage.ts
   - imports/client/components/TranscriptionTest.tsx
   - imports/client/voice/transcriptionTest.ts
-updated: 2026-12-15T13:00:00Z
+  - imports/server/voiceModelBaseUrl.ts
+updated: 2026-12-16T01:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -854,6 +855,16 @@ Done after the phases above, 2026-12-09:
 Not done, waiting on upstream: converting the voice methods to
 `evan/zod-methods` (their arg schemas are already `z.strictObject`), and
 putting voice rows into `evan/dingwords-digest`'s grouped view.
+
+## Running it locally
+
+A development server can load the model from a local copy instead of the
+image bucket: set `VOICE_MODEL_LOCAL_BASE` to where it's served, and
+browsers load from `${VOICE_MODEL_LOCAL_BASE}/${VOICE_MODEL_PREFIX}`,
+whether or not the model is installed in the bucket. The copy is the
+bucket's files under that prefix, served with
+`Access-Control-Allow-Origin` (plain files are fine; the bucket's gzip is
+only to save bytes). It's ignored outside `Meteor.isDevelopment`.
 
 ## Decided
 

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 import { Accounts } from "meteor/accounts-base";
+import { Meteor } from "meteor/meteor";
 import { assert } from "chai";
 import Settings from "../../../../imports/lib/models/Settings";
 import type { VoiceModelFile } from "../../../../imports/lib/voiceModel";
@@ -143,6 +144,22 @@ describe("voice model", function () {
         await voiceModelBaseUrl(),
         `https://s3.ap-southeast-2.amazonaws.com/jr-images/${VOICE_MODEL_PREFIX}`,
       );
+    });
+
+    it("is a local copy in development when one is set, installed or not", async function () {
+      const saved = process.env.VOICE_MODEL_LOCAL_BASE;
+      process.env.VOICE_MODEL_LOCAL_BASE = "http://127.0.0.1:3700/";
+      try {
+        assert.equal(
+          await voiceModelBaseUrl(),
+          Meteor.isDevelopment
+            ? `http://127.0.0.1:3700/${VOICE_MODEL_PREFIX}`
+            : undefined,
+        );
+      } finally {
+        if (saved === undefined) delete process.env.VOICE_MODEL_LOCAL_BASE;
+        else process.env.VOICE_MODEL_LOCAL_BASE = saved;
+      }
     });
   });
 });
