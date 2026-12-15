@@ -30,7 +30,17 @@ const BOARD_FOCUS: BoardFocus = { focusComment: focusBoardComment };
 // Operators create it (and can remove it); after that every member can
 // open it.
 
+// On its own the board takes the window below the navbar
 const BoardLayout = styled(FixedLayout)`
+  display: flex;
+  flex-direction: column;
+`;
+
+// Beside the whiteboard puzzle's chat it takes the document's pane, which
+// FixedLayout would ignore and cover the chat
+const PaneLayout = styled.div`
+  flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 `;
@@ -225,7 +235,7 @@ const BoardPage = () => {
   }
 
   const boardContent = (
-    <BoardLayout>
+    <>
       {canRemove && (
         <OperatorBar>
           <RemoveBoardButton huntId={huntId} />
@@ -234,11 +244,11 @@ const BoardPage = () => {
       <Frame>
         <DocumentDisplay document={board} displayMode="embed" user={user} />
       </Frame>
-    </BoardLayout>
+    </>
   );
   // A board made before boards had a whiteboard puzzle gets one when its
   // token is first minted; until then it's shown on its own
-  if (!board.value.chatPuzzle) return boardContent;
+  if (!board.value.chatPuzzle) return <BoardLayout>{boardContent}</BoardLayout>;
 
   // The whiteboard puzzle's chat and call around the board, as a puzzle's
   // page has them around its document. Its comments are in that chat, and
@@ -247,7 +257,7 @@ const BoardPage = () => {
     <BoardFocusContext value={BOARD_FOCUS}>
       <PuzzlePage
         puzzleIdOverride={board.value.chatPuzzle}
-        content={boardContent}
+        content={<PaneLayout>{boardContent}</PaneLayout>}
       />
     </BoardFocusContext>
   );
