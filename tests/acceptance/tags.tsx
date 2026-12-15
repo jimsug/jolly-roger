@@ -470,6 +470,9 @@ if (Meteor.isClient) {
       });
 
       it("rejects outsiders before anything is written", async function () {
+        // Logs in as an outsider and back, which can take most of mocha's
+        // default 2 s by itself
+        this.timeout(20000);
         const { huntId, puzzleIds } = await setUpHunt("tags add permissions", [
           ["cryptic"],
         ]);
