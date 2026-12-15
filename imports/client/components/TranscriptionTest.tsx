@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Badge from "react-bootstrap/Badge";
 import Button from "react-bootstrap/Button";
-import Modal from "react-bootstrap/Modal";
 import ProgressBar from "react-bootstrap/ProgressBar";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
@@ -59,14 +58,11 @@ const Sent = styled.q`
 // Talk and see what transcription makes of it, as in a call but sending
 // nothing: what it heard, which words might ding, what would have gone to
 // the server, and how long each bit took. Like testing a microphone's level,
-// for accuracy. Nothing is kept once it's closed.
+// for accuracy. A step of setting up a device; nothing is kept once it's
+// left.
 const TranscriptionTest = ({
-  show,
-  onHide,
   vocabulary,
 }: {
-  show: boolean;
-  onHide: () => void;
   // The user's own dingwords and aliases, which they can change and try
   // again; with none, it just transcribes
   vocabulary: { words: string[]; aliases: string[] };
@@ -85,14 +81,6 @@ const TranscriptionTest = ({
     stopRef.current = undefined;
     setLevel(0);
   }, []);
-
-  const close = useCallback(() => {
-    stop();
-    setLines([]);
-    setPhase("intro");
-    setError(undefined);
-    onHide();
-  }, [stop, onHide]);
 
   useEffect(() => stop, [stop]);
 
@@ -245,128 +233,120 @@ const TranscriptionTest = ({
   const words = vocabulary.words.length + vocabulary.aliases.length;
 
   return (
-    <Modal show={show} onHide={close} size="lg">
-      <Modal.Header closeButton>
-        <Modal.Title>
-          {t("profile.voice.test.title", "Try transcription")}
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
-        <p>
+    <div>
+      <p className="small">
+        {words > 0
+          ? t(
+              "profile.voice.test.ownWords",
+              "It listens for your dingwords ({{count}}, with what they also match), so you can say them and see how they come out and what would be sent.",
+              { count: vocabulary.words.length },
+            )
+          : t(
+              "profile.voice.test.noWords",
+              "You have no dingwords, so this just shows what it hears.",
+            )}
+      </p>
+      {phase === "error" && error ? (
+        <Alert variant="danger">{error}</Alert>
+      ) : null}
+      {phase === "loading" ? (
+        <p>{t("profile.voice.test.loading", "Getting ready…")}</p>
+      ) : null}
+      {phase === "listening" ? (
+        <ProgressBar
+          now={level * 100}
+          className="mb-3"
+          aria-label={t("profile.voice.test.level", "Microphone level")}
+        />
+      ) : null}
+      {lines.length > 0 ? (
+        <Lines aria-live="polite">
+          {lines.map((line) => (
+            <li key={line.id}>
+              {"skipped" in line ? (
+                <Detail>
+                  {line.skipped === "not-you"
+                    ? t(
+                        "profile.voice.test.notYou",
+                        "Skipped: that didn't sound like your voice sample.",
+                      )
+                    : t(
+                        "profile.voice.test.busy",
+                        "Skipped: this device fell behind, as it would in a busy call.",
+                      )}
+                </Detail>
+              ) : (
+                <>
+                  <Said>
+                    {line.text}{" "}
+                    {line.mightDing.map((word) => (
+                      <Badge
+                        key={word}
+                        bg="warning"
+                        text="dark"
+                        className="me-1"
+                      >
+                        {word}
+                      </Badge>
+                    ))}
+                  </Said>
+                  <Detail>
+                    {[
+                      words === 0 ? undefined : line.wouldSend.length > 0 ? (
+                        <span key="send">
+                          {t("profile.voice.test.wouldSend", "Would send:")}{" "}
+                          {line.wouldSend.map((w) => (
+                            <Sent key={w}>{w}</Sent>
+                          ))}
+                        </span>
+                      ) : (
+                        t(
+                          "profile.voice.test.staysHere",
+                          "Would stay on this device.",
+                        )
+                      ),
+                      line.ms === undefined
+                        ? undefined
+                        : t("profile.voice.test.took", "{{seconds}} s", {
+                            seconds: (line.ms / 1000).toFixed(1),
+                          }),
+                    ]
+                      .filter((part) => part !== undefined)
+                      .flatMap((part, i) => (i > 0 ? [" · ", part] : [part]))}
+                  </Detail>
+                </>
+              )}
+            </li>
+          ))}
+        </Lines>
+      ) : null}
+      {phase === "listening" && lines.length === 0 ? (
+        <p className="text-muted">
           {t(
-            "profile.voice.test.intro",
-            "Talk as you would in a call and see what this device makes of it. Nothing is sent or kept; it all goes when you close this.",
+            "profile.voice.test.waiting",
+            "Listening. Say something, then pause.",
           )}
         </p>
-        <p className="small">
-          {words > 0
-            ? t(
-                "profile.voice.test.ownWords",
-                "It listens for your own dingwords ({{count}}), so you can say them and see how they come out, what would catch them, and what would have been sent to the server. Change them on this page and try again. In a call it listens for your teammates' words instead.",
-                { count: words },
-              )
-            : t(
-                "profile.voice.test.noWords",
-                "You have no dingwords, so this just shows what it hears. Add some on this page to see which would be caught.",
-              )}
-        </p>
-        {phase === "error" && error ? (
-          <Alert variant="danger">{error}</Alert>
-        ) : null}
-        {phase === "loading" ? (
-          <p>{t("profile.voice.test.loading", "Getting ready…")}</p>
-        ) : null}
-        {phase === "listening" ? (
-          <ProgressBar
-            now={level * 100}
-            className="mb-3"
-            aria-label={t("profile.voice.test.level", "Microphone level")}
-          />
-        ) : null}
-        {lines.length > 0 ? (
-          <Lines aria-live="polite">
-            {lines.map((line) => (
-              <li key={line.id}>
-                {"skipped" in line ? (
-                  <Detail>
-                    {line.skipped === "not-you"
-                      ? t(
-                          "profile.voice.test.notYou",
-                          "Skipped: that didn't sound like your voice sample.",
-                        )
-                      : t(
-                          "profile.voice.test.busy",
-                          "Skipped: this device fell behind, as it would in a busy call.",
-                        )}
-                  </Detail>
-                ) : (
-                  <>
-                    <Said>
-                      {line.text}{" "}
-                      {line.mightDing.map((word) => (
-                        <Badge
-                          key={word}
-                          bg="warning"
-                          text="dark"
-                          className="me-1"
-                        >
-                          {word}
-                        </Badge>
-                      ))}
-                    </Said>
-                    <Detail>
-                      {[
-                        words === 0 ? undefined : line.wouldSend.length > 0 ? (
-                          <span key="send">
-                            {t("profile.voice.test.wouldSend", "Would send:")}{" "}
-                            {line.wouldSend.map((w) => (
-                              <Sent key={w}>{w}</Sent>
-                            ))}
-                          </span>
-                        ) : (
-                          t(
-                            "profile.voice.test.staysHere",
-                            "Would stay on this device.",
-                          )
-                        ),
-                        line.ms === undefined
-                          ? undefined
-                          : t("profile.voice.test.took", "{{seconds}} s", {
-                              seconds: (line.ms / 1000).toFixed(1),
-                            }),
-                      ]
-                        .filter((part) => part !== undefined)
-                        .flatMap((part, i) => (i > 0 ? [" · ", part] : [part]))}
-                    </Detail>
-                  </>
-                )}
-              </li>
-            ))}
-          </Lines>
-        ) : null}
-        {phase === "listening" && lines.length === 0 ? (
-          <p className="text-muted">
-            {t(
-              "profile.voice.test.waiting",
-              "Listening. Say something, then pause.",
-            )}
-          </p>
-        ) : null}
-      </Modal.Body>
-      <Modal.Footer>
+      ) : null}
+      <div className="mt-2">
         {phase === "listening" || phase === "loading" ? (
-          <Button onClick={finish} disabled={phase === "loading"}>
+          <Button
+            variant="outline-secondary"
+            size="sm"
+            onClick={finish}
+            disabled={phase === "loading"}
+          >
             {t("profile.voice.test.stop", "Stop")}
           </Button>
         ) : (
-          <Button onClick={start}>
+          <Button variant="outline-primary" size="sm" onClick={start}>
             {phase === "intro"
               ? t("profile.voice.test.start", "Start")
               : t("profile.voice.test.again", "Start again")}
           </Button>
         )}
-      </Modal.Footer>
-    </Modal>
+      </div>
+    </div>
   );
 };
 

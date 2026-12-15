@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
-import Modal from "react-bootstrap/Modal";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { DEFAULT_VOICE_SAMPLE_PASSAGE } from "../../lib/voiceSamplePassage";
@@ -22,13 +21,14 @@ const Passage = styled.p`
 type Step = "intro" | "reading" | "working" | "done" | "error";
 
 // Records about 20 s of the user reading a neutral passage and turns it
-// into a voiceprint for the own-voice gate, on this device
-const VoiceSampleDialog = ({
-  show,
-  onHide,
+// into a voiceprint for the own-voice gate, on this device, as a step of
+// setting it up
+const VoiceSamplePanel = ({
+  onSaved,
+  startLabel,
 }: {
-  show: boolean;
-  onHide: () => void;
+  onSaved: () => void;
+  startLabel: string;
 }) => {
   const { t } = useTranslation();
   const [step, setStep] = useState<Step>("intro");
@@ -56,12 +56,11 @@ const VoiceSampleDialog = ({
     [cleanUp],
   );
 
-  const close = useCallback(() => {
+  const reset = useCallback(() => {
     cleanUp();
     setStep("intro");
     setError(undefined);
-    onHide();
-  }, [cleanUp, onHide]);
+  }, [cleanUp]);
 
   const start = useCallback(() => {
     void (async () => {
@@ -102,33 +101,22 @@ const VoiceSampleDialog = ({
         saveVoiceprint(await transcriber.current!.enrol(recordings));
         cleanUp();
         setStep("done");
+        onSaved();
       } catch (e) {
         fail(e);
       }
     })();
-  }, [cleanUp, fail]);
+  }, [cleanUp, fail, onSaved]);
 
   let body;
   let footer;
   switch (step) {
     case "intro":
-      body = (
-        <p>
-          {t(
-            "profile.voice.sample.intro",
-            "Read a short passage aloud, the way you'd talk in a call. It becomes a voiceprint on this device, so that it only transcribes you and not other people near your microphone. The voiceprint never leaves this device, and you can delete it.",
-          )}
-        </p>
-      );
+      body = null;
       footer = (
-        <>
-          <Button variant="secondary" onClick={close}>
-            {t("common.cancel", "Cancel")}
-          </Button>
-          <Button onClick={start}>
-            {t("profile.voice.sample.start", "Start")}
-          </Button>
-        </>
+        <Button variant="outline-primary" size="sm" onClick={start}>
+          {startLabel}
+        </Button>
       );
       break;
     case "reading":
@@ -139,9 +127,14 @@ const VoiceSampleDialog = ({
         </Passage>
       );
       footer = (
-        <Button onClick={finish}>
-          {t("profile.voice.sample.finish", "Finish")}
-        </Button>
+        <>
+          <Button variant="outline-primary" size="sm" onClick={finish}>
+            {t("profile.voice.sample.finish", "Finish")}
+          </Button>
+          <Button variant="outline-secondary" size="sm" onClick={reset}>
+            {t("common.cancel", "Cancel")}
+          </Button>
+        </>
       );
       break;
     case "working":
@@ -157,13 +150,17 @@ const VoiceSampleDialog = ({
           )}
         </p>
       );
-      footer = <Button onClick={close}>{t("common.done", "Done")}</Button>;
+      footer = (
+        <Button variant="outline-secondary" size="sm" onClick={start}>
+          {startLabel}
+        </Button>
+      );
       break;
     case "error":
       body = <Alert variant="danger">{error}</Alert>;
       footer = (
-        <Button variant="secondary" onClick={close}>
-          {t("common.close", "Close")}
+        <Button variant="outline-secondary" size="sm" onClick={reset}>
+          {t("profile.voice.sample.tryAgain", "Try again")}
         </Button>
       );
       break;
@@ -172,16 +169,11 @@ const VoiceSampleDialog = ({
   }
 
   return (
-    <Modal show={show} onHide={close} backdrop="static">
-      <Modal.Header closeButton>
-        <Modal.Title>
-          {t("profile.voice.sample.title", "Record a voice sample")}
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body>{body}</Modal.Body>
-      {footer ? <Modal.Footer>{footer}</Modal.Footer> : null}
-    </Modal>
+    <div>
+      {body}
+      {footer ? <div className="d-flex gap-2 mt-2">{footer}</div> : null}
+    </div>
   );
 };
 
-export default VoiceSampleDialog;
+export default VoiceSamplePanel;

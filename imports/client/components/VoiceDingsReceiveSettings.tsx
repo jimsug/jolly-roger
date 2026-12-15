@@ -12,9 +12,6 @@ import Flags from "../../Flags";
 import { aliasesFor } from "../../lib/dingwordLogic";
 import setDingwordAliases from "../../methods/setDingwordAliases";
 import setVoiceDingwordSettings from "../../methods/setVoiceDingwordSettings";
-import { pickReadingWords } from "../voice/readingScript";
-import useDeviceCheck from "../voice/useDeviceCheck";
-import ReadingCheck from "./ReadingCheck";
 
 // Under a switch, what only matters while it's on
 export const Nested = styled.div`
@@ -25,15 +22,15 @@ export const Nested = styled.div`
 
 // The receiving half of voice dingwords (docs/voice-dingwords.md), next to
 // the dingwords it's about: whether your dingwords said in calls notify you,
-// and what else they match there. Saves as it changes.
+// and what else they match there. Saves as it changes. Reading them aloud,
+// which finds those, is part of setting up a device.
 const VoiceDingsReceiveSettings = () => {
   const { t } = useTranslation();
   const idPrefix = useId();
-  const { voiceDingwords, ownWords, ownAliases, disabled } = useTracker(() => {
+  const { voiceDingwords, ownAliases, disabled } = useTracker(() => {
     const user = Meteor.user();
     return {
       voiceDingwords: !!user?.voiceDingwords,
-      ownWords: user?.dingwords ?? [],
       ownAliases: (user?.dingwords ?? [])
         .map((word) => ({ word, aliases: user ? aliasesFor(user, word) : [] }))
         .filter((a) => a.aliases.length > 0),
@@ -42,11 +39,6 @@ const VoiceDingsReceiveSettings = () => {
         Flags.active("disable.dingwords"),
     };
   }, []);
-  // Reading them aloud runs on whisper
-  const device = useDeviceCheck({ prescreen: false });
-  const whisperReady =
-    device.status.kind === "ready" && device.status.engine === "whisper";
-  const [reading, setReading] = useState(false);
   const [saveError, setSaveError] = useState<string>();
 
   const save = useCallback((on: boolean) => {
@@ -122,37 +114,14 @@ const VoiceDingsReceiveSettings = () => {
               ))}
             </ul>
           ) : null}
-          <FormText className="d-block mb-2">
+          <FormText className="d-block">
             {t(
               "profile.voice.heardHelp",
-              "Transcription can hear a word as something else. Read yours aloud to find out, and keep what they come out as.",
+              "Transcription can hear a word as something else. Read yours aloud from “Set up this device…”, under Audio, to find out and keep what they come out as.",
             )}
           </FormText>
-          <Button
-            variant="outline-secondary"
-            size="sm"
-            disabled={!whisperReady || ownWords.length === 0}
-            onClick={() => setReading(true)}
-          >
-            {t("profile.voice.readOwn", "Read my dingwords aloud…")}
-          </Button>
-          {!whisperReady ? (
-            <FormText className="d-block">
-              {t(
-                "profile.voice.readOwnNeedsSetUp",
-                "Set up this device under Audio first.",
-              )}
-            </FormText>
-          ) : null}
         </Nested>
       ) : null}
-      <ReadingCheck
-        show={reading}
-        onHide={() => setReading(false)}
-        mode="own"
-        words={pickReadingWords(ownWords)}
-        promptWords={ownWords}
-      />
     </FormGroup>
   );
 };

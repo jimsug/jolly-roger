@@ -38,7 +38,9 @@ files:
   - imports/client/voice/useDeviceCheck.ts
   - imports/client/components/VoiceDeviceStatus.tsx
   - imports/client/components/VoiceTranscriptionBadge.tsx
-updated: 2026-12-16T06:00:00Z
+  - imports/client/components/SetUpDeviceDialog.tsx
+  - imports/client/components/VoiceSamplePanel.tsx
+updated: 2026-12-16T07:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -908,6 +910,25 @@ Done 2026-12-16, after a review of the profile page, one commit each:
   The intro and headings are gone; the switches' help says it, including
   the one privacy sentence (only the few words around a possible dingword
   are sent, and only the teammate it's for sees them).
+- **One "Set up this device" dialog** (`SetUpDeviceDialog`) instead of
+  separate Check this device, Try transcription, Read my dingwords, teach
+  and voice sample buttons. It's a stepper, and only the first step is
+  needed:
+  1. check it's fast enough
+  2. try it (`TranscriptionTest`, as a panel)
+  3. read your dingwords aloud (`ReadingCheck`, as a panel), or, for
+     someone listening in a hunt, teammates' words, with the fixes kept
+  4. only my voice: the voice sample (`VoiceSamplePanel`), the gate
+     switch, and deleting it
+
+  Steps 3 and 4 need whisper. Each panel only exists while its step shows,
+  so leaving a step stops its microphone and transcriber. The page shows
+  the status row with two summary rows (only my voice, teammates' words)
+  and one "Set up this device…" button, so it no longer grows sections when
+  a check passes. The transcribe switch is never disabled: turning it on
+  where the device isn't set up starts the check and opens the dialog, and
+  the setting only turns on if the check passes, as the nudge does. The
+  call badge's link (`#set-up-device`) opens the dialog too.
 
 ## Running it locally
 

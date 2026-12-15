@@ -9,25 +9,45 @@ import { VOICE_MODEL_DOWNLOAD_BYTES } from "../../lib/voiceModel";
 import { BENCHMARK_MAX_RTF, browserName } from "../voice/capability";
 import type { DeviceStatus } from "../voice/useDeviceCheck";
 
-const Row = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem 0.75rem;
+const Box = styled.div`
   border: 1px solid var(--bs-border-color);
   border-radius: var(--bs-border-radius);
 `;
 
-const RowLabel = styled.div`
-  font-weight: 600;
-  flex: 0 0 8rem;
+const Row = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 0.75rem;
+
+  & + & {
+    border-top: 1px solid var(--bs-border-color);
+  }
 `;
 
-const RowBody = styled.output`
-  display: block;
-  flex: 1 1 16rem;
+const RowLabel = styled.div`
+  font-weight: 600;
+  flex: 0 0 9.5rem;
 `;
+
+const RowBody = styled.div`
+  flex: 1 1 14rem;
+`;
+
+// One more line under the device's status, about what's set up on it
+export const StatusRow = ({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) => (
+  <Row>
+    <RowLabel>{label}</RowLabel>
+    <RowBody>{children}</RowBody>
+  </Row>
+);
 
 export const megabytes = () => Math.round(VOICE_MODEL_DOWNLOAD_BYTES / 1e6);
 
@@ -196,35 +216,51 @@ export function deviceStatusText(
   }
 }
 
-// One row saying where this device stands, kept in a live region so the
-// check's progress and result are read out as they change
+// Where this device stands, in a box that more rows can join
 const VoiceDeviceStatus = ({
   status,
   on,
-  action,
+  children,
 }: {
   status: DeviceStatus;
   on: boolean;
-  action?: React.ReactNode;
+  // More StatusRows
+  children?: React.ReactNode;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <Box>
+      <StatusRow label={t("profile.voice.thisDevice", "This device")}>
+        <DeviceStatusLine status={status} on={on} />
+      </StatusRow>
+      {children}
+    </Box>
+  );
+};
+
+// The status itself, in an <output> so the check's progress and result are
+// read out as they change
+export const DeviceStatusLine = ({
+  status,
+  on,
+}: {
+  status: DeviceStatus;
+  on: boolean;
 }) => {
   const { t } = useTranslation();
   const { badge, line } = deviceStatusText(status, on, t);
   return (
-    <Row>
-      <RowLabel>{t("profile.voice.thisDevice", "This device")}</RowLabel>
-      <RowBody>
-        {status.kind === "checking" ? (
-          <FontAwesomeIcon icon={faSpinner} spin className="me-2" />
-        ) : null}
-        {badge ? (
-          <Badge bg={badge.bg} text={badge.text} className="me-2">
-            {badge.label}
-          </Badge>
-        ) : null}
-        {line}
-      </RowBody>
-      {action ? <div>{action}</div> : null}
-    </Row>
+    <output className="d-block">
+      {status.kind === "checking" ? (
+        <FontAwesomeIcon icon={faSpinner} spin className="me-2" />
+      ) : null}
+      {badge ? (
+        <Badge bg={badge.bg} text={badge.text} className="me-2">
+          {badge.label}
+        </Badge>
+      ) : null}
+      {line}
+    </output>
   );
 };
 

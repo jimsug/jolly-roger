@@ -59,6 +59,7 @@ import "./unit/imports/client/PuzzleModalForm";
 import "./unit/imports/client/PuzzleSection";
 import "./unit/imports/client/puzzleTitles";
 import "./unit/imports/client/search";
+import "./unit/imports/client/SetUpDeviceDialog";
 import "./unit/imports/client/readingScript";
 import "./unit/imports/client/speakerGate";
 import "./unit/imports/client/speechWindows";

@@ -1,39 +1,36 @@
 import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
-import { useCallback, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
 import FormCheck from "react-bootstrap/FormCheck";
 import FormGroup from "react-bootstrap/FormGroup";
-import FormSelect from "react-bootstrap/FormSelect";
 import FormText from "react-bootstrap/FormText";
 import { useTranslation } from "react-i18next";
 import Flags from "../../Flags";
-import { aliasesFor } from "../../lib/dingwordLogic";
+import { aliasesFor, foldDingwordText } from "../../lib/dingwordLogic";
 import Hunts from "../../lib/models/Hunts";
 import huntsAll from "../../lib/publications/huntsAll";
 import voiceDingwordVocabulary from "../../lib/publications/voiceDingwordVocabulary";
 import setVoiceDingwordSettings from "../../methods/setVoiceDingwordSettings";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
-import { removeRewrite, storedCalibration } from "../voice/calibration";
-import { pickReadingWords } from "../voice/readingScript";
+import { storedCalibration } from "../voice/calibration";
 import useDeviceCheck from "../voice/useDeviceCheck";
-import {
-  deleteVoiceprint,
-  setGate,
-  storedVoiceprint,
-} from "../voice/voiceprint";
+import { storedVoiceprint } from "../voice/voiceprint";
 import VoiceDingwordVocabulary from "../voiceDingwordVocabulary";
-import ReadingCheck from "./ReadingCheck";
-import TranscriptionTest from "./TranscriptionTest";
-import VoiceDeviceStatus from "./VoiceDeviceStatus";
+import type { SetUpStep } from "./SetUpDeviceDialog";
+import SetUpDeviceDialog from "./SetUpDeviceDialog";
+import VoiceDeviceStatus, { StatusRow } from "./VoiceDeviceStatus";
 import { Nested } from "./VoiceDingsReceiveSettings";
-import VoiceSampleDialog from "./VoiceSampleDialog";
+
+// The badge in a call links here to set up the device
+const SET_UP_HASH = "#set-up-device";
 
 // The speaking half of voice dingwords (docs/voice-dingwords.md), next to
 // the microphone: whether this account listens for teammates' dingwords in
-// what it says, and how this device is set up for it. The switch saves as
-// it changes; the rest lives in this browser.
+// what it says, where this device stands, and one way in to setting it up.
+// The switch saves as it changes, but only turns on where the device is set
+// up: anywhere else it starts the check, and turns on once that passes.
 const VoiceTranscriptionSettings = () => {
   const { t } = useTranslation();
   const idPrefix = useId();
@@ -49,7 +46,7 @@ const VoiceTranscriptionSettings = () => {
   }, []);
   const device = useDeviceCheck();
 
-  // Trying it listens for your own dingwords
+  // Trying it, and reading aloud, use your own dingwords
   const ownWords = useTracker(() => Meteor.user()?.dingwords ?? [], []);
   const ownAliases = useTracker(() => {
     const user = Meteor.user();
@@ -57,7 +54,8 @@ const VoiceTranscriptionSettings = () => {
       user ? aliasesFor(user, word) : [],
     );
   }, []);
-  const [reading, setReading] = useState(false);
+
+  // Teammates' words, from the hunts that allow voice dingwords
   useTypedSubscribe(voiceTranscription ? huntsAll : undefined);
   const voiceHunts = useTracker(
     () =>
@@ -67,7 +65,9 @@ const VoiceTranscriptionSettings = () => {
           allowVoiceDingwords: true,
         },
         { sort: { name: 1 } },
-      ).fetch(),
+      )
+        .fetch()
+        .map(({ _id, name }) => ({ _id, name })),
     [],
   );
   const [chosenHunt, setChosenHunt] = useState<string>();
@@ -80,26 +80,22 @@ const VoiceTranscriptionSettings = () => {
     () => (huntId ? VoiceDingwordVocabulary.findOne(huntId)?.words : []) ?? [],
     [huntId],
   );
-  const [testing, setTesting] = useState(false);
-  // Read again after a reading or a removal changes it
-  const [calibrationVersion, setCalibrationVersion] = useState(0);
+
+  // What's kept in this browser; read again after the dialog changes it
+  const [localVersion, setLocalVersion] = useState(0);
+  const onLocalChange = useCallback(() => setLocalVersion((v) => v + 1), []);
   const calibration = useMemo(
     () => storedCalibration(),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- re-read on purpose
-    [calibrationVersion, reading],
+    [localVersion],
   );
-  const teammateWords = pickReadingWords(huntWords, calibration.calibrated);
-
-  // The voiceprint lives in this browser; read it again after changes
-  const [sampling, setSampling] = useState(false);
-  const [voiceprintVersion, setVoiceprintVersion] = useState(0);
   const voiceprint = useMemo(
     () => storedVoiceprint(),
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- re-read on purpose
-    [voiceprintVersion, sampling],
+    [localVersion],
   );
-  const [saveError, setSaveError] = useState<string>();
 
+  const [saveError, setSaveError] = useState<string>();
   const save = useCallback(
     (settings: Parameters<typeof setVoiceDingwordSettings.call>[0]) => {
       setSaveError(undefined);
@@ -110,43 +106,115 @@ const VoiceTranscriptionSettings = () => {
     [],
   );
 
-  const checkDevice = useCallback(() => {
-    void device.runBenchmark();
-  }, [device]);
+  // A new key each time it opens, so it starts afresh
+  const [dialog, setDialog] = useState<{ key: number; startAt: SetUpStep }>();
+  const [opened, setOpened] = useState(0);
+  const openDialog = useCallback(
+    (startAt: SetUpStep) => {
+      setDialog({ key: opened + 1, startAt });
+      setOpened((n) => n + 1);
+    },
+    [opened],
+  );
+  // Turning it on from the switch carries through the dialog: a check that
+  // passes there turns it on, as the nudge's does
+  const [turnOnWhenPassed, setTurnOnWhenPassed] = useState(false);
+  const check = useCallback(
+    (turnOn: boolean) => {
+      void device.runBenchmark().then((passed) => {
+        if (passed && turnOn) save({ voiceTranscription: true });
+      });
+    },
+    [device, save],
+  );
+
+  const onSwitch = useCallback(
+    (on: boolean) => {
+      if (!on || device.canTranscribe) {
+        save({ voiceTranscription: on });
+        return;
+      }
+      // Started from the click, which installing the browser's speech
+      // recognition needs
+      check(true);
+      setTurnOnWhenPassed(true);
+      openDialog("check");
+    },
+    [device.canTranscribe, save, check, openDialog],
+  );
+
+  // Arriving from the call badge's link
+  useEffect(() => {
+    if (window.location.hash === SET_UP_HASH) {
+      openDialog("check");
+      document.querySelector(SET_UP_HASH)?.scrollIntoView();
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- only on arrival
+  }, []);
 
   if (disabled) {
     return null;
   }
 
-  // The reading and the voice sample both run on whisper
-  const whisperPassed = device.canTranscribe && !!device.benchmark?.pass;
-  let checkLabel: string | undefined;
-  switch (device.status.kind) {
-    case "checking":
-      break;
-    case "notSetUp":
-      checkLabel = t("profile.voice.check", "Check this device");
-      break;
-    case "unavailable":
-      checkLabel =
-        device.status.why === "probablyTooSlow"
-          ? t("profile.voice.checkAnyway", "Check anyway")
-          : t("profile.voice.checkAgain", "Check again");
-      break;
-    default:
-      checkLabel = t("profile.voice.checkAgain", "Check again");
+  const recordedOn = voiceprint
+    ? new Date(voiceprint.recordedAt).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+      })
+    : undefined;
+  let ownVoiceLine: string;
+  if (!voiceprint) {
+    ownVoiceLine = t("profile.voice.ownVoiceNone", "No voice sample");
+  } else if (voiceprint.gate) {
+    ownVoiceLine = t(
+      "profile.voice.ownVoiceOn",
+      "On, from a sample recorded {{date}}",
+      { date: recordedOn },
+    );
+  } else {
+    ownVoiceLine = t(
+      "profile.voice.ownVoiceOff",
+      "Off, sample recorded {{date}}",
+      { date: recordedOn },
+    );
   }
+  const read = new Set(calibration.calibrated);
+  const unread = new Set(
+    huntWords.map(foldDingwordText).filter((w) => !read.has(w)),
+  ).size;
+  const teammatesParts: string[] = [];
+  if (voiceTranscription && huntId && huntWords.length > 0) {
+    teammatesParts.push(
+      unread > 0
+        ? t("profile.voice.teammatesUnread", "{{count}} not read yet", {
+            count: unread,
+          })
+        : t("profile.voice.teammatesAllRead", "All read"),
+    );
+  }
+  if (calibration.rewrites.length > 0) {
+    teammatesParts.push(
+      t("profile.voice.fixesKept", "{{count}} fixes kept", {
+        count: calibration.rewrites.length,
+      }),
+    );
+  }
+  const teammatesLine =
+    teammatesParts.join(" · ") ||
+    t("profile.voice.teammatesNone", "None read yet");
+
+  const needsSetUp =
+    voiceTranscription &&
+    (device.status.kind === "notSetUp" || device.status.kind === "failed");
 
   return (
-    <FormGroup className="mb-3" id="set-up-device">
+    <FormGroup className="mb-4" id="set-up-device">
       {saveError ? <Alert variant="danger">{saveError}</Alert> : null}
       <FormCheck
         id={`${idPrefix}-voice-transcription`}
         type="switch"
         checked={voiceTranscription}
-        // Turning it off is always allowed
-        disabled={!voiceTranscription && !device.canTranscribe}
-        onChange={(e) => save({ voiceTranscription: e.currentTarget.checked })}
+        onChange={(e) => onSwitch(e.currentTarget.checked)}
         label={t(
           "profile.voice.transcribe",
           "Listen for teammates' dingwords when I talk",
@@ -159,171 +227,27 @@ const VoiceTranscriptionSettings = () => {
         )}
       </FormText>
       <Nested>
-        <VoiceDeviceStatus
-          status={device.status}
-          on={voiceTranscription}
-          action={
-            checkLabel ? (
-              <Button variant="secondary" size="sm" onClick={checkDevice}>
-                {checkLabel}
-              </Button>
-            ) : undefined
-          }
-        />
-        <div className="mt-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setTesting(true)}
-            disabled={device.checking || !device.canTranscribe}
+        <VoiceDeviceStatus status={device.status} on={voiceTranscription}>
+          <StatusRow label={t("profile.voice.ownVoiceRow", "Only my voice")}>
+            {ownVoiceLine}
+          </StatusRow>
+          <StatusRow
+            label={t("profile.voice.teammatesRow", "Teammates' words")}
           >
-            {t("profile.voice.tryIt", "Try it…")}
-          </Button>
-        </div>
-
-        {voiceTranscription && device.canTranscribe ? (
-          <div className="mt-3">
-            <div className="form-label mb-1">
-              {t("profile.voice.teammatesRow", "Teammates' words")}
-            </div>
-            <FormText className="d-block mb-2">
-              {t(
-                "profile.voice.teachHelp",
-                "Read a hunt's dingwords aloud so this device learns how your voice says them. What it learns stays on this device.",
-              )}
-            </FormText>
-            {voiceHunts.length > 1 ? (
-              <FormSelect
-                className="mb-2"
-                value={huntId}
-                onChange={(e) => setChosenHunt(e.currentTarget.value)}
-                aria-label={t("profile.voice.whichHunt", "Hunt")}
-              >
-                {voiceHunts.map((hunt) => (
-                  <option key={hunt._id} value={hunt._id}>
-                    {hunt.name}
-                  </option>
-                ))}
-              </FormSelect>
-            ) : null}
-            {calibration.rewrites.length > 0 ? (
-              <ul className="list-unstyled mb-2">
-                {calibration.rewrites.map(({ heard, word }) => (
-                  <li key={heard}>
-                    {t("profile.voice.rewrite", "“{{heard}}” → {{word}}", {
-                      heard,
-                      word,
-                    })}
-                    <Button
-                      variant="link"
-                      size="sm"
-                      className="py-0 px-1 align-baseline"
-                      aria-label={t(
-                        "profile.voice.removeRewrite",
-                        "Forget “{{heard}}”",
-                        { heard },
-                      )}
-                      onClick={() => {
-                        removeRewrite(heard);
-                        setCalibrationVersion((v) => v + 1);
-                      }}
-                    >
-                      ×
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            {huntId && teammateWords.length === 0 ? (
-              <FormText className="d-block">
-                {t(
-                  "profile.voice.teachNothing",
-                  "Every dingword in this hunt has been read on this device.",
-                )}
-              </FormText>
-            ) : (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!huntId}
-                onClick={() => setReading(true)}
-              >
-                {t("profile.voice.teach", "Read {{count}} of their words", {
-                  count: teammateWords.length,
-                })}
-              </Button>
-            )}
-          </div>
-        ) : null}
-
-        {voiceTranscription && whisperPassed ? (
-          <div className="mt-3">
-            <div className="form-label mb-1">
-              {t("profile.voice.ownVoiceRow", "Only my voice")}
-            </div>
-            <FormText className="d-block mb-2">
-              {t(
-                "profile.voice.sampleHelp",
-                "Read a short passage so this device skips other people's speech, like someone else in the room. The sample stays on this device.",
-              )}
-            </FormText>
-            {voiceprint ? (
-              <>
-                <FormCheck
-                  id={`${idPrefix}-voice-gate`}
-                  type="switch"
-                  checked={voiceprint.gate}
-                  onChange={(e) => {
-                    setGate(e.currentTarget.checked);
-                    setVoiceprintVersion((v) => v + 1);
-                  }}
-                  label={t(
-                    "profile.voice.gate",
-                    "Skip speech that isn't my voice",
-                  )}
-                />
-                <FormText className="d-block mb-2">
-                  {t(
-                    "profile.voice.recordedAt",
-                    "Voice sample recorded {{when}}.",
-                    {
-                      when: new Date(
-                        voiceprint.recordedAt,
-                      ).toLocaleDateString(),
-                    },
-                  )}
-                </FormText>
-                <div className="d-flex gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setSampling(true)}
-                  >
-                    {t("profile.voice.recordAgain", "Record it again")}
-                  </Button>
-                  <Button
-                    variant="outline-danger"
-                    size="sm"
-                    onClick={() => {
-                      deleteVoiceprint();
-                      setVoiceprintVersion((v) => v + 1);
-                    }}
-                  >
-                    {t("profile.voice.deleteSample", "Delete voice sample")}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setSampling(true)}
-              >
-                {t("profile.voice.recordSample", "Record a voice sample")}
-              </Button>
-            )}
-          </div>
-        ) : null}
+            {teammatesLine}
+          </StatusRow>
+        </VoiceDeviceStatus>
+        <Button
+          className="mt-2"
+          variant={needsSetUp ? "primary" : "outline-secondary"}
+          size="sm"
+          onClick={() => {
+            setTurnOnWhenPassed(false);
+            openDialog("check");
+          }}
+        >
+          {t("profile.voice.setUp", "Set up this device…")}
+        </Button>
       </Nested>
       {nudgeDismissed && !voiceTranscription ? (
         <FormText className="d-block mt-2">
@@ -342,19 +266,22 @@ const VoiceTranscriptionSettings = () => {
         </FormText>
       ) : null}
 
-      <VoiceSampleDialog show={sampling} onHide={() => setSampling(false)} />
-
-      <TranscriptionTest
-        show={testing}
-        onHide={() => setTesting(false)}
-        vocabulary={{ words: ownWords, aliases: ownAliases }}
-      />
-      <ReadingCheck
-        show={reading}
-        onHide={() => setReading(false)}
-        mode="teammates"
-        words={teammateWords}
-        promptWords={huntWords}
+      <SetUpDeviceDialog
+        key={dialog?.key ?? 0}
+        show={!!dialog}
+        onHide={() => setDialog(undefined)}
+        startAt={dialog?.startAt ?? "check"}
+        onCheck={() => check(turnOnWhenPassed)}
+        transcribing={voiceTranscription}
+        ownWords={ownWords}
+        ownAliases={ownAliases}
+        hunts={voiceHunts}
+        huntId={huntId}
+        onChooseHunt={setChosenHunt}
+        huntWords={huntWords}
+        calibration={calibration}
+        voiceprint={voiceprint}
+        onLocalChange={onLocalChange}
       />
     </FormGroup>
   );

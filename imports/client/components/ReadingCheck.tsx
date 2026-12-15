@@ -2,7 +2,6 @@ import { Meteor } from "meteor/meteor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
-import Modal from "react-bootstrap/Modal";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import { aliasesFor } from "../../lib/dingwordLogic";
@@ -43,23 +42,22 @@ type Step =
   | { kind: "error"; message: string };
 
 // Reading a few dingwords aloud to find which come out wrong for this
-// speaker (docs/voice-dingwords.md, "Calibration"). "own" reads the user's
-// own dingwords, and a mishearing becomes an alias every speaker's matching
-// uses; "teammates" reads a hunt's vocabulary, and a mishearing becomes a
-// rewrite on this device only.
+// speaker (docs/voice-dingwords.md, "Calibration"), as a step of setting up
+// a device. "own" reads the user's own dingwords, and a mishearing becomes
+// an alias every speaker's matching uses; "teammates" reads a hunt's
+// vocabulary, and a mishearing becomes a rewrite on this device only.
 const ReadingCheck = ({
-  show,
-  onHide,
   mode,
   words,
   promptWords,
+  onRead,
 }: {
-  show: boolean;
-  onHide: () => void;
   mode: "own" | "teammates";
   words: string[];
   // The vocabulary the transcriber is prompted with, as in a call
   promptWords: string[];
+  // After a reading, or keeping something from it
+  onRead?: () => void;
 }) => {
   const { t } = useTranslation();
   const sentences = useMemo(() => buildReading(words), [words]);
@@ -77,12 +75,11 @@ const ReadingCheck = ({
   }, []);
   useEffect(() => cleanUp, [cleanUp]);
 
-  const close = useCallback(() => {
+  const reset = useCallback(() => {
     cleanUp();
     setStep({ kind: "intro" });
     setDone(new Set());
-    onHide();
-  }, [cleanUp, onHide]);
+  }, [cleanUp]);
 
   const start = useCallback(() => {
     void (async () => {
@@ -145,6 +142,7 @@ const ReadingCheck = ({
           );
         }
         setStep({ kind: "results", results });
+        onRead?.();
       } catch (e) {
         cleanUp();
         setStep({
@@ -153,7 +151,7 @@ const ReadingCheck = ({
         });
       }
     })();
-  }, [step, sentences, promptWords, cleanUp, mode]);
+  }, [step, sentences, promptWords, cleanUp, mode, onRead]);
 
   const keep = useCallback(
     (result: ReadingResult & { kind: "misheard" }) => {
@@ -170,8 +168,9 @@ const ReadingCheck = ({
         addRewrite(result.heard, result.word);
       }
       setDone((d) => new Set([...d, result.word]));
+      onRead?.();
     },
-    [mode],
+    [mode, onRead],
   );
 
   let body;
@@ -196,20 +195,20 @@ const ReadingCheck = ({
           <p>
             {t(
               "profile.voice.reading.howTo",
-              "Read each one the way you'd say it in a call, then press Next. The recording stays on this device and is thrown away once transcribed.",
+              "Read each one the way you'd say it in a call, then press Next sentence. The recording stays on this device and is thrown away once transcribed.",
             )}
           </p>
         </>
       );
       footer = (
-        <>
-          <Button variant="secondary" onClick={close}>
-            {t("common.cancel", "Cancel")}
-          </Button>
-          <Button onClick={start}>
-            {t("profile.voice.reading.start", "Start")}
-          </Button>
-        </>
+        <Button
+          variant="outline-primary"
+          size="sm"
+          onClick={start}
+          disabled={sentences.length === 0}
+        >
+          {t("profile.voice.reading.start", "Start")}
+        </Button>
       );
       break;
     case "reading":
@@ -230,13 +229,13 @@ const ReadingCheck = ({
       );
       footer = (
         <>
-          <Button variant="secondary" onClick={close}>
-            {t("common.cancel", "Cancel")}
-          </Button>
-          <Button onClick={next}>
+          <Button variant="outline-primary" size="sm" onClick={next}>
             {step.index + 1 < sentences.length
-              ? t("profile.voice.reading.next", "Next")
+              ? t("profile.voice.reading.next", "Next sentence")
               : t("profile.voice.reading.finish", "Finish")}
+          </Button>
+          <Button variant="outline-secondary" size="sm" onClick={reset}>
+            {t("common.cancel", "Cancel")}
           </Button>
         </>
       );
@@ -311,13 +310,17 @@ const ReadingCheck = ({
           ))}
         </ResultList>
       );
-      footer = <Button onClick={close}>{t("common.done", "Done")}</Button>;
+      footer = (
+        <Button variant="outline-secondary" size="sm" onClick={reset}>
+          {t("profile.voice.reading.again", "Read again")}
+        </Button>
+      );
       break;
     case "error":
       body = <Alert variant="danger">{step.message}</Alert>;
       footer = (
-        <Button variant="secondary" onClick={close}>
-          {t("common.close", "Close")}
+        <Button variant="outline-secondary" size="sm" onClick={reset}>
+          {t("profile.voice.reading.tryAgain", "Try again")}
         </Button>
       );
       break;
@@ -326,23 +329,10 @@ const ReadingCheck = ({
   }
 
   return (
-    <Modal show={show} onHide={close} backdrop="static">
-      <Modal.Header closeButton>
-        <Modal.Title>
-          {mode === "own"
-            ? t(
-                "profile.voice.reading.titleOwn",
-                "How your dingwords are heard",
-              )
-            : t(
-                "profile.voice.reading.titleTeammates",
-                "Teach this device teammates' words",
-              )}
-        </Modal.Title>
-      </Modal.Header>
-      <Modal.Body>{body}</Modal.Body>
-      {footer ? <Modal.Footer>{footer}</Modal.Footer> : null}
-    </Modal>
+    <div>
+      {body}
+      {footer ? <div className="d-flex gap-2 mt-2">{footer}</div> : null}
+    </div>
   );
 };
 

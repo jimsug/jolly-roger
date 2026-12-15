@@ -121,6 +121,13 @@ function getSnapshot(): Snapshot {
   return snapshot;
 }
 
+// What a check runs, in an object so tests can stand in for the slow parts
+export const deviceChecks = {
+  location: () => voiceModelLocation.callPromise(),
+  benchmark,
+  checkWebSpeech,
+};
+
 // Runs the benchmark, and the browser's own recognition where whisper
 // doesn't pass; resolves to whether either passed. Call it from the click:
 // installing the browser's language pack needs one. A check already running
@@ -135,7 +142,7 @@ export function runDeviceCheck(): Promise<boolean> {
   changed();
   running = (async () => {
     try {
-      const location = await voiceModelLocation.callPromise();
+      const location = await deviceChecks.location();
       if (!location) {
         error = { kind: "noModel" };
         return false;
@@ -143,16 +150,16 @@ export function runDeviceCheck(): Promise<boolean> {
       let whisperError: Error | undefined;
       let result: Benchmark | undefined;
       try {
-        result = await benchmark(location.baseUrl);
+        result = await deviceChecks.benchmark(location.baseUrl);
       } catch (e) {
         whisperError = e instanceof Error ? e : new Error(String(e));
       }
       // The browser's recognition only matters where whisper can't
       let webSpeech: WebSpeechCheck | undefined;
       if (!result?.pass && (await installing)) {
-        webSpeech = await checkWebSpeech(location.baseUrl).catch(
-          () => undefined,
-        );
+        webSpeech = await deviceChecks
+          .checkWebSpeech(location.baseUrl)
+          .catch(() => undefined);
       }
       storeCapability({
         benchmark: result,
@@ -175,6 +182,12 @@ export function runDeviceCheck(): Promise<boolean> {
     }
   })();
   return running;
+}
+
+// Forgets a check that couldn't run, for tests to start clean
+export function resetDeviceCheck() {
+  error = undefined;
+  changed();
 }
 
 // The pre-screen runs once per device, in idle time; this is it, once per
