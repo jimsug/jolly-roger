@@ -40,7 +40,7 @@ files:
   - imports/client/components/VoiceTranscriptionBadge.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-16T10:00:00Z
+updated: 2026-12-16T10:30:00Z
 ---
 
 # Voice dingwords (plan)
@@ -879,7 +879,8 @@ Done 2026-12-16, after a review of the profile page, one commit each:
   in one row (`VoiceDeviceStatus`), whatever the switch says: not set up
   (on for the account, but not listening here), checking, ready, stopped
   (marked failed in a call) or unavailable (too slow, probably too slow by
-  the pre-screen, no model installed, or the check couldn't run). It's an
+  the pre-screen, no model installed, or the check couldn't run, which says
+  why in a sentence rather than as a bare error). It's an
   `<output>`, so the check's progress and result are read out. The
   pre-screen keeps what failed it (memory, cores) so that's said in a
   translatable sentence. `useDeviceCheck` keeps one check per page, so a

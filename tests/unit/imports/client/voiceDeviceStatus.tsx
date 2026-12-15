@@ -120,6 +120,19 @@ describe("voice device status", function () {
       );
     });
 
+    it("says a check that couldn't run, in a sentence", function () {
+      const text = deviceStatusText(
+        { kind: "unavailable", why: "error", message: "Failed to fetch" },
+        true,
+        t,
+      );
+      assert.equal(text.badge?.label, "Couldn't check");
+      assert.equal(
+        text.line,
+        "The check couldn't run: Failed to fetch. Check again, or try later.",
+      );
+    });
+
     it("never says whisper", function () {
       const statuses: DeviceStatus[] = [
         { kind: "notSetUp" },

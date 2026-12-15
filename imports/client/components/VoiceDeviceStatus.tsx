@@ -166,7 +166,14 @@ export function deviceStatusText(
               label: t("profile.voice.status.couldNotCheck", "Couldn't check"),
               bg: "secondary",
             },
-            line: status.message,
+            line: t(
+              "profile.voice.status.checkFailed",
+              "The check couldn't run: {{message}}. Check again, or try later.",
+              {
+                message: status.message,
+                interpolation: { escapeValue: false },
+              },
+            ),
           };
         case "tooSlow":
           return {
