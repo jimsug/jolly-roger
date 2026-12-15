@@ -17,7 +17,8 @@ files:
   - imports/lib/voiceModel.ts
   - imports/client/voice/useVoiceTranscription.ts
   - imports/client/voice/VoiceScheduler.ts
-  - imports/client/components/VoiceDingwordSettings.tsx
+  - imports/client/components/VoiceTranscriptionSettings.tsx
+  - imports/client/components/VoiceDingsReceiveSettings.tsx
   - imports/client/components/VoiceDingwordsNudge.tsx
   - imports/client/components/ReadingCheck.tsx
   - imports/client/voice/readingScript.ts
@@ -37,7 +38,7 @@ files:
   - imports/client/voice/useDeviceCheck.ts
   - imports/client/components/VoiceDeviceStatus.tsx
   - imports/client/components/VoiceTranscriptionBadge.tsx
-updated: 2026-12-16T05:00:00Z
+updated: 2026-12-16T06:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -893,6 +894,20 @@ Done 2026-12-16, after a review of the profile page, one commit each:
   device isn't set up." "Set it up" runs the check there. "Not now" waits
   a week, and "Not on this device" stops it for good on that device. A
   browser update never prompts anything now.
+- **Split by who it's for.** The voice section was one block with a long
+  intro and three sub-headings, mounted below the Save button. It's two
+  now, each next to what it's about:
+  - `VoiceDingsReceiveSettings`, under the dingwords and their matching
+    mode: "Dingwords said in calls", and while that's on, the words that
+    also match in calls ("kakuro as “cockroach”") and reading your own
+    aloud.
+  - `VoiceTranscriptionSettings`, under the microphone in `AudioConfig`
+    (which takes children there for it): "Listen for teammates' dingwords
+    when I talk", the device's status row and what's set up on it.
+
+  The intro and headings are gone; the switches' help says it, including
+  the one privacy sentence (only the few words around a possible dingword
+  are sent, and only the teammate it's for sees them).
 
 ## Running it locally
 

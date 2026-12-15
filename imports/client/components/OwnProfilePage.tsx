@@ -47,7 +47,8 @@ import Avatar from "./Avatar";
 import GoogleLinkBlock from "./GoogleLinkBlock";
 import LabelledRadioGroup from "./LabelledRadioGroup";
 import { useUnlinkedServices } from "./LinkAccountsNudge";
-import VoiceDingwordSettings from "./VoiceDingwordSettings";
+import VoiceDingsReceiveSettings from "./VoiceDingsReceiveSettings";
+import VoiceTranscriptionSettings from "./VoiceTranscriptionSettings";
 
 enum DiscordLinkBlockLinkState {
   IDLE = "idle",
@@ -834,6 +835,8 @@ const OwnProfilePage = ({
         />
       </fieldset>
 
+      <VoiceDingsReceiveSettings />
+
       <FormGroup className="mb-3">
         <div className="form-label">
           {t("profile.boardComments.label", "Whiteboard comments")}
@@ -907,9 +910,9 @@ const OwnProfilePage = ({
         </FormGroup>
       </ActionButtonRow>
 
-      <VoiceDingwordSettings />
-
-      <AudioConfig />
+      <AudioConfig>
+        <VoiceTranscriptionSettings />
+      </AudioConfig>
 
       <section className="mt-3">
         <h2>{t("profile.advanced", "Advanced")}</h2>

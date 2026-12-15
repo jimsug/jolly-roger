@@ -43,7 +43,9 @@ const Spectrogram = styled.div`
   height: 400px;
 `;
 
-const AudioConfig = () => {
+// children go just below the input device, for settings about the
+// microphone
+const AudioConfig = ({ children }: { children?: React.ReactNode }) => {
   const [status, setStatus] = useState(AudioConfigStatus.IDLE);
   const [preferredDeviceId, setPreferredDeviceId] = useState<
     string | undefined
@@ -245,6 +247,7 @@ const AudioConfig = () => {
             )}
         </FormControl>
       </FormGroup>
+      {children}
 
       {error ? <Alert variant="danger">{error}</Alert> : null}
       <p>
