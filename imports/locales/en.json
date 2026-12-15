@@ -71,6 +71,12 @@
       "activitySummary_other": "{{day}} {{from}} - {{to}}: {{count}} activities ({{breakdown}})"
     }
   },
+  "profile": {
+    "voice": {
+      "fixesKept_one": "{{count}} fix kept",
+      "fixesKept_other": "{{count}} fixes kept"
+    }
+  },
   "serverSetup": {
     "tagSynonyms": {
       "resetConfirm": {

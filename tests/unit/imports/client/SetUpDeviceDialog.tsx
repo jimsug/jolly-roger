@@ -207,6 +207,31 @@ describe("setting up a device for voice dingwords", function () {
       assert.isFalse(save.called);
     });
 
+    it("counts the fixes kept on this device", function () {
+      const key = "voiceDingwords.calibration";
+      const before = localStorage.getItem(key);
+      const rewrites = (n: number) =>
+        JSON.stringify({
+          rewrites: [
+            { heard: "semi for", word: "semaphore" },
+            { heard: "nano gram", word: "nonogram" },
+          ].slice(0, n),
+          calibrated: [],
+        });
+      try {
+        localStorage.setItem(key, rewrites(1));
+        const one = render(<VoiceTranscriptionSettings />);
+        assert.include(one.container.textContent, "1 fix kept");
+        cleanup();
+        localStorage.setItem(key, rewrites(2));
+        const two = render(<VoiceTranscriptionSettings />);
+        assert.include(two.container.textContent, "2 fixes kept");
+      } finally {
+        if (before === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, before);
+      }
+    });
+
     it("keeps the same shape whatever the check says", function () {
       const { container } = render(<VoiceTranscriptionSettings />);
       const shape = () => ({
