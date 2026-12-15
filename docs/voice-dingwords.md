@@ -34,7 +34,9 @@ files:
   - imports/client/components/TranscriptionTest.tsx
   - imports/client/voice/transcriptionTest.ts
   - imports/server/voiceModelBaseUrl.ts
-updated: 2026-12-16T02:00:00Z
+  - imports/client/voice/useDeviceCheck.ts
+  - imports/client/components/VoiceDeviceStatus.tsx
+updated: 2026-12-16T03:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -869,6 +871,15 @@ Done 2026-12-16, after a review of the profile page, one commit each:
   where the existing safety nets still apply: a crash marks it failed, and
   so do two calls in a row given up for being busy. The pre-screen is kept
   the same way.
+- **One status row per device.** The profile says where this device stands
+  in one row (`VoiceDeviceStatus`), whatever the switch says: not set up
+  (on for the account, but not listening here), checking, ready, stopped
+  (marked failed in a call) or unavailable (too slow, probably too slow by
+  the pre-screen, no model installed, or the check couldn't run). It's an
+  `<output>`, so the check's progress and result are read out. The
+  pre-screen keeps what failed it (memory, cores) so that's said in a
+  translatable sentence. `useDeviceCheck` keeps one check per page, so a
+  check started anywhere shows everywhere.
 
 ## Running it locally
 

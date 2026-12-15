@@ -13,12 +13,10 @@ import { aliasesFor } from "../../lib/dingwordLogic";
 import Hunts from "../../lib/models/Hunts";
 import huntsAll from "../../lib/publications/huntsAll";
 import voiceDingwordVocabulary from "../../lib/publications/voiceDingwordVocabulary";
-import { VOICE_MODEL_DOWNLOAD_BYTES } from "../../lib/voiceModel";
 import setDingwordAliases from "../../methods/setDingwordAliases";
 import setVoiceDingwordSettings from "../../methods/setVoiceDingwordSettings";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import { removeRewrite, storedCalibration } from "../voice/calibration";
-import { BENCHMARK_MAX_RTF } from "../voice/capability";
 import { pickReadingWords } from "../voice/readingScript";
 import useDeviceCheck from "../voice/useDeviceCheck";
 import {
@@ -29,6 +27,7 @@ import {
 import VoiceDingwordVocabulary from "../voiceDingwordVocabulary";
 import ReadingCheck from "./ReadingCheck";
 import TranscriptionTest from "./TranscriptionTest";
+import VoiceDeviceStatus from "./VoiceDeviceStatus";
 import VoiceSampleDialog from "./VoiceSampleDialog";
 
 // The voice dingword settings on your own profile (docs/voice-dingwords.md).
@@ -128,50 +127,21 @@ const VoiceDingwordSettings = () => {
 
   // The reading and the voice sample both run on whisper
   const whisperPassed = device.canTranscribe && !!device.benchmark?.pass;
-  const megabytes = Math.round(VOICE_MODEL_DOWNLOAD_BYTES / 1e6);
-  const deviceUnsuited = device.preScreen && !device.preScreen.pass;
-  let deviceLine: string | undefined;
-  if (device.checking) {
-    deviceLine = t(
-      "profile.voice.checking",
-      "Checking this device (the first time downloads about {{megabytes}} MB)…",
-      { megabytes },
-    );
-  } else if (device.failed) {
-    deviceLine = t(
-      "profile.voice.failed",
-      "Listening stopped working on this device in a call. Check it again to turn it back on.",
-    );
-  } else if (device.webSpeech?.pass && !device.benchmark?.pass) {
-    deviceLine = t(
-      "profile.voice.passedWebSpeech",
-      "Whisper is too slow here, but your browser's own speech recognition runs on this device and heard the test clip, so it'll use that. It doesn't work with a voice sample.",
-    );
-  } else if (device.benchmark) {
-    const seconds = (device.benchmark.ms / 1000).toFixed(1);
-    deviceLine = device.benchmark.pass
-      ? device.benchmark.device === "webgpu"
-        ? t(
-            "profile.voice.passedGpu",
-            "This device is fast enough: its GPU transcribed 11 seconds of speech in {{seconds}} s.",
-            { seconds },
-          )
-        : t(
-            "profile.voice.passed",
-            "This device is fast enough: it transcribed 11 seconds of speech in {{seconds}} s.",
-            { seconds },
-          )
-      : t(
-          "profile.voice.notPassed",
-          "This device isn't fast enough: it took {{seconds}} s to transcribe 11 seconds of speech (it needs under {{limit}} s).",
-          { seconds, limit: (11 * BENCHMARK_MAX_RTF).toFixed(1) },
-        );
-  } else if (deviceUnsuited) {
-    deviceLine = t(
-      "profile.voice.unsuited",
-      "This device probably can't keep up: it {{reason}}.",
-      { reason: device.preScreen?.reason },
-    );
+  let checkLabel: string | undefined;
+  switch (device.status.kind) {
+    case "checking":
+      break;
+    case "notSetUp":
+      checkLabel = t("profile.voice.check", "Check this device");
+      break;
+    case "unavailable":
+      checkLabel =
+        device.status.why === "probablyTooSlow"
+          ? t("profile.voice.checkAnyway", "Check anyway")
+          : t("profile.voice.checkAgain", "Check again");
+      break;
+    default:
+      checkLabel = t("profile.voice.checkAgain", "Check again");
   }
 
   return (
@@ -225,21 +195,20 @@ const VoiceDingwordSettings = () => {
             "Your speech is transcribed on this device and never uploaded. While it's on, a captions badge on your own face in the call shows it, and you can pause it for a call from there.",
           )}
         </FormText>
-        {deviceLine ? <div className="mt-2">{deviceLine}</div> : null}
-        {device.error ? (
-          <Alert variant="warning" className="mt-2">
-            {device.error}
-          </Alert>
-        ) : null}
         <div className="mt-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={checkDevice}
-            disabled={device.checking}
-          >
-            {t("profile.voice.check", "Check this device")}
-          </Button>{" "}
+          <VoiceDeviceStatus
+            status={device.status}
+            on={voiceTranscription}
+            action={
+              checkLabel ? (
+                <Button variant="secondary" size="sm" onClick={checkDevice}>
+                  {checkLabel}
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
+        <div className="mt-2">
           <Button
             variant="secondary"
             size="sm"

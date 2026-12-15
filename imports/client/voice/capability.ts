@@ -15,7 +15,13 @@ import WebSpeechListener, { recognitionConstructor } from "./WebSpeechListener";
 // whether to offer it at all, and a benchmark the user starts, which
 // downloads the model and times it on a known clip.
 
-export type PreScreen = { pass: boolean; reason: string };
+export type PreScreen = {
+  pass: boolean;
+  reason: string;
+  // What failed it, to say so; unset from before these were kept
+  memoryGb?: number;
+  cores?: number | null;
+};
 
 export type PreScreenInputs = {
   hasWebGpuAdapter: boolean;
@@ -42,7 +48,11 @@ export function judgePreScreen({
     if (hasLocalSpeech) {
       return { pass: true, reason: "can recognise speech on the device" };
     }
-    return { pass: false, reason: `reports ${memoryGb} GB of memory` };
+    return {
+      pass: false,
+      reason: `reports ${memoryGb} GB of memory`,
+      memoryGb,
+    };
   }
   if (hasWebGpuAdapter) {
     return { pass: true, reason: "has a GPU the browser can use" };
@@ -56,6 +66,8 @@ export function judgePreScreen({
   return {
     pass: false,
     reason: `has ${cores ?? "an unknown number of"} cores and no usable GPU`,
+    // null, not undefined, survives being stored
+    cores: cores ?? null,
   };
 }
 

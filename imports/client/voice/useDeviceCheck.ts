@@ -1,75 +1,129 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import voiceModelLocation from "../../methods/voiceModelLocation";
-import type { Benchmark, PreScreen, WebSpeechCheck } from "./capability";
+import type {
+  Benchmark,
+  PreScreen,
+  StoredCapability,
+  WebSpeechCheck,
+} from "./capability";
 import {
   benchmark,
   checkWebSpeech,
-  deviceCanTranscribe,
+  onCapabilityChange,
   preScreen,
   storeCapability,
   storedCapability,
 } from "./capability";
 import { installOnDeviceRecognition } from "./WebSpeechListener";
 
-export type DeviceCheck = {
-  // Undefined until the silent pre-screen has run on this device
-  preScreen: PreScreen | undefined;
-  benchmark: Benchmark | undefined;
-  webSpeech: WebSpeechCheck | undefined;
-  failed: boolean;
-  canTranscribe: boolean;
+// Why the last check couldn't run at all
+export type DeviceCheckError =
+  | { kind: "noModel" }
+  | { kind: "failed"; message: string };
+
+// Where this device stands, for the profile's status row, the nudge and
+// the call badge. "notSetUp" is a device nothing has been learned about
+// yet; "unavailable" is one that can't, for now, for the reason given.
+export type DeviceStatus =
+  | { kind: "notSetUp" }
+  | { kind: "checking" }
+  | {
+      kind: "ready";
+      engine: "whisper" | "webspeech";
+      benchmark: Benchmark | undefined;
+      // The browser the check ran in, when that's no longer this one
+      checkedIn: string | undefined;
+    }
+  | { kind: "failed" }
+  | { kind: "unavailable"; why: "noModel" }
+  | { kind: "unavailable"; why: "error"; message: string }
+  | { kind: "unavailable"; why: "tooSlow"; benchmark: Benchmark }
+  | { kind: "unavailable"; why: "probablyTooSlow"; preScreen: PreScreen };
+
+export function deviceStatus(
+  stored: StoredCapability | undefined,
+  checking: boolean,
+  error: DeviceCheckError | undefined,
+  userAgent: string,
+): DeviceStatus {
+  if (checking) return { kind: "checking" };
+  // The last check, if it couldn't run, says the most about now
+  if (error?.kind === "noModel") return { kind: "unavailable", why: "noModel" };
+  if (error)
+    return { kind: "unavailable", why: "error", message: error.message };
+  const passed = !!stored?.benchmark?.pass || !!stored?.webSpeech?.pass;
+  if (passed && stored?.failed) return { kind: "failed" };
+  if (passed) {
+    return {
+      kind: "ready",
+      engine: stored?.benchmark?.pass ? "whisper" : "webspeech",
+      benchmark: stored?.benchmark,
+      checkedIn:
+        stored?.userAgent && stored.userAgent !== userAgent
+          ? stored.userAgent
+          : undefined,
+    };
+  }
+  if (stored?.benchmark) {
+    return { kind: "unavailable", why: "tooSlow", benchmark: stored.benchmark };
+  }
+  if (stored?.preScreen && !stored.preScreen.pass) {
+    return {
+      kind: "unavailable",
+      why: "probablyTooSlow",
+      preScreen: stored.preScreen,
+    };
+  }
+  return { kind: "notSetUp" };
+}
+
+// One check for the whole page, so a check started in one place (the set-up
+// dialog, the nudge) shows in every other
+type Snapshot = {
+  stored: StoredCapability | undefined;
   checking: boolean;
-  // Why the last benchmark couldn't run at all
-  error: string | undefined;
-  runBenchmark: () => Promise<boolean>;
+  error: DeviceCheckError | undefined;
 };
 
-// This device's fitness for transcribing, for the profile settings and the
-// nudge. Runs the pre-screen once per device, in idle time, if it hasn't
-// been and prescreen is set; the benchmark only when asked.
-export default function useDeviceCheck({
-  prescreen = true,
-}: {
-  prescreen?: boolean;
-} = {}): DeviceCheck {
-  const [stored, setStored] = useState(storedCapability);
-  const [checking, setChecking] = useState(false);
-  const [error, setError] = useState<string>();
+let checking = false;
+let error: DeviceCheckError | undefined;
+let running: Promise<boolean> | undefined;
+let snapshot: Snapshot = { stored: storedCapability(), checking, error };
+const listeners = new Set<() => void>();
 
-  useEffect(() => {
-    if (!prescreen || stored?.preScreen) return undefined;
-    let cancelled = false;
-    const run = () => {
-      void preScreen().then((result) => {
-        storeCapability({ preScreen: result });
-        if (!cancelled) setStored(storedCapability());
-      });
-    };
-    // Safari has no requestIdleCallback
-    if ("requestIdleCallback" in globalThis) {
-      const idle = requestIdleCallback(run, { timeout: 10_000 });
-      return () => {
-        cancelled = true;
-        cancelIdleCallback(idle);
-      };
-    }
-    const timer = setTimeout(run, 2000);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [prescreen, stored?.preScreen]);
+function changed() {
+  snapshot = { stored: storedCapability(), checking, error };
+  listeners.forEach((listener) => listener());
+}
 
-  const runBenchmark = useCallback(async () => {
-    // Installing the browser's language pack needs the click, so it starts
-    // before anything is awaited
-    const installing = installOnDeviceRecognition();
-    setChecking(true);
-    setError(undefined);
+onCapabilityChange(changed);
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+const getSnapshot = () => snapshot;
+
+// Runs the benchmark, and the browser's own recognition where whisper
+// doesn't pass; resolves to whether either passed. Call it from the click:
+// installing the browser's language pack needs one. A check already running
+// is joined rather than started again.
+export function runDeviceCheck(): Promise<boolean> {
+  if (running) return running;
+  // Installing the browser's language pack needs the click, so it starts
+  // before anything is awaited
+  const installing = installOnDeviceRecognition();
+  checking = true;
+  error = undefined;
+  changed();
+  running = (async () => {
     try {
       const location = await voiceModelLocation.callPromise();
       if (!location) {
-        setError("The speech model isn't installed on this server yet.");
+        error = { kind: "noModel" };
         return false;
       }
       let whisperError: Error | undefined;
@@ -95,22 +149,83 @@ export default function useDeviceCheck({
       if (whisperError && !webSpeech?.pass) throw whisperError;
       return result?.pass === true || webSpeech?.pass === true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      error = {
+        kind: "failed",
+        message: e instanceof Error ? e.message : String(e),
+      };
       return false;
     } finally {
-      setStored(storedCapability());
-      setChecking(false);
+      checking = false;
+      running = undefined;
+      changed();
     }
-  }, []);
+  })();
+  return running;
+}
+
+// The pre-screen runs once per device, in idle time; this is it, once per
+// page however many ask
+let preScreening = false;
+function preScreenOnce() {
+  if (preScreening || storedCapability()?.preScreen) return;
+  preScreening = true;
+  void preScreen()
+    .then((result) => storeCapability({ preScreen: result }))
+    .finally(() => {
+      preScreening = false;
+    });
+}
+
+export type DeviceCheck = {
+  // Undefined until the silent pre-screen has run on this device
+  preScreen: PreScreen | undefined;
+  benchmark: Benchmark | undefined;
+  webSpeech: WebSpeechCheck | undefined;
+  failed: boolean;
+  canTranscribe: boolean;
+  checking: boolean;
+  status: DeviceStatus;
+  runBenchmark: () => Promise<boolean>;
+};
+
+// This device's fitness for transcribing, for the profile settings, the
+// nudge and the call badge. Runs the pre-screen, in idle time, if it hasn't
+// been and prescreen is set; the benchmark only when asked.
+export default function useDeviceCheck({
+  prescreen = true,
+}: {
+  prescreen?: boolean;
+} = {}): DeviceCheck {
+  const current = useSyncExternalStore(subscribe, getSnapshot);
+  const hasPreScreen = !!current.stored?.preScreen;
+
+  useEffect(() => {
+    if (!prescreen || hasPreScreen) return undefined;
+    // Safari has no requestIdleCallback
+    if ("requestIdleCallback" in globalThis) {
+      const idle = requestIdleCallback(preScreenOnce, { timeout: 10_000 });
+      return () => cancelIdleCallback(idle);
+    }
+    const timer = setTimeout(preScreenOnce, 2000);
+    return () => clearTimeout(timer);
+  }, [prescreen, hasPreScreen]);
 
   return {
-    preScreen: stored?.preScreen,
-    benchmark: stored?.benchmark,
-    webSpeech: stored?.webSpeech,
-    failed: !!stored?.failed,
-    canTranscribe: deviceCanTranscribe(),
-    checking,
-    error,
-    runBenchmark,
+    preScreen: current.stored?.preScreen,
+    benchmark: current.stored?.benchmark,
+    webSpeech: current.stored?.webSpeech,
+    failed: !!current.stored?.failed,
+    canTranscribe:
+      (!!current.stored?.benchmark?.pass ||
+        !!current.stored?.webSpeech?.pass) &&
+      !current.stored?.failed,
+    checking: current.checking,
+    status: deviceStatus(
+      current.stored,
+      current.checking,
+      current.error,
+      navigator.userAgent,
+    ),
+    runBenchmark: runDeviceCheck,
   };
 }
