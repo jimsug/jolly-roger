@@ -36,7 +36,8 @@ files:
   - imports/server/voiceModelBaseUrl.ts
   - imports/client/voice/useDeviceCheck.ts
   - imports/client/components/VoiceDeviceStatus.tsx
-updated: 2026-12-16T03:00:00Z
+  - imports/client/components/VoiceTranscriptionBadge.tsx
+updated: 2026-12-16T04:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -880,6 +881,11 @@ Done 2026-12-16, after a review of the profile page, one commit each:
   pre-screen keeps what failed it (memory, cores) so that's said in a
   translatable sentence. `useDeviceCheck` keeps one check per page, so a
   check started anywhere shows everywhere.
+- **A muted badge when it isn't listening here.** In a call, someone who is
+  on for the account but whose device hasn't passed a check (or was marked
+  failed) used to get no badge at all. Now they get a muted captions badge
+  (`not-set-up`, or `failed`) that opens a short explanation with a link to
+  set the device up from the profile, in a new tab so the call carries on.
 
 ## Running it locally
 

@@ -1,7 +1,11 @@
+import { Meteor } from "meteor/meteor";
 import { faClosedCaptioning } from "@fortawesome/free-solid-svg-icons/faClosedCaptioning";
 import { faClosedCaptioningSlash } from "@fortawesome/free-solid-svg-icons/faClosedCaptioningSlash";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { TFunction } from "i18next";
+import { useId } from "react";
+import OverlayTrigger from "react-bootstrap/OverlayTrigger";
+import Popover from "react-bootstrap/Popover";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import type { VoiceTranscriptionStatus } from "../voice/useVoiceTranscription";
@@ -50,6 +54,17 @@ const SelfBadgeButton = styled.button`
   }
 `;
 
+// A bigger target around the same corner, for the muted states, which open
+// an explanation rather than act
+const SelfBadgeMenuButton = styled(SelfBadgeButton)`
+  width: 24px;
+  height: 24px;
+`;
+
+// Where this device gets set up: the profile, which opens the set-up there
+export const setUpDeviceHref = () =>
+  `/users/${Meteor.userId() ?? "me"}#set-up-device`;
+
 // What the badge on your own face means, for its tooltip
 export function selfVoiceLine(
   status: VoiceTranscriptionStatus,
@@ -91,6 +106,11 @@ export function selfVoiceLine(
         "audio.voice.failed",
         "Dingword listening stopped working on this device. Check it again from your profile.",
       );
+    case "not-set-up":
+      return t(
+        "audio.voice.notSetUp",
+        "Not listening: this device isn't set up. Set it up from your profile after the call.",
+      );
     case "unavailable":
       return undefined;
     default:
@@ -123,8 +143,44 @@ export const SelfTranscribingBadge = ({
   onResume: () => void;
 }) => {
   const { t } = useTranslation();
+  const popoverId = useId();
   if (status === "unavailable") {
     return null;
+  }
+  if (status === "not-set-up" || status === "failed") {
+    // On for the account, but this device can't: say so, muted, rather than
+    // show nothing, and point at where to fix it
+    return (
+      <OverlayTrigger
+        trigger="click"
+        rootClose
+        placement="top"
+        overlay={
+          <Popover id={popoverId}>
+            <Popover.Body>
+              <p className="mb-2">{selfVoiceLine(status, t)}</p>
+              <a href={setUpDeviceHref()} target="_blank" rel="noopener">
+                {status === "failed"
+                  ? t("audio.voice.checkAgain", "Check this device again")
+                  : t("audio.voice.setUp", "Set up this device")}
+              </a>
+            </Popover.Body>
+          </Popover>
+        }
+      >
+        <SelfBadgeMenuButton
+          type="button"
+          aria-label={t(
+            "audio.voice.notListening",
+            "Not listening for dingwords on this device",
+          )}
+        >
+          <TranscribingIcon $paused>
+            <FontAwesomeIcon icon={faClosedCaptioningSlash} />
+          </TranscribingIcon>
+        </SelfBadgeMenuButton>
+      </OverlayTrigger>
+    );
   }
   const active = status === "listening" || status === "loading";
   const pausedByYou = status === "paused-by-you";

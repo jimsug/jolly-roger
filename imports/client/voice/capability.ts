@@ -320,6 +320,15 @@ if (typeof window !== "undefined") {
   });
 }
 
+// What's stored as it is, to tell whether it changed
+export function rawStoredCapability(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function storedCapability(): StoredCapability | undefined {
   try {
     const stored = JSON.parse(

@@ -1,13 +1,27 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Meteor } from "meteor/meteor";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { assert } from "chai";
+import sinon from "sinon";
 import { ThemeProvider } from "styled-components";
 import {
   SelfTranscribingBadge,
   selfVoiceTopUpLine,
 } from "../../../../imports/client/components/VoiceTranscriptionBadge";
 import { lightTheme } from "../../../../imports/client/theme";
+import { storeCapability } from "../../../../imports/client/voice/capability";
 import type { VoiceTranscriptionStatus } from "../../../../imports/client/voice/useVoiceTranscription";
-import { countNewWords } from "../../../../imports/client/voice/useVoiceTranscription";
+import useVoiceTranscription, {
+  countNewWords,
+} from "../../../../imports/client/voice/useVoiceTranscription";
+import type { HuntType } from "../../../../imports/lib/models/Hunts";
+import Hunts from "../../../../imports/lib/models/Hunts";
 
 describe("SelfTranscribingBadge", function () {
   afterEach(function () {
@@ -45,6 +59,38 @@ describe("SelfTranscribingBadge", function () {
     assert.isNotNull(document.querySelector("svg"));
     assert.isNull(screen.queryByRole("button"));
   });
+
+  it("stays, muted, when on for the account but not set up here, and says where to set it up", async function () {
+    const calls = renderBadge("not-set-up");
+    const button = screen.getByRole("button", {
+      name: /not listening for dingwords/i,
+    });
+    fireEvent.click(button);
+    const link = await waitFor(() =>
+      screen.getByRole("link", { name: "Set up this device" }),
+    );
+    assert.match(
+      link.getAttribute("href") ?? "",
+      /^\/users\/.+#set-up-device$/,
+    );
+    assert.equal(link.getAttribute("target"), "_blank");
+    assert.include(
+      document.querySelector(".popover")?.textContent,
+      "this device isn't set up",
+    );
+    // Explaining isn't pausing
+    assert.deepEqual(calls, []);
+  });
+
+  it("says a device that failed in a call needs checking again", async function () {
+    renderBadge("failed");
+    fireEvent.click(
+      screen.getByRole("button", { name: /not listening for dingwords/i }),
+    );
+    await waitFor(() =>
+      screen.getByRole("link", { name: "Check this device again" }),
+    );
+  });
 });
 
 describe("calibration top-up", function () {
@@ -74,5 +120,60 @@ describe("calibration top-up", function () {
       )) as unknown as Parameters<typeof selfVoiceTopUpLine>[1];
     assert.isUndefined(selfVoiceTopUpLine(0, t));
     assert.include(selfVoiceTopUpLine(3, t), ": 3.");
+  });
+});
+
+describe("useVoiceTranscription status", function () {
+  const key = "voiceDingwords.capability";
+  let saved: string | null;
+  beforeEach(function () {
+    saved = localStorage.getItem(key);
+    localStorage.removeItem(key);
+    sinon.stub(Meteor, "user").returns({
+      _id: "speaker",
+      voiceTranscription: true,
+    });
+    sinon.stub(Hunts, "findOne").returns({
+      _id: "hunt",
+      allowVoiceDingwords: true,
+    } as HuntType);
+  });
+  afterEach(function () {
+    cleanup();
+    sinon.restore();
+    if (saved === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, saved);
+  });
+
+  const statusNow = () =>
+    renderHook(() =>
+      useVoiceTranscription({
+        huntId: "hunt",
+        puzzleId: "puzzle",
+        tap: undefined,
+        peerId: undefined,
+        muted: false,
+      }),
+    ).result.current.status;
+
+  it("is not set up, rather than unavailable, on a device that hasn't passed", function () {
+    assert.equal(statusNow(), "not-set-up");
+    storeCapability({
+      benchmark: { pass: false, ms: 5000, rtf: 0.45, heard: "" },
+    });
+    assert.equal(statusNow(), "not-set-up");
+  });
+
+  it("is failed on a device a call marked failed", function () {
+    storeCapability({
+      benchmark: { pass: true, ms: 1500, rtf: 0.14, heard: "" },
+      failed: true,
+    });
+    assert.equal(statusNow(), "failed");
+  });
+
+  it("is unavailable when not opted in, whatever the device", function () {
+    (Meteor.user as sinon.SinonStub).returns({ _id: "speaker" });
+    assert.equal(statusNow(), "unavailable");
   });
 });

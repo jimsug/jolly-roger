@@ -14,7 +14,6 @@ import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import VoiceDingwordVocabulary from "../voiceDingwordVocabulary";
 import { applyRewrites, storedCalibration } from "./calibration";
 import {
-  deviceCanTranscribe,
   storeCapability,
   storedCapability,
   transcriberDevice,
@@ -23,16 +22,20 @@ import {
 import startMicCapture from "./micCapture";
 import Transcriber from "./Transcriber";
 import UtteranceChunker from "./UtteranceChunker";
+import useDeviceCheck from "./useDeviceCheck";
 import type { PressureState, SchedulerState } from "./VoiceScheduler";
 import VoiceScheduler from "./VoiceScheduler";
 import { gateVoiceprint } from "./voiceprint";
 import WebSpeechSession from "./webSpeechSession";
 
-// What the speaker's badge shows. "unavailable" covers everything that keeps
-// it from starting (not opted in, the hunt or a kill switch says no, this
-// device hasn't passed, no model installed).
+// What the speaker's badge shows. "unavailable" covers what keeps it from
+// starting that isn't this device (not opted in, the hunt or a kill switch
+// says no). Opted in where it's allowed, but on a device that hasn't passed
+// a check, it's "not-set-up", or "failed" once a call marked it so, so the
+// badge can say why it isn't listening rather than vanish.
 export type VoiceTranscriptionStatus =
   | "unavailable"
+  | "not-set-up"
   | "idle"
   | "loading"
   | "listening"
@@ -75,6 +78,9 @@ export default function useVoiceTranscription({
       !!Meteor.user()?.voiceTranscription,
     [huntId],
   );
+  // Read through the hook so a check passing, or a crash marking the device
+  // failed, is seen straight away
+  const deviceCheck = useDeviceCheck({ prescreen: false });
   const saveData = !!(
     navigator as Navigator & { connection?: { saveData?: boolean } }
   ).connection?.saveData;
@@ -87,7 +93,7 @@ export default function useVoiceTranscription({
     !!peerId &&
     !pausedByUser &&
     !saveData &&
-    deviceCanTranscribe();
+    deviceCheck.canTranscribe;
 
   // Only the words of people outside this call: those in it hear it anyway
   useTypedSubscribe(ready ? voiceDingwordVocabulary : undefined, {
@@ -292,7 +298,9 @@ export default function useVoiceTranscription({
   const resume = useCallback(() => setPausedByUser(false), []);
 
   let status: VoiceTranscriptionStatus;
-  if (pausedByUser && allowed) status = "paused-by-you";
+  if (allowed && !deviceCheck.canTranscribe) {
+    status = deviceCheck.failed ? "failed" : "not-set-up";
+  } else if (pausedByUser && allowed) status = "paused-by-you";
   else if (ready && !hasWords) status = "idle";
   else if (!running) status = "unavailable";
   else if (running === "paused") status = "paused-busy";

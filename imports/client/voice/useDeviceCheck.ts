@@ -11,6 +11,7 @@ import {
   checkWebSpeech,
   onCapabilityChange,
   preScreen,
+  rawStoredCapability,
   storeCapability,
   storedCapability,
 } from "./capability";
@@ -88,11 +89,11 @@ type Snapshot = {
 let checking = false;
 let error: DeviceCheckError | undefined;
 let running: Promise<boolean> | undefined;
-let snapshot: Snapshot = { stored: storedCapability(), checking, error };
+let snapshot: Snapshot | undefined;
+let snapshotRaw: string | null = null;
 const listeners = new Set<() => void>();
 
 function changed() {
-  snapshot = { stored: storedCapability(), checking, error };
   listeners.forEach((listener) => listener());
 }
 
@@ -105,7 +106,20 @@ function subscribe(listener: () => void) {
   };
 }
 
-const getSnapshot = () => snapshot;
+// A new snapshot only when something in it changed, by whatever route
+function getSnapshot(): Snapshot {
+  const raw = rawStoredCapability();
+  if (
+    !snapshot ||
+    raw !== snapshotRaw ||
+    snapshot.checking !== checking ||
+    snapshot.error !== error
+  ) {
+    snapshotRaw = raw;
+    snapshot = { stored: storedCapability(), checking, error };
+  }
+  return snapshot;
+}
 
 // Runs the benchmark, and the browser's own recognition where whisper
 // doesn't pass; resolves to whether either passed. Call it from the click:
