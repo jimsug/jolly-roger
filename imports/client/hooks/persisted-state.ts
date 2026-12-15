@@ -1,6 +1,10 @@
+import { Meteor } from "meteor/meteor";
+import { useTracker } from "meteor/react-meteor-data";
 import type { SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useEventListener, useLocalStorage } from "usehooks-ts";
+import isAdmin from "../../lib/isAdmin";
+import { listAssignedRolesForHunt } from "../../lib/permission_stubs";
 
 export type AppThemeState = "dark" | "light" | "auto";
 export const useAppThemeState = () => {
@@ -33,8 +37,18 @@ export const useOperatorActionsHidden = () => {
 export const useOperatorActionsHiddenForHunt = (huntId: string) => {
   const [operatorActionsHidden, setOperatorActionsHidden] =
     useOperatorActionsHidden();
+  // Until they pick a mode, people who are operators only because the hunt
+  // makes every member one start in Solver mode (#308). Assigned operators
+  // and admins start in Deputy mode, as before.
+  const hiddenByDefault = useTracker(() => {
+    const user = Meteor.user();
+    return (
+      !isAdmin(user) &&
+      !listAssignedRolesForHunt(user, { _id: huntId }).includes("operator")
+    );
+  }, [huntId]);
   return [
-    operatorActionsHidden?.[huntId] ?? false,
+    operatorActionsHidden?.[huntId] ?? hiddenByDefault,
     useCallback(
       (update: SetStateAction<boolean>) => {
         setOperatorActionsHidden((prevHidden) => {
@@ -42,13 +56,13 @@ export const useOperatorActionsHiddenForHunt = (huntId: string) => {
             ...prevHidden,
             [huntId]:
               typeof update === "function"
-                ? update(prevHidden?.[huntId] ?? false)
+                ? update(prevHidden?.[huntId] ?? hiddenByDefault)
                 : update,
           };
           return newHidden;
         });
       },
-      [setOperatorActionsHidden, huntId],
+      [setOperatorActionsHidden, huntId, hiddenByDefault],
     ),
   ] as const;
 };
