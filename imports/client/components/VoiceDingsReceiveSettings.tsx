@@ -13,6 +13,13 @@ import setDingwordAliases from "../../methods/setDingwordAliases";
 import setVoiceDingwordSettings from "../../methods/setVoiceDingwordSettings";
 import SaveStatus, { LabelRow, useSaveStatus } from "./SaveStatus";
 
+// The × that removes an alias or a fix: a fair target round a small mark
+export const RemoveButton = styled(Button)`
+  min-width: 24px;
+  min-height: 24px;
+  line-height: 1;
+`;
+
 // Under a switch, what only matters while it's on
 export const Nested = styled.div`
   margin: 0.5rem 0 0 0.75rem;
@@ -100,10 +107,10 @@ const VoiceDingsReceiveSettings = () => {
                         alias,
                         interpolation: { escapeValue: false },
                       })}
-                      <Button
+                      <RemoveButton
                         variant="link"
                         size="sm"
-                        className="py-0 px-1 align-baseline"
+                        className="p-0 align-baseline"
                         aria-label={t(
                           "profile.voice.removeAlias",
                           "Remove “{{alias}}”",
@@ -117,7 +124,7 @@ const VoiceDingsReceiveSettings = () => {
                         }
                       >
                         ×
-                      </Button>
+                      </RemoveButton>
                     </span>
                   ))}
                 </li>

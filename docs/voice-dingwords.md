@@ -40,7 +40,7 @@ files:
   - imports/client/components/VoiceTranscriptionBadge.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-16T09:00:00Z
+updated: 2026-12-16T10:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -962,6 +962,8 @@ Done 2026-12-16, after a review of the profile page, one commit each:
   - The badge was a 15×14 px button explained only on hover. It's a 24 px
     target round the same small corner now, and a click or tap opens what
     it means, with Pause or Resume there, in every state.
+  - The × that removes an alias or a fix was 9×23 px; it's at least 24 px
+    each way now.
   - The check's progress and result are in a live region, and the help
     text under each of the fork's switches and checkboxes describes it
     (`aria-describedby`). The transcribe switch is also described by the

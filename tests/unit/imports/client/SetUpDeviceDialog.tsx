@@ -11,6 +11,7 @@ import {
 import { assert } from "chai";
 import sinon from "sinon";
 import SetUpDeviceDialog from "../../../../imports/client/components/SetUpDeviceDialog";
+import VoiceDingsReceiveSettings from "../../../../imports/client/components/VoiceDingsReceiveSettings";
 import VoiceTranscriptionSettings from "../../../../imports/client/components/VoiceTranscriptionSettings";
 import { storeCapability } from "../../../../imports/client/voice/capability";
 import {
@@ -248,5 +249,27 @@ describe("setting up a device for voice dingwords", function () {
       assert.deepEqual(shape(), before);
       assert.include(container.textContent, "Ready");
     });
+  });
+});
+
+describe("VoiceDingsReceiveSettings", function () {
+  afterEach(function () {
+    cleanup();
+    sinon.restore();
+  });
+
+  it("gives removing an alias a 24 px target", function () {
+    sinon.stub(Meteor, "user").returns({
+      _id: "receiver",
+      voiceDingwords: true,
+      dingwords: ["kakuro"],
+      dingwordAliases: [{ dingword: "kakuro", aliases: ["cockroach"] }],
+    });
+    render(<VoiceDingsReceiveSettings />);
+    assert.include(document.body.textContent, "kakuro as “cockroach”");
+    const remove = screen.getByRole("button", { name: "Remove “cockroach”" });
+    const { width, height } = remove.getBoundingClientRect();
+    assert.isAtLeast(width, 24);
+    assert.isAtLeast(height, 24);
   });
 });

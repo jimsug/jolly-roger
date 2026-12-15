@@ -22,6 +22,7 @@ import {
   megabytes,
   sampleMegabytes,
 } from "./VoiceDeviceStatus";
+import { RemoveButton } from "./VoiceDingsReceiveSettings";
 import VoiceSamplePanel from "./VoiceSamplePanel";
 
 const Steps = styled.ol`
@@ -287,10 +288,10 @@ const SetUpDeviceDialog = ({
                       word,
                       interpolation: { escapeValue: false },
                     })}
-                    <Button
+                    <RemoveButton
                       variant="link"
                       size="sm"
-                      className="py-0 px-1 align-baseline"
+                      className="p-0 align-baseline"
                       aria-label={t(
                         "profile.voice.removeRewrite",
                         "Forget “{{heard}}”",
@@ -302,7 +303,7 @@ const SetUpDeviceDialog = ({
                       }}
                     >
                       ×
-                    </Button>
+                    </RemoveButton>
                   </li>
                 ))}
               </ul>
@@ -365,7 +366,10 @@ const SetUpDeviceDialog = ({
                 "profile.voice.recordedAt",
                 "Voice sample recorded {{when}}.",
                 {
-                  when: new Date(voiceprint.recordedAt).toLocaleDateString(),
+                  when: new Date(voiceprint.recordedAt).toLocaleDateString(
+                    undefined,
+                    { day: "numeric", month: "short", year: "numeric" },
+                  ),
                 },
               )}{" "}
               <Button
