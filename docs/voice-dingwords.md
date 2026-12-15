@@ -40,7 +40,7 @@ files:
   - imports/client/components/VoiceTranscriptionBadge.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-16T08:00:00Z
+updated: 2026-12-16T08:30:00Z
 ---
 
 # Voice dingwords (plan)
@@ -942,6 +942,11 @@ Done 2026-12-16, after a review of the profile page, one commit each:
   `setVoiceDingwordSettings`, and save as they change. That also fixes
   trying transcription against saved dingwords while the dialog said to
   change them on the page: there's nothing unsaved any more.
+- **Cancelling a reading while the model loads.** Cancelling a reading or
+  a voice sample while the model was still loading (or leaving its step)
+  left the load's "Transcriber stopped" rejection unhandled, which the dev
+  overlay showed over the page. It's caught now, and a start that's
+  cancelled while it waits for the microphone lets go of it.
 
 ## Running it locally
 

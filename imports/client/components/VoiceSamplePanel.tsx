@@ -38,8 +38,12 @@ const VoiceSamplePanel = ({
   const recorder = useRef<ReadingRecorder | undefined>(undefined);
   const transcriber = useRef<Transcriber | undefined>(undefined);
   const loaded = useRef<Promise<unknown> | undefined>(undefined);
+  // Bumped by every clean-up, so a start still getting going can tell it
+  // was cancelled, or its step left, while it waited
+  const generation = useRef(0);
 
   const cleanUp = useCallback(() => {
+    generation.current += 1;
     recorder.current?.cancel();
     recorder.current = undefined;
     transcriber.current?.terminate();
@@ -63,6 +67,7 @@ const VoiceSamplePanel = ({
   }, [cleanUp]);
 
   const start = useCallback(() => {
+    const run = generation.current;
     void (async () => {
       try {
         const [location, serverPassage] = await Promise.all([
@@ -78,15 +83,25 @@ const VoiceSamplePanel = ({
             ),
           );
         }
+        if (run !== generation.current) return;
         transcriber.current = new Transcriber();
-        loaded.current = transcriber.current.load(
+        const loading = transcriber.current.load(
           location.baseUrl,
           transcriberDevice(),
         );
-        recorder.current = await recordReading();
+        // Stopping it before it has loaded (Cancel, or leaving the step)
+        // rejects this, which only matters to whatever awaits it later
+        loading.catch(() => undefined);
+        loaded.current = loading;
+        const recording = await recordReading();
+        if (run !== generation.current) {
+          recording.cancel();
+          return;
+        }
+        recorder.current = recording;
         setStep("reading");
       } catch (e) {
-        fail(e);
+        if (run === generation.current) fail(e);
       }
     })();
   }, [fail, t]);
