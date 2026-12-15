@@ -5,7 +5,7 @@ import Flags from "../../Flags";
 import Logger from "../../Logger";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import linkUserGoogleAccount from "../../methods/linkUserGoogleAccount";
-import { ensureHuntFolderPermission } from "../gdrive";
+import { queueHuntFolderPermission } from "../gdrive";
 import retrieveOAuthCredential from "../retrieveOAuthCredential";
 import defineMethod from "./defineMethod";
 
@@ -63,7 +63,7 @@ defineMethod(linkUserGoogleAccount, {
     ) {
       const hunts = (await Meteor.userAsync())!.hunts;
       for (const huntId of hunts ?? []) {
-        await ensureHuntFolderPermission(huntId, this.userId, email);
+        queueHuntFolderPermission(huntId, this.userId, email);
       }
     }
   },

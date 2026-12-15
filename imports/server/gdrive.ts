@@ -344,6 +344,34 @@ export async function ensureHuntFolder(hunt: { _id: string; name: string }) {
   return folder.folder;
 }
 
+// Grants under way, so opening several puzzles at once asks Drive only once
+const pendingFolderPermissions = new Map<string, Promise<void>>();
+
+// ensureHuntFolderPermission without the wait. Drive can take seconds to
+// answer, and at kickoff every join and every new hunter's first puzzle would
+// sit on it (#274). A failure is only logged: nothing is recorded until Drive
+// says yes, so the user's next puzzle tries again.
+export function queueHuntFolderPermission(
+  huntId: string,
+  userId: string,
+  googleAccount: string,
+): void {
+  const key = `${huntId}/${userId}/${googleAccount}`;
+  if (pendingFolderPermissions.has(key)) return;
+  const grant = ensureHuntFolderPermission(huntId, userId, googleAccount)
+    .catch((error: unknown) => {
+      Logger.warn("Unable to grant hunt folder permission", {
+        huntId,
+        userId,
+        error,
+      });
+    })
+    .finally(() => {
+      pendingFolderPermissions.delete(key);
+    });
+  pendingFolderPermissions.set(key, grant);
+}
+
 export async function ensureHuntFolderPermission(
   huntId: string,
   userId: string,

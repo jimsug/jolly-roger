@@ -5,7 +5,7 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import ensurePuzzleDocument from "../../methods/ensurePuzzleDocument";
 import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
-import { ensureDocument, ensureHuntFolderPermission } from "../gdrive";
+import { ensureDocument, queueHuntFolderPermission } from "../gdrive";
 import defineMethod from "./defineMethod";
 
 defineMethod(ensurePuzzleDocument, {
@@ -32,11 +32,7 @@ defineMethod(ensurePuzzleDocument, {
     }
 
     if (user.googleAccount) {
-      await ensureHuntFolderPermission(
-        puzzle.hunt,
-        this.userId,
-        user.googleAccount,
-      );
+      queueHuntFolderPermission(puzzle.hunt, this.userId, user.googleAccount);
     }
   },
 });

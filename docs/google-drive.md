@@ -53,7 +53,7 @@ files:
   - imports/server/setup.ts
   - private/google-script/cookie-test.html
   - private/google-script/main.js
-updated: 2026-12-15
+updated: 2026-12-15T06:00:00Z
 ---
 
 # Google Drive Integration
@@ -306,9 +306,13 @@ while also preventing the user from being able to move or delete the files
 themselves.
 
 These permissions are granted by the `ensureHuntFolderPermission` function in
-`imports/server/gdrive.ts`, which in turn is called when a user is added to a
-new hunt (`addUserToHunt`), when they link a new Google account
-(`linkUserGoogleAccount`), or when they open a puzzle page (`ensureDocument`).
+`imports/server/gdrive.ts`. When a user is added to a new hunt
+(`addUserToHunt`), links a new Google account (`linkUserGoogleAccount`), or
+opens a puzzle page (`ensurePuzzleDocument`), it goes through
+`queueHuntFolderPermission`, which starts the grant without waiting for it, so
+none of those wait on Drive. Grants already under way for the same user and
+folder aren't started again, and a failed one is logged and tried again the
+next time the user opens a puzzle.
 
 Any time we successfully grant a user access to a hunt folder, we keep a flag
 record in the `FolderPermissions` model. This allows us to make permissions
