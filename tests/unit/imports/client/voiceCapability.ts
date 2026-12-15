@@ -2,11 +2,15 @@ import { Meteor } from "meteor/meteor";
 import { assert } from "chai";
 import {
   benchmark,
+  browserName,
+  deviceCanTranscribe,
   judgePreScreen,
   pickBenchmark,
   storeCapability,
+  storedCapability,
   voiceEngine,
 } from "../../../../imports/client/voice/capability";
+import { VOICE_MODEL_PREFIX } from "../../../../imports/lib/voiceModel";
 
 describe("voice capability", function () {
   describe("judgePreScreen", function () {
@@ -99,6 +103,90 @@ describe("voice capability", function () {
     it("is nothing once the device is marked failed", function () {
       storeCapability({ benchmark: whisper(true), failed: true });
       assert.isUndefined(voiceEngine(false));
+    });
+  });
+
+  describe("what's stored", function () {
+    const key = "voiceDingwords.capability";
+    let saved: string | null;
+    beforeEach(function () {
+      saved = localStorage.getItem(key);
+      localStorage.removeItem(key);
+    });
+    afterEach(function () {
+      if (saved === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, saved);
+    });
+    const passed = { pass: true, ms: 1500, rtf: 0.14, heard: "" };
+    const storeRaw = (value: object) =>
+      localStorage.setItem(key, JSON.stringify(value));
+
+    it("keeps a passed check when the browser updates", function () {
+      storeRaw({
+        model: VOICE_MODEL_PREFIX,
+        userAgent: "Mozilla/5.0 Chrome/120.0.0.0 Safari/537.36",
+        benchmark: passed,
+      });
+      assert.isTrue(deviceCanTranscribe());
+      assert.equal(
+        storedCapability()?.userAgent,
+        "Mozilla/5.0 Chrome/120.0.0.0 Safari/537.36",
+      );
+    });
+
+    it("starts again for a new model", function () {
+      storeRaw({
+        model: "voice/an-older-version",
+        userAgent: navigator.userAgent,
+        benchmark: passed,
+      });
+      assert.isUndefined(storedCapability());
+      assert.isFalse(deviceCanTranscribe());
+    });
+
+    it("notes the browser a check ran in, and nothing else moves it", function () {
+      storeRaw({
+        model: VOICE_MODEL_PREFIX,
+        userAgent: "an older browser",
+        benchmark: passed,
+      });
+      storeCapability({ busyCalls: 1 });
+      storeCapability({ failed: true });
+      assert.equal(storedCapability()?.userAgent, "an older browser");
+      assert.isFalse(deviceCanTranscribe());
+      storeCapability({ benchmark: passed, failed: false, busyCalls: 0 });
+      assert.equal(storedCapability()?.userAgent, navigator.userAgent);
+      assert.isTrue(deviceCanTranscribe());
+    });
+  });
+
+  describe("browserName", function () {
+    it("names the browser and its major version", function () {
+      assert.equal(
+        browserName(
+          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+        ),
+        "Chrome 143",
+      );
+      assert.equal(
+        browserName(
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0",
+        ),
+        "Edge 143",
+      );
+      assert.equal(
+        browserName(
+          "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0",
+        ),
+        "Firefox 146",
+      );
+      assert.equal(
+        browserName(
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15",
+        ),
+        "Safari 26",
+      );
+      assert.isUndefined(browserName("curl/8.0"));
     });
   });
 

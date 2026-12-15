@@ -264,12 +264,19 @@ async function loadClip(url: string): Promise<Float32Array> {
   return (await render.startRendering()).getChannelData(0);
 }
 
-// What this device found, kept in localStorage. It's redone when the browser
-// or the model changes, and a device that keeps struggling in calls is
-// marked failed until the benchmark is run again.
+// What this device found, kept in localStorage. Only a new model, which
+// has to be downloaded and timed afresh, throws it away. A passed check is
+// kept when the browser updates: Chrome's reduced user agent changes with
+// every release, so keying on it quietly turned listening off for everyone
+// who had opted in about once a month, and an update rarely makes a device
+// slower. A device that really can't keep up any more shows it in calls,
+// where a crash marks it failed, and so do two calls in a row given up for
+// being busy.
 export type StoredCapability = {
-  userAgent: string;
   model: string;
+  // The browser the check last ran in, only to say so ("Checked on Chrome
+  // 143"). Unset from before it meant that.
+  userAgent?: string;
   // Unset until it has run on this device
   preScreen?: PreScreen;
   benchmark?: Benchmark;
@@ -283,18 +290,30 @@ export type StoredCapability = {
 
 const STORAGE_KEY = "voiceDingwords.capability";
 
+const listeners = new Set<() => void>();
+
+// Called whenever what's stored changes, here or in another tab
+export function onCapabilityChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === STORAGE_KEY || e.key === null) {
+      listeners.forEach((listener) => listener());
+    }
+  });
+}
+
 export function storedCapability(): StoredCapability | undefined {
   try {
     const stored = JSON.parse(
       localStorage.getItem(STORAGE_KEY) ?? "null",
     ) as StoredCapability | null;
-    if (
-      stored?.userAgent !== navigator.userAgent ||
-      stored.model !== VOICE_MODEL_PREFIX
-    ) {
-      return undefined;
-    }
-    return stored;
+    return stored?.model === VOICE_MODEL_PREFIX ? stored : undefined;
   } catch {
     return undefined;
   }
@@ -304,17 +323,36 @@ export function storeCapability(
   update: Partial<Omit<StoredCapability, "userAgent" | "model">>,
 ) {
   const current = storedCapability();
+  const checked = "benchmark" in update || "webSpeech" in update;
   const next: StoredCapability = {
     ...current,
     ...update,
-    userAgent: navigator.userAgent,
     model: VOICE_MODEL_PREFIX,
+    userAgent: checked ? navigator.userAgent : current?.userAgent,
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
     // Private windows and the like: the device just gets checked again
   }
+  listeners.forEach((listener) => listener());
+}
+
+// A browser's name and major version from its user agent, for saying where
+// a check ran ("Chrome 143")
+export function browserName(userAgent: string): string | undefined {
+  const known: [string, RegExp][] = [
+    ["Edge", /\bEdg\/(\d+)/],
+    ["Opera", /\bOPR\/(\d+)/],
+    ["Firefox", /\bFirefox\/(\d+)/],
+    ["Chrome", /\b(?:Chrome|CriOS)\/(\d+)/],
+    ["Safari", /\bVersion\/(\d+)[\d.]* (?:Mobile\/\S+ )?Safari\//],
+  ];
+  for (const [name, pattern] of known) {
+    const version = pattern.exec(userAgent)?.[1];
+    if (version) return `${name} ${version}`;
+  }
+  return undefined;
 }
 
 // Whether this device may transcribe: one of the checks passed and it

@@ -34,7 +34,7 @@ files:
   - imports/client/components/TranscriptionTest.tsx
   - imports/client/voice/transcriptionTest.ts
   - imports/server/voiceModelBaseUrl.ts
-updated: 2026-12-16T01:00:00Z
+updated: 2026-12-16T02:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -855,6 +855,20 @@ Done after the phases above, 2026-12-09:
 Not done, waiting on upstream: converting the voice methods to
 `evan/zod-methods` (their arg schemas are already `z.strictObject`), and
 putting voice rows into `evan/dingwords-digest`'s grouped view.
+
+## Profile and device set-up
+
+Done 2026-12-16, after a review of the profile page, one commit each:
+
+- **A passed check survives browser updates.** The stored result used to
+  be keyed on the user agent as well as the model, and Chrome's reduced
+  user agent changes every release, so everyone who had opted in quietly
+  stopped listening about once a month, with nothing to say so. Now only a
+  new model throws it away. The user agent is still stored, to say which
+  browser the check ran in. A device that has got slower shows it in calls,
+  where the existing safety nets still apply: a crash marks it failed, and
+  so do two calls in a row given up for being busy. The pre-screen is kept
+  the same way.
 
 ## Running it locally
 
