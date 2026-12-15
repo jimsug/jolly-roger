@@ -1,4 +1,4 @@
-import { check, Match } from "meteor/check";
+import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import { parseInitialTags } from "../../lib/defaultHuntTags";
 import MeteorUsers from "../../lib/models/MeteorUsers";
@@ -8,13 +8,6 @@ import configureDefaultHuntTags from "../../methods/configureDefaultHuntTags";
 import defineMethod from "./defineMethod";
 
 defineMethod(configureDefaultHuntTags, {
-  validate(arg) {
-    check(arg, {
-      defaultHuntTags: Match.Optional(String),
-    });
-    return arg;
-  },
-
   async run({ defaultHuntTags }) {
     check(this.userId, String);
     if (

@@ -1,12 +1,12 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { promisify } from "node:util";
-import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { assert } from "chai";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { ThemeProvider } from "styled-components";
+import z from "zod";
 import type { EditableHuntType } from "../../imports/lib/models/Hunts";
 import huntForHuntApp from "../../imports/lib/publications/huntForHuntApp";
 import addHuntUser from "../../imports/methods/addHuntUser";
@@ -21,10 +21,11 @@ import { stabilize, USER_EMAIL, USER_PASSWORD } from "./lib";
 // Test-only: stands up a stub of the board service on the server and points
 // the board.service setting at it, so the real methods can be driven from
 // the browser. Returns the stub's URL.
-const configureStubBoardService = new TypedMethod<
-  { serviceUserId: string },
-  string
->("test.methods.configureStubBoardService");
+const configureStubBoardService = new TypedMethod(
+  "test.methods.configureStubBoardService",
+  z.tuple([z.strictObject({ serviceUserId: z.string() })]),
+  z.string(),
+);
 
 if (Meteor.isServer) {
   const { createServer }: typeof import("node:http") = require("node:http");
@@ -38,11 +39,6 @@ if (Meteor.isServer) {
   let base = "";
 
   defineMethod(configureStubBoardService, {
-    validate(arg: unknown) {
-      check(arg, { serviceUserId: String });
-      return arg;
-    },
-
     async run({ serviceUserId }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");

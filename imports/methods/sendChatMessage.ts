@@ -1,11 +1,15 @@
+import z from "zod";
 import TypedMethod from "./TypedMethod";
 
-export default new TypedMethod<
-  {
-    puzzleId: string;
-    content: string;
-    // The message this one replies to, which must be on the same puzzle
-    parentId?: string;
-  },
-  void
->("ChatMessages.methods.send");
+export default new TypedMethod(
+  "ChatMessages.methods.send",
+  z.tuple([
+    z.strictObject({
+      puzzleId: z.string(),
+      content: z.string(),
+      // The message this one replies to, which must be on the same puzzle
+      parentId: z.string().optional(),
+    }),
+  ]),
+  z.void(),
+);

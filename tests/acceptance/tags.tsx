@@ -12,6 +12,7 @@ import {
 } from "@testing-library/react";
 import { assert } from "chai";
 import { MemoryRouter } from "react-router";
+import z from "zod";
 import applyTagSynonymsJob from "../../imports/lib/jobs/applyTagSynonyms";
 import type { EditableHuntType } from "../../imports/lib/models/Hunts";
 import PuzzleNotifications from "../../imports/lib/models/PuzzleNotifications";
@@ -36,8 +37,10 @@ import createUser from "./createTestUser";
 import { stabilize, USER_EMAIL, USER_PASSWORD } from "./lib";
 
 // Runs the queued apply job, since the job worker doesn't run under test
-const runPendingApplyJobs = new TypedMethod<void, number>(
+const runPendingApplyJobs = new TypedMethod(
   "test.methods.tags.runPendingApplyJobs",
+  z.tuple([]),
+  z.number(),
 );
 
 if (Meteor.isServer) {
@@ -835,6 +838,9 @@ if (Meteor.isClient) {
     });
 
     describe("tag dings", function () {
+      // Each test logs in as three people, a few times over
+      this.timeout(20000);
+
       it("notifies members whose dingwords match a newly added tag", async function () {
         const { huntId, puzzleIds } = await setUpHunt("tags dings", [[]]);
         await createUser.callPromise({

@@ -1,4 +1,4 @@
-import { check, Match } from "meteor/check";
+import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
@@ -20,11 +20,6 @@ import {
 import defineMethod from "./defineMethod";
 
 defineMethod(boardToken, {
-  validate(arg) {
-    check(arg, { huntId: String, puzzleId: Match.Optional(String) });
-    return arg;
-  },
-
   async run({ huntId, puzzleId }) {
     check(this.userId, String);
 

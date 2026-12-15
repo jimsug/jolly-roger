@@ -1,4 +1,4 @@
-import { check, Match } from "meteor/check";
+import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import Logger from "../../Logger";
 import MeteorUsers from "../../lib/models/MeteorUsers";
@@ -13,14 +13,6 @@ import {
 import defineMethod from "./defineMethod";
 
 defineMethod(configureBoardService, {
-  validate(arg) {
-    check(arg, {
-      url: String,
-      secret: Match.Optional(String),
-    });
-    return arg;
-  },
-
   async run({ url, secret }) {
     check(this.userId, String);
 

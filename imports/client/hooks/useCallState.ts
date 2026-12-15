@@ -41,6 +41,7 @@ import { trace } from "../tracing";
 import useBlockUpdate from "./useBlockUpdate";
 import { useBrowserCallTab } from "./useBrowserCall";
 import useMediaSessionMute from "./useMediaSessionMute";
+import useObservedFind from "./useObservedFind";
 import useSpeakingPeers from "./useSpeakingPeers";
 
 const logger = defaultLogger.child({ label: "useCallState" });
@@ -700,9 +701,8 @@ const useCallState = ({
   }, [state.callState, huntId, puzzleId, tabId]);
 
   const userId = useTracker(() => Meteor.userId(), []);
-  // TODO: consider using useFind once fixed upstream
-  const peers = useTracker(
-    () => Peers.find({ hunt: huntId, call: puzzleId }).fetch(),
+  const peers = useObservedFind(
+    () => Peers.find({ hunt: huntId, call: puzzleId }),
     [huntId, puzzleId],
   );
   const selfPeer = useMemo(() => {
@@ -1206,9 +1206,8 @@ const useCallState = ({
 
   // ==========================================================================
   // Consumer (audio from other peers, fetching from server) logic
-  // TODO: consider using useFind once fixed upstream
-  const puzzleConsumers = useTracker(
-    () => Consumers.find({ call: puzzleId }, { sort: { _id: 1 } }).fetch(),
+  const puzzleConsumers = useObservedFind(
+    () => Consumers.find({ call: puzzleId }, { sort: { _id: 1 } }),
     [puzzleId],
   );
   const groupedConsumers = useMemo(() => {

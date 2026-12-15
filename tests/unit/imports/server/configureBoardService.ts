@@ -220,11 +220,11 @@ describe("configureBoardService", function () {
     });
     const serviceUserId = (await stored())!.serviceUserId;
     for (const [name, args] of [
-      [settingsAll.name, undefined],
-      [settingsByName.name, { name: "board.service" }],
+      [settingsAll.name, []],
+      [settingsByName.name, [{ name: "board.service" }]],
     ] as const) {
       const sub = new StubSubscription(adminId);
-      const cursor = await publishHandler(name).call(sub, args);
+      const cursor = await publishHandler(name).apply(sub, [...args]);
       const docs = await cursor.fetchAsync();
       const setting = docs.find(
         (doc: { name: string }) => doc.name === "board.service",

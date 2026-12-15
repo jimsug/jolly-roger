@@ -1,9 +1,9 @@
 import { promisify } from "node:util";
 import { Accounts } from "meteor/accounts-base";
-import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import { Random } from "meteor/random";
 import { assert } from "chai";
+import z from "zod";
 import purgeHuntDocumentCacheJob from "../../imports/lib/jobs/purgeHuntDocumentCache";
 import Hunts from "../../imports/lib/models/Hunts";
 import Jobs from "../../imports/lib/models/Jobs";
@@ -15,15 +15,22 @@ import resetDatabase from "../lib/resetDatabase";
 import { USER_EMAIL, USER_PASSWORD } from "./lib";
 
 // Test-only helper methods
-const createUser = new TypedMethod<{ email: string; password: string }, string>(
+const createUser = new TypedMethod(
   "test.methods.documentCache.createUser",
+  z.tuple([z.strictObject({ email: z.string(), password: z.string() })]),
+  z.string(),
 );
-const createHunt = new TypedMethod<
-  { name: string; memberIds: string[] },
-  string
->("test.methods.documentCache.createHunt");
-const queuedPurges = new TypedMethod<{ huntId: string }, number>(
+const createHunt = new TypedMethod(
+  "test.methods.documentCache.createHunt",
+  z.tuple([
+    z.strictObject({ name: z.string(), memberIds: z.string().array() }),
+  ]),
+  z.string(),
+);
+const queuedPurges = new TypedMethod(
   "test.methods.documentCache.queuedPurges",
+  z.tuple([z.strictObject({ huntId: z.string() })]),
+  z.number(),
 );
 
 if (Meteor.isServer) {
@@ -31,11 +38,6 @@ if (Meteor.isServer) {
     require("../../imports/server/methods/defineMethod").default;
 
   defineMethod(createUser, {
-    validate(arg: unknown) {
-      check(arg, { email: String, password: String });
-      return arg;
-    },
-
     run({ email, password }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -46,11 +48,6 @@ if (Meteor.isServer) {
   });
 
   defineMethod(createHunt, {
-    validate(arg: unknown) {
-      check(arg, { name: String, memberIds: [String] });
-      return arg;
-    },
-
     async run({ name, memberIds }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -67,11 +64,6 @@ if (Meteor.isServer) {
   });
 
   defineMethod(queuedPurges, {
-    validate(arg: unknown) {
-      check(arg, { huntId: String });
-      return arg;
-    },
-
     run({ huntId }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");

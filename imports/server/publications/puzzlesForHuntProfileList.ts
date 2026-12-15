@@ -1,15 +1,9 @@
-import { check } from "meteor/check";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import puzzlesForHuntProfileList from "../../lib/publications/puzzlesForHuntProfileList";
 import definePublication from "./definePublication";
 
 definePublication(puzzlesForHuntProfileList, {
-  validate(arg) {
-    check(arg, { huntId: String });
-    return arg;
-  },
-
   async run({ huntId }) {
     if (!this.userId) {
       return [];

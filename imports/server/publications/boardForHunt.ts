@@ -1,4 +1,3 @@
-import { check } from "meteor/check";
 import Flags from "../../Flags";
 import Documents from "../../lib/models/Documents";
 import MeteorUsers from "../../lib/models/MeteorUsers";
@@ -7,11 +6,6 @@ import boardForHunt from "../../lib/publications/boardForHunt";
 import definePublication from "./definePublication";
 
 definePublication(boardForHunt, {
-  validate(arg) {
-    check(arg, { huntId: String });
-    return arg;
-  },
-
   async run({ huntId }) {
     if (!this.userId) {
       return [];

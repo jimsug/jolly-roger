@@ -1,4 +1,4 @@
-import { check, Match } from "meteor/check";
+import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import type { Mongo } from "meteor/mongo";
 import MeteorUsers from "../../lib/models/MeteorUsers";
@@ -11,15 +11,6 @@ import ignoringDuplicateKeyErrors from "../ignoringDuplicateKeyErrors";
 import defineMethod from "./defineMethod";
 
 defineMethod(registerPuzzleInterest, {
-  validate(arg) {
-    check(arg, {
-      puzzleId: String,
-      score: Match.Integer,
-      comment: Match.Optional(String),
-    });
-    return arg;
-  },
-
   async run({ puzzleId, score, comment }) {
     check(this.userId, String);
     await assertNotWhiteboardPuzzle(puzzleId);

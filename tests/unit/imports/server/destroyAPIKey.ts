@@ -35,7 +35,7 @@ describe("destroyAPIKey", function () {
   });
 
   const ownersKey = async () => {
-    await asUser(ownerId, () => createAPIKey.callPromise({}));
+    await asUser(ownerId, () => createAPIKey.callPromise());
     const apiKey = await APIKeys.findOneAsync({ user: ownerId });
     assert.isDefined(apiKey);
     return apiKey._id;

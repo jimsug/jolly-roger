@@ -1,4 +1,3 @@
-import { check } from "meteor/check";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import UserStatuses, {
   USER_STATUS_RETENTION_MS,
@@ -7,11 +6,6 @@ import userStatusesForHunt from "../../lib/publications/userStatusesForHunt";
 import definePublication from "./definePublication";
 
 definePublication(userStatusesForHunt, {
-  validate(arg) {
-    check(arg, { huntId: String });
-    return arg;
-  },
-
   async run({ huntId }) {
     if (!this.userId) {
       return [];

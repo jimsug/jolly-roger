@@ -4,14 +4,6 @@ import removeChatReactionAs from "../removeChatReactionAs";
 import defineMethod from "./defineMethod";
 
 defineMethod(removeChatReaction, {
-  validate(arg) {
-    check(arg, {
-      messageId: String,
-    });
-
-    return arg;
-  },
-
   async run({ messageId }) {
     check(this.userId, String);
 

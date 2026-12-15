@@ -1,4 +1,3 @@
-import { check } from "meteor/check";
 import isAdmin from "../../lib/isAdmin";
 import ChatMessages from "../../lib/models/ChatMessages";
 import MeteorUsers from "../../lib/models/MeteorUsers";
@@ -7,13 +6,6 @@ import chatMessagesForFirehose from "../../lib/publications/chatMessagesForFireh
 import definePublication from "./definePublication";
 
 definePublication(chatMessagesForFirehose, {
-  validate(arg) {
-    check(arg, {
-      huntId: String,
-    });
-    return arg;
-  },
-
   async run({ huntId }) {
     if (!this.userId) {
       return [];

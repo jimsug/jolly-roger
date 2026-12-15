@@ -1,11 +1,15 @@
 import { Meteor } from "meteor/meteor";
 import { assert } from "chai";
 import sinon from "sinon";
+import z from "zod";
 import typedSubscribe from "../../../../imports/client/typedSubscribe";
 import TypedPublication from "../../../../imports/lib/publications/TypedPublication";
 
 describe("typedSubscribe.async", function () {
-  const publication = new TypedPublication<{ id: string }>("test.publication");
+  const publication = new TypedPublication(
+    "test.publication",
+    z.tuple([z.strictObject({ id: z.string() })]),
+  );
   const handle: Meteor.SubscriptionHandleWithId = {
     stop: () => undefined,
     ready: () => true,

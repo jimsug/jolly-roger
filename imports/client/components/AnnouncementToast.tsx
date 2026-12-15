@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import Toast from "react-bootstrap/Toast";
 import { useTranslation } from "react-i18next";
 import styled, { css } from "styled-components";
-import { calendarTimeFormat } from "../../lib/calendarTimeFormat";
+import CalendarTime from "./CalendarTime";
 import Markdown from "./Markdown";
 
 const StyledNotificationTimestamp = styled.small`
@@ -31,7 +31,7 @@ const AnnouncementToast = ({
   onClose?: () => void;
   className?: string;
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   return (
     <StyledToast className={className} onClose={onClose}>
@@ -43,7 +43,7 @@ const AnnouncementToast = ({
           })}
         </strong>
         <StyledNotificationTimestamp>
-          {calendarTimeFormat(createdAt, t, i18n.language)}
+          <CalendarTime date={createdAt} />
         </StyledNotificationTimestamp>
       </Toast.Header>
       <Toast.Body>

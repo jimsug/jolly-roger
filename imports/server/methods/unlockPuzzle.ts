@@ -1,4 +1,4 @@
-import { check, Match } from "meteor/check";
+import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import type { Mongo } from "meteor/mongo";
 import i18n from "i18next";
@@ -17,14 +17,6 @@ import sendChatMessageInternal from "../sendChatMessageInternal";
 import defineMethod from "./defineMethod";
 
 defineMethod(unlockPuzzle, {
-  validate(arg) {
-    check(arg, {
-      puzzleId: String,
-      url: Match.Optional(String),
-    });
-    return arg;
-  },
-
   async run({ puzzleId, url }) {
     check(this.userId, String);
     await assertNotWhiteboardPuzzle(puzzleId);

@@ -13,16 +13,6 @@ import currentTagSynonyms from "../tagSynonyms";
 import defineMethod from "./defineMethod";
 
 defineMethod(renameTag, {
-  validate(arg) {
-    check(arg, {
-      tagId: String,
-      name: String,
-      keepOldNameAsAlias: Boolean,
-    });
-
-    return arg;
-  },
-
   async run({ tagId, name, keepOldNameAsAlias }) {
     check(this.userId, String);
 

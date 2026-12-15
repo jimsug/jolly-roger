@@ -311,10 +311,12 @@ describe("tag synonyms", function () {
         await insertPuzzle(huntId, [alpha]),
         await insertPuzzle(huntId, [beta]),
       ];
+      const alphaTag = (await Tags.findOneAsync(alpha))!;
+      const betaTag = (await Tags.findOneAsync(beta))!;
       // alpha into beta while beta goes into gamma
       await Promise.all([
-        renameOrMergeTag((await Tags.findOneAsync(alpha))!, "beta", false),
-        renameOrMergeTag((await Tags.findOneAsync(beta))!, "gamma", false),
+        renameOrMergeTag(alphaTag, "beta", false),
+        renameOrMergeTag(betaTag, "gamma", false),
       ]);
 
       const live = new Set(

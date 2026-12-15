@@ -1,4 +1,4 @@
-import { check, Match } from "meteor/check";
+import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import isReaction from "../../lib/isReaction";
 import ChatMessages from "../../lib/models/ChatMessages";
@@ -19,16 +19,6 @@ const PIN_PREFIX = /^\s*\/pin\s+/i;
 const CLEAR_PINS_COMMAND = /^\s*\/(?:un)?pin\s*$/i;
 
 defineMethod(sendChatMessage, {
-  validate(arg) {
-    check(arg, {
-      puzzleId: String,
-      content: String,
-      parentId: Match.Optional(String),
-    });
-
-    return arg;
-  },
-
   async run({ puzzleId, content, parentId }) {
     check(this.userId, String);
 

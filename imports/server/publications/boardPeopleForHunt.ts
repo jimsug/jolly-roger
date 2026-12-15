@@ -1,4 +1,3 @@
-import { check } from "meteor/check";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import boardPeopleForHunt from "../../lib/publications/boardPeopleForHunt";
@@ -22,11 +21,6 @@ const huntFields = ({
   );
 
 definePublication(boardPeopleForHunt, {
-  validate(arg) {
-    check(arg, { huntId: String });
-    return arg;
-  },
-
   async run({ huntId }) {
     if (!this.userId) {
       return [];

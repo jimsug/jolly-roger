@@ -103,7 +103,7 @@ if (Meteor.isClient) {
         copySheetsToReplacement: false,
       });
 
-      const keyId = await createAPIKey.callPromise({});
+      const keyId = await createAPIKey.callPromise();
       const sub = await typedSubscribe.async(apiKeysForSelf);
       key = (await APIKeys.findOneAsync(keyId))!.key;
       sub.stop();

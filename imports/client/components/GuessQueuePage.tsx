@@ -18,7 +18,6 @@ import Tooltip from "react-bootstrap/Tooltip";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router";
 import styled, { css } from "styled-components";
-import { calendarTimeFormat } from "../../lib/calendarTimeFormat";
 import type { GuessQueueFilterableState } from "../../lib/guessShownInQueue";
 import guessShownInQueue, {
   GUESS_QUEUE_FILTERABLE_STATES,
@@ -36,9 +35,11 @@ import setGuessState from "../../methods/setGuessState";
 import { guessURL } from "../../model-helpers";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import useFocusRefOnFindHotkey from "../hooks/useFocusRefOnFindHotkey";
+import useObservedFind from "../hooks/useObservedFind";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
 import { compileGuessMatcher } from "../search";
+import CalendarTime from "./CalendarTime";
 import CopyToClipboardButton from "./CopyToClipboardButton";
 import GuessState from "./GuessState";
 import {
@@ -245,7 +246,7 @@ const GuessBlock = React.memo(
 
     const idPrefix = useId();
 
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
 
     const puzzleTooltip = (
       <Tooltip id={`${idPrefix}-puzzle-tooltip`}>
@@ -266,7 +267,7 @@ const GuessBlock = React.memo(
       <StyledRow $state={guess.state}>
         <StyledPuzzleTimestampAndSubmitter>
           <StyledPuzzleTimestamp>
-            {calendarTimeFormat(guess.createdAt, t, i18n.language)}
+            <CalendarTime date={guess.createdAt} />
           </StyledPuzzleTimestamp>
           <StyledCell>
             <Breakable>{createdByDisplayName}</Breakable>
@@ -364,20 +365,23 @@ const GuessQueuePage = () => {
 
   useBreadcrumb({ title: pageTitle, path: `/hunts/${huntId}/guesses` });
 
-  const guesses = useTracker(
+  const guesses = useObservedFind(
     () =>
       loading
-        ? []
-        : Guesses.find({ hunt: huntId }, { sort: { createdAt: -1 } }).fetch(),
+        ? undefined
+        : Guesses.find({ hunt: huntId }, { sort: { createdAt: -1 } }),
     [huntId, loading],
   );
-  const puzzles = useTracker(
-    () =>
-      loading
-        ? new Map<string, PuzzleType>()
-        : indexedById(Puzzles.find({ hunt: huntId }).fetch()),
+  const allPuzzles = useObservedFind(
+    () => (loading ? undefined : Puzzles.find({ hunt: huntId })),
     [huntId, loading],
   );
+  const puzzles = useMemo(() => {
+    if (!allPuzzles) {
+      return new Map<string, PuzzleType>();
+    }
+    return indexedById(allPuzzles);
+  }, [allPuzzles]);
   const displayNames = useTracker(
     () => (loading ? new Map<string, string>() : indexedDisplayNames()),
     [loading],
@@ -416,6 +420,7 @@ const GuessQueuePage = () => {
   }, [setSearchString]);
 
   const filteredGuesses = useMemo(() => {
+    if (!guesses) return [];
     const searchKeys = searchString.split(" ").filter((key) => key.length > 0);
     const matchesSearch =
       searchKeys.length > 0
@@ -431,7 +436,7 @@ const GuessQueuePage = () => {
 
   const idPrefix = useId();
 
-  if (loading || !hunt) {
+  if (loading || !hunt || !guesses) {
     return <div>{t("common.loading", "loading")}...</div>;
   }
 
@@ -460,7 +465,10 @@ const GuessQueuePage = () => {
             as="input"
             type="text"
             ref={searchBarRef}
-            placeholder={t("guessQueue.filterBy", "Filter by title or answer")}
+            placeholder={t(
+              "guessQueue.filterBy",
+              "Filter by title, answer, or submitter",
+            )}
             value={searchString}
             onChange={onSearchStringChange}
           />

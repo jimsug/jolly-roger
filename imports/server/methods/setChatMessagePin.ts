@@ -7,15 +7,6 @@ import setChatMessagePin from "../../methods/setChatMessagePin";
 import defineMethod from "./defineMethod";
 
 defineMethod(setChatMessagePin, {
-  validate(arg) {
-    check(arg, {
-      messageId: String,
-      pinned: Boolean,
-    });
-
-    return arg;
-  },
-
   async run({ messageId, pinned }) {
     check(this.userId, String);
 

@@ -4,12 +4,6 @@ import dismissPuzzleNotification from "../../methods/dismissPuzzleNotification";
 import defineMethod from "./defineMethod";
 
 defineMethod(dismissPuzzleNotification, {
-  validate(arg) {
-    check(arg, { puzzleNotificationId: String });
-
-    return arg;
-  },
-
   async run({ puzzleNotificationId }) {
     check(this.userId, String);
 

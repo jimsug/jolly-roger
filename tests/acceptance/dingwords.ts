@@ -1,8 +1,8 @@
 import { promisify } from "node:util";
 import { Accounts } from "meteor/accounts-base";
-import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import { assert } from "chai";
+import z from "zod";
 import { SUPPRESS_ALL_DINGWORDS } from "../../imports/lib/dingwordLogic";
 import type { ChatMessageContentType } from "../../imports/lib/models/ChatMessages";
 import ChatMessages from "../../imports/lib/models/ChatMessages";
@@ -31,11 +31,15 @@ import createUser from "./createTestUser";
 import { subscribeAsync, USER_EMAIL, USER_PASSWORD } from "./lib";
 
 // Test-only helpers for states the app's own methods can't reach
-const forgetMentions = new TypedMethod<{ userId: string }, void>(
+const forgetMentions = new TypedMethod(
   "test.methods.dingwords.forgetMentions",
+  z.tuple([z.strictObject({ userId: z.string() })]),
+  z.void(),
 );
-const createEnrollee = new TypedMethod<{ email: string; token: string }, void>(
+const createEnrollee = new TypedMethod(
   "test.methods.dingwords.createEnrollee",
+  z.tuple([z.strictObject({ email: z.string(), token: z.string() })]),
+  z.void(),
 );
 
 if (Meteor.isServer) {
@@ -45,11 +49,6 @@ if (Meteor.isServer) {
   // Leaves a user's notifications like the rows written before the
   // notification hook recorded whether a mention dinged them
   defineMethod(forgetMentions, {
-    validate(arg: unknown) {
-      check(arg, { userId: String });
-      return arg;
-    },
-
     async run({ userId }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -65,11 +64,6 @@ if (Meteor.isServer) {
 
   // An invited user part way through enrolment, with a known token
   defineMethod(createEnrollee, {
-    validate(arg: unknown) {
-      check(arg, { email: String, token: String });
-      return arg;
-    },
-
     async run({ email, token }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");

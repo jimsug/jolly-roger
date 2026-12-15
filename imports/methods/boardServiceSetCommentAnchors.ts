@@ -1,3 +1,4 @@
+import z from "zod";
 import TypedMethod from "./TypedMethod";
 
 // The board service moving comment pins as its board changes: a node's
@@ -5,23 +6,30 @@ import TypedMethod from "./TypedMethod";
 // back when it's restored, and follow a card they're moved onto. Only the
 // board service's account may call it, and only for comments in the chat of
 // the board the scope names.
-export type BoardCommentAnchorUpdate = {
-  messageId: string;
-  anchor: {
-    node?: string;
-    detachedFrom?: string;
-    x: number;
-    y: number;
-    puzzle?: string;
-  };
-};
+const BoardCommentAnchorUpdate = z.strictObject({
+  messageId: z.string(),
+  anchor: z.strictObject({
+    node: z.string().optional(),
+    detachedFrom: z.string().optional(),
+    x: z.number(),
+    y: z.number(),
+    puzzle: z.string().optional(),
+  }),
+});
+export type BoardCommentAnchorUpdate = z.infer<typeof BoardCommentAnchorUpdate>;
 
-export const MAX_ANCHOR_UPDATES = 200;
+const MAX_ANCHOR_UPDATES = 200;
 
-export default new TypedMethod<
-  {
-    scope: { hunt: string; puzzle?: string };
-    updates: BoardCommentAnchorUpdate[];
-  },
-  void
->("BoardService.methods.setCommentAnchors");
+export default new TypedMethod(
+  "BoardService.methods.setCommentAnchors",
+  z.tuple([
+    z.strictObject({
+      scope: z.strictObject({
+        hunt: z.string(),
+        puzzle: z.string().optional(),
+      }),
+      updates: BoardCommentAnchorUpdate.array().max(MAX_ANCHOR_UPDATES),
+    }),
+  ]),
+  z.void(),
+);

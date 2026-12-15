@@ -1,6 +1,7 @@
 import { Accounts } from "meteor/accounts-base";
 import { Random } from "meteor/random";
 import { assert } from "chai";
+import { ZodError } from "zod";
 import FixtureHunt from "../../../../imports/FixtureHunt";
 import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
 import Puzzles from "../../../../imports/lib/models/Puzzles";
@@ -152,7 +153,7 @@ describe("removeTagAlias", function () {
           alias: ["extract me"],
         } as unknown as { tagId: string; alias: string }),
       ),
-      /Match/,
+      ZodError,
     );
   });
 });

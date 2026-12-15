@@ -4,15 +4,6 @@ import editChatMessageAs from "../editChatMessageAs";
 import defineMethod from "./defineMethod";
 
 defineMethod(editChatMessage, {
-  validate(arg) {
-    check(arg, {
-      messageId: String,
-      content: String,
-    });
-
-    return arg;
-  },
-
   async run({ messageId, content }) {
     check(this.userId, String);
 

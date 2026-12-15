@@ -1,4 +1,3 @@
-import { check } from "meteor/check";
 import CallActivities from "../../lib/models/CallActivities";
 import ChatMessages from "../../lib/models/ChatMessages";
 import DocumentActivities from "../../lib/models/DocumentActivities";
@@ -11,11 +10,6 @@ import definePublication from "./definePublication";
 // Everything a user did on one puzzle, for the expanded row on the puzzle
 // history page.
 definePublication(puzzleHistoryForUser, {
-  validate(arg) {
-    check(arg, { puzzleId: String });
-    return arg;
-  },
-
   async run({ puzzleId }) {
     if (!this.userId) {
       return [];

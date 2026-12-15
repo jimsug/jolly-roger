@@ -1,8 +1,12 @@
+import z from "zod";
 import TypedMethod from "./TypedMethod";
 
-export default new TypedMethod<
-  {
-    puzzleId: string;
-  },
-  void
->("Puzzles.methods.withdrawInterest");
+export default new TypedMethod(
+  "Puzzles.methods.withdrawInterest",
+  z.tuple([
+    z.strictObject({
+      puzzleId: z.string(),
+    }),
+  ]),
+  z.void(),
+);

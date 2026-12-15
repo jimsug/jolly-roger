@@ -67,7 +67,7 @@ export type PuzzleListState = {
   // Superseded by showViewers. Anything but "hide" (including a retired
   // value) means shown.
   showSolvers?: string;
-  collapseGroups: Record<string /* tag ID */, boolean>;
+  collapseGroups: Record<string /* section key */, boolean>;
 };
 
 const defaultPuzzleListState = () => {
@@ -204,7 +204,7 @@ export const useHuntPuzzleListCollapseGroups = (huntId: string) => {
   return [
     huntPuzzleListView.collapseGroups,
     useCallback(
-      (update: SetStateAction<Record<string /* tag ID */, boolean>>) => {
+      (update: SetStateAction<Record<string /* section key */, boolean>>) => {
         setHuntPuzzleListView((prevView) => {
           const newView = {
             ...prevView,
@@ -217,32 +217,6 @@ export const useHuntPuzzleListCollapseGroups = (huntId: string) => {
         });
       },
       [setHuntPuzzleListView],
-    ),
-  ] as const;
-};
-
-export const useHuntPuzzleListCollapseGroup = (
-  huntId: string,
-  tagId: string,
-) => {
-  const [huntPuzzleListCollapseGroups, setHuntPuzzleListCollapseGroups] =
-    useHuntPuzzleListCollapseGroups(huntId);
-  return [
-    huntPuzzleListCollapseGroups[tagId] ?? false,
-    useCallback(
-      (update: SetStateAction<boolean>) => {
-        setHuntPuzzleListCollapseGroups((prevView) => {
-          const newView = {
-            ...prevView,
-            [tagId]:
-              typeof update === "function"
-                ? update(prevView[tagId] ?? false)
-                : update,
-          };
-          return newView;
-        });
-      },
-      [setHuntPuzzleListCollapseGroups, tagId],
     ),
   ] as const;
 };

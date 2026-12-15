@@ -5,16 +5,6 @@ import checkHuntPuzzleMembership from "../checkHuntPuzzleMembership";
 import defineMethod from "./defineMethod";
 
 defineMethod(dismissChatNotificationsForPuzzle, {
-  validate(arg) {
-    check(arg, {
-      hunt: String,
-      puzzle: String,
-      dismissUntil: Date,
-    });
-
-    return arg;
-  },
-
   async run({ hunt, puzzle, dismissUntil }) {
     check(this.userId, String);
 

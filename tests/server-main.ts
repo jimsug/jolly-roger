@@ -6,6 +6,7 @@ import { startupHooksComplete } from "../imports/server/runIfLatestBuild";
 
 chai.use(chaiAsPromised);
 
+import "./unit/imports/lib/buildPuzzleList";
 import "./unit/imports/lib/calendarTimeFormat";
 import "./unit/imports/lib/chatMessagePath";
 import "./unit/imports/lib/chatMessagePlainText";
@@ -33,6 +34,7 @@ import "./unit/imports/lib/solvedness";
 import "./unit/imports/lib/sortUsersByDisplayName";
 import "./unit/imports/lib/summarizeUserStatuses";
 import "./unit/imports/lib/tagNames";
+import "./unit/imports/lib/TypedPublication";
 import "./unit/imports/lib/unlinkedServices";
 import "./unit/imports/lib/ValidateShape";
 import "./unit/imports/Logger";
@@ -115,5 +117,6 @@ import "./acceptance/presence";
 import "./acceptance/profiles";
 import "./acceptance/puzzleLookupApi";
 import "./acceptance/puzzles";
+import "./acceptance/typedMethods";
 import "./acceptance/smoke";
 import "./acceptance/tags";

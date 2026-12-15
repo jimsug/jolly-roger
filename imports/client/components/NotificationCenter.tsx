@@ -27,7 +27,6 @@ import ReactTextareaAutosize from "react-textarea-autosize";
 import styled, { css, useTheme } from "styled-components";
 import { useMediaQuery } from "usehooks-ts";
 import Flags from "../../Flags";
-import { calendarTimeFormat } from "../../lib/calendarTimeFormat";
 import chatMessagePath from "../../lib/chatMessagePath";
 import chatMessagePlainText, {
   firstLine,
@@ -79,6 +78,7 @@ import { useBlockReasons } from "../hooks/useBlockUpdate";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
 import AnnouncementToast from "./AnnouncementToast";
+import CalendarTime from "./CalendarTime";
 import ChatMessage from "./ChatMessage";
 import CopyToClipboardButton from "./CopyToClipboardButton";
 import { GuessConfidenceBadge, GuessDirectionBadge } from "./guessDetails";
@@ -353,7 +353,7 @@ const GuessMessage = React.memo(
 
     const idPrefix = useId();
 
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
 
     const [, setOperatorActionsHidden] = useOperatorActionsHiddenForHunt(
       guess.hunt,
@@ -542,7 +542,7 @@ const GuessMessage = React.memo(
             />
           </StyledGuessHeader>
           <StyledNotificationTimestamp>
-            {calendarTimeFormat(guess.createdAt, t, i18n.language)}
+            <CalendarTime date={guess.createdAt} />
           </StyledNotificationTimestamp>
           {guess.state !== "pending" && (
             <SpinnerTimer
@@ -922,7 +922,7 @@ export const BoardCommentNotificationMessage = ({
   cardPuzzle: PuzzleType | undefined;
   displayNames: Map<string, string>;
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { dismiss, dismissAllForPuzzle, actionPending, actionError } =
     useChatNotificationActions(cn);
 
@@ -970,7 +970,7 @@ export const BoardCommentNotificationMessage = ({
           )}
         </strong>
         <StyledNotificationTimestamp>
-          {calendarTimeFormat(cn.createdAt, t, i18n.language)}
+          <CalendarTime date={cn.createdAt} />
         </StyledNotificationTimestamp>
         <ToastSettings id={`chat-settings-${cn._id}`}>
           <DropdownItem disabled={actionPending} onClick={dismissAllForPuzzle}>
@@ -1016,7 +1016,7 @@ export const ChatNotificationMessage = ({
   selfUserId: string;
   roles: string[];
 }) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const {
     dismiss,
     dismissAllForPuzzle,
@@ -1068,7 +1068,7 @@ export const ChatNotificationMessage = ({
           </Link>
         </strong>
         <StyledNotificationTimestamp>
-          {calendarTimeFormat(cn.createdAt, t, i18n.language)}
+          <CalendarTime date={cn.createdAt} />
         </StyledNotificationTimestamp>
         <ToastSettings id={`chat-settings-${cn._id}`}>
           <DropdownItem disabled={actionPending} onClick={dismissAllForPuzzle}>
@@ -1222,8 +1222,6 @@ const PuzzleNotificationMessage = ({
     [id],
   );
 
-  const { t, i18n } = useTranslation();
-
   const ephemeral = pn.ephemeral ?? false;
   const [shownAt] = useState(() => Date.now());
 
@@ -1245,7 +1243,7 @@ const PuzzleNotificationMessage = ({
           </Link>
         </strong>
         <StyledNotificationTimestamp>
-          {calendarTimeFormat(pn.createdAt, t, i18n.language)}
+          <CalendarTime date={pn.createdAt} />
         </StyledNotificationTimestamp>
         {ephemeral && (
           <SpinnerTimer

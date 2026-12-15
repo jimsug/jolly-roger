@@ -317,7 +317,6 @@ const Puzzle = React.memo(
     allTags,
     canUpdate,
     suppressTags,
-    segmentAnswers,
     showViewers = false,
     viewers,
   }: {
@@ -327,7 +326,6 @@ const Puzzle = React.memo(
     allTags: TagType[];
     canUpdate: boolean;
     suppressTags?: string[];
-    segmentAnswers?: boolean;
     // Whether to show who is on the puzzle, and who that is
     showViewers?: boolean;
     viewers?: PuzzleViewers;
@@ -548,9 +546,8 @@ const Puzzle = React.memo(
         <PuzzleAnswer
           key={`${i}-${answer}`}
           answer={answer}
-          respace={segmentAnswers}
-          breakable={!segmentAnswers}
-          indented={!segmentAnswers}
+          breakable
+          indented
         />
       );
     });

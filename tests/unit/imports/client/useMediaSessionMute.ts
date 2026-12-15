@@ -43,6 +43,14 @@ const audioFactory = (play: () => Promise<void> = () => Promise.resolve()) => {
   return { created, createAudio };
 };
 
+// The tests run under StrictMode, which mounts twice: the first mount's loop
+// has to be stopped, and the last one is the loop in use
+const liveLoop = (created: ReturnType<typeof audioFactory>["created"]) => {
+  assert.isNotEmpty(created);
+  created.slice(0, -1).forEach(({ pause }) => sinon.assert.calledOnce(pause));
+  return created.at(-1)!;
+};
+
 const ascii = (bytes: Uint8Array, offset: number, length: number) =>
   String.fromCodePoint(...bytes.subarray(offset, offset + length));
 
@@ -151,13 +159,14 @@ describe("useMediaSessionMute", function () {
       }),
     );
     assert.isFunction(session.handlers.play);
-    assert.lengthOf(created, 1);
+    const loop = liveLoop(created);
+    sinon.assert.notCalled(loop.pause);
     unmount();
     assert.isNull(session.handlers.play);
     assert.isNull(session.handlers.pause);
     assert.equal(session.playbackState, "none");
-    sinon.assert.calledOnce(created[0]!.pause);
-    assert.isNull(created[0]!.audio.getAttribute("src"));
+    sinon.assert.calledOnce(loop.pause);
+    assert.isNull(loop.audio.getAttribute("src"));
   });
 
   it("still takes the key when the browser refuses to play the loop", async function () {
@@ -174,7 +183,7 @@ describe("useMediaSessionMute", function () {
     );
     // Let the rejection settle; the hook catches it
     await Promise.resolve();
-    assert.lengthOf(created, 1);
+    liveLoop(created);
     assert.isFunction(session.handlers.play);
     assert.equal(session.playbackState, "playing");
   });

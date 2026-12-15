@@ -1,4 +1,4 @@
-import { check, Match } from "meteor/check";
+import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import Logger from "../../Logger";
 import type { GdriveMimeTypesType } from "../../lib/GdriveMimeTypes";
@@ -37,14 +37,6 @@ async function setTemplate(
 }
 
 defineMethod(configureGdriveTemplates, {
-  validate(arg) {
-    check(arg, {
-      spreadsheetTemplate: Match.Optional(String),
-      documentTemplate: Match.Optional(String),
-    });
-    return arg;
-  },
-
   async run({ spreadsheetTemplate, documentTemplate }) {
     check(this.userId, String);
 

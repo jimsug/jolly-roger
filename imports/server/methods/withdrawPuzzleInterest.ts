@@ -7,13 +7,6 @@ import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import defineMethod from "./defineMethod";
 
 defineMethod(withdrawPuzzleInterest, {
-  validate(arg) {
-    check(arg, {
-      puzzleId: String,
-    });
-    return arg;
-  },
-
   async run({ puzzleId }) {
     check(this.userId, String);
     await assertNotWhiteboardPuzzle(puzzleId);

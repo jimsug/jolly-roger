@@ -66,10 +66,6 @@ import {
 import type { Descendant } from "slate";
 import styled, { css, keyframes } from "styled-components";
 import Flags from "../../Flags";
-import {
-  calendarTimeFormat,
-  shortCalendarTimeFormat,
-} from "../../lib/calendarTimeFormat";
 import chatMessagePlainText from "../../lib/chatMessagePlainText";
 import { messageDingsUser } from "../../lib/dingwordLogic";
 import isReaction from "../../lib/isReaction";
@@ -133,6 +129,7 @@ import useChatImageUpload from "../hooks/useChatImageUpload";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 import useDocumentVisible from "../hooks/useDocumentVisible";
 import useMentionableUsers from "../hooks/useMentionableUsers";
+import useObservedFind from "../hooks/useObservedFind";
 import usePuzzleInterest from "../hooks/usePuzzleInterest";
 import useSubscribeDisplayNames from "../hooks/useSubscribeDisplayNames";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
@@ -147,6 +144,7 @@ import type { BoardFocus } from "./board/BoardFocusContext";
 import BoardFocusContext from "./board/BoardFocusContext";
 import describeCommentTarget from "./board/describeCommentTarget";
 import ShowOnBoardLink, { useHuntHasWhiteboard } from "./board/ShowOnBoardLink";
+import CalendarTime from "./CalendarTime";
 import ChatMessage from "./ChatMessage";
 import ChatMessageReactions from "./ChatMessageReactions";
 import ChatPeople from "./ChatPeople";
@@ -218,6 +216,7 @@ type FilteredChatFields =
 type FilteredChatMessageType = Pick<ChatMessageType, FilteredChatFields>;
 // Shared by every message without reactions, so their memoised props hold
 const NO_REACTIONS: FilteredChatMessageType[] = [];
+const NO_CHAT_MESSAGES: FilteredChatMessageType[] = [];
 
 // It doesn't need to be, but this is consistent with the 576px transition used in other pages' css
 const MinimumSidebarWidth = 176;
@@ -700,8 +699,7 @@ export const ChatHistoryMessage = React.memo(
     onEditDone?: () => void;
     onDelete?: (message: FilteredChatMessageType) => void;
   }) => {
-    const { t, i18n } = useTranslation();
-    const ts = shortCalendarTimeFormat(message.timestamp, t, i18n.language);
+    const { t } = useTranslation();
 
     // On the whiteboard, comments and their replies can be found on the
     // board.
@@ -848,7 +846,11 @@ export const ChatHistoryMessage = React.memo(
             </SplitPill>
           </ChatMessageActions>
         )}
-        {!suppressSender && <ChatMessageTimestamp>{ts}</ChatMessageTimestamp>}
+        {!suppressSender && (
+          <ChatMessageTimestamp>
+            <CalendarTime date={message.timestamp} short />
+          </ChatMessageTimestamp>
+        )}
         {message.editedAt && !isDeleted && !isEditing && (
           <ChatMessageEditedMark editedAt={message.editedAt} />
         )}
@@ -2422,7 +2424,7 @@ const PuzzleGuessModal = ({
   const [submitError, setSubmitError] = useState("");
   const formRef = useRef<React.ComponentRef<typeof ModalForm>>(null);
 
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   useImperativeHandle(ref, () => ({
     show: () => {
@@ -2676,7 +2678,7 @@ const PuzzleGuessModal = ({
                       </GuessAnswerCell>
                     </GuessTableSmallRow>
                     <GuessTimestampCell>
-                      {calendarTimeFormat(guess.createdAt, t, i18n.language)}
+                      <CalendarTime date={guess.createdAt} />
                     </GuessTimestampCell>
                     <GuessSubmitterCell>
                       <Breakable>
@@ -3132,14 +3134,16 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     [puzzleDataLoading, chatDataLoading],
   );
 
-  const chatMessages: FilteredChatMessageType[] = useTracker(() => {
-    return chatDataLoading
-      ? []
-      : ChatMessages.find(
-          { puzzle: puzzleId },
-          { sort: { timestamp: 1 } },
-        ).fetch();
-  }, [puzzleId, chatDataLoading]);
+  // Unchanged messages keep their objects, so their memoised rows don't render
+  // again when another message arrives
+  const chatMessages: FilteredChatMessageType[] =
+    useObservedFind(
+      () =>
+        chatDataLoading
+          ? undefined
+          : ChatMessages.find({ puzzle: puzzleId }, { sort: { timestamp: 1 } }),
+      [puzzleId, chatDataLoading],
+    ) ?? NO_CHAT_MESSAGES;
 
   // The hunt's puzzles (from the puzzle page publication), for the editor's
   // !-completion and for rendering puzzle links in messages

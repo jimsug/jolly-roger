@@ -1,8 +1,8 @@
-import { check, Match } from "meteor/check";
+import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import Logger from "../../Logger";
 import { DEFAULT_HUNT_TAGS, parseInitialTags } from "../../lib/defaultHuntTags";
-import Hunts, { HuntPattern } from "../../lib/models/Hunts";
+import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Settings from "../../lib/models/Settings";
 import { addUserToRole, checkAdmin } from "../../lib/permission_stubs";
@@ -25,11 +25,6 @@ async function defaultTagNames(): Promise<string[]> {
 }
 
 defineMethod(createHunt, {
-  validate(arg) {
-    check(arg, { ...HuntPattern, initialTags: Match.Optional([String]) });
-    return arg;
-  },
-
   async run({ initialTags, ...hunt }) {
     check(this.userId, String);
     checkAdmin(await MeteorUsers.findOneAsync(this.userId));

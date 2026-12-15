@@ -19,16 +19,10 @@ export class BugsnagTransport extends Transport {
       error?: unknown;
       [key: string]: any;
     },
-    next: () => void = () => {
-      /* noop */
-    },
+    next: () => void,
   ) {
-    // Every write has to call next: once this transport has a buffer's worth
-    // of writes outstanding, winston stops writing to all of its transports
-    if (!Bugsnag.isStarted() || !(error instanceof Error)) {
-      next();
-      return;
-    }
+    if (!Bugsnag.isStarted()) return next();
+    if (!error || !(error instanceof Error)) return next();
 
     Bugsnag.notify(
       error,

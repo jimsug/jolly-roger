@@ -110,20 +110,22 @@ describe("DocumentDisplay", function () {
     });
 
     it("answers the board's request for a fresh token at its own origin, without reloading it", async function () {
-      const mint = sinon.stub(boardToken, "callPromise");
-      mint.onFirstCall().resolves("tok1");
-      mint.onSecondCall().resolves("tok2");
+      // StrictMode mounts twice, so count the tokens rather than expect one
+      const mint = sinon
+        .stub(boardToken, "callPromise")
+        .callsFake(() => Promise.resolve(`tok${mint.callCount}`));
       const postMessage = sinon.stub(window, "postMessage");
       renderBoard("embed");
-      await iframeSrc();
+      const loaded = (await iframeSrc()).searchParams.get("token");
 
       askForToken(BOARD_ORIGIN);
       await waitFor(() => assert.isTrue(postMessage.calledOnce));
       assert.deepEqual(postMessage.firstCall.args as unknown[], [
-        { t: "token", token: "tok2" },
+        { t: "token", token: `tok${mint.callCount}` },
         BOARD_ORIGIN,
       ]);
-      assert.equal((await iframeSrc()).searchParams.get("token"), "tok1");
+      assert.notEqual(`tok${mint.callCount}`, loaded);
+      assert.equal((await iframeSrc()).searchParams.get("token"), loaded);
     });
 
     it("ignores a request from any other origin, and messages that aren't for it", async function () {
@@ -131,6 +133,7 @@ describe("DocumentDisplay", function () {
       const postMessage = sinon.stub(window, "postMessage");
       renderBoard("embed");
       await iframeSrc();
+      const mintedOnLoad = mint.callCount;
 
       askForToken("https://elsewhere.invalid");
       window.dispatchEvent(
@@ -145,7 +148,7 @@ describe("DocumentDisplay", function () {
         setTimeout(resolve, 50);
       });
       assert.isTrue(postMessage.notCalled);
-      assert.isTrue(mint.calledOnce);
+      assert.equal(mint.callCount, mintedOnLoad);
     });
 
     it("says why when no token can be had", async function () {

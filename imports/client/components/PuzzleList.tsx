@@ -11,7 +11,6 @@ const PuzzleList = React.memo(
     allTags,
     canUpdate,
     suppressTags,
-    segmentAnswers,
     showViewers,
     viewers,
   }: {
@@ -22,7 +21,6 @@ const PuzzleList = React.memo(
     allTags: TagType[];
     canUpdate: boolean;
     suppressTags?: string[];
-    segmentAnswers?: boolean;
     // Whether to show who is on each puzzle, and who that is (by puzzle id)
     showViewers?: boolean;
     viewers?: Record<string, PuzzleViewers>;
@@ -41,7 +39,6 @@ const PuzzleList = React.memo(
               allTags={allTags}
               canUpdate={canUpdate}
               suppressTags={suppressTags}
-              segmentAnswers={segmentAnswers}
               showViewers={showViewers}
               viewers={viewers?.[puzzle._id]}
             />

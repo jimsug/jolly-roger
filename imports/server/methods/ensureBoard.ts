@@ -1,4 +1,4 @@
-import { check, Match } from "meteor/check";
+import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import i18n from "i18next";
 import { contentFromMessage } from "../../lib/models/ChatMessages";
@@ -14,11 +14,6 @@ import sendChatMessageInternal from "../sendChatMessageInternal";
 import defineMethod from "./defineMethod";
 
 defineMethod(ensureBoardMethod, {
-  validate(arg) {
-    check(arg, { huntId: String, puzzleId: Match.Optional(String) });
-    return arg;
-  },
-
   async run({ huntId, puzzleId }) {
     check(this.userId, String);
 

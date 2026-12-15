@@ -1,4 +1,4 @@
-import { check, Match } from "meteor/check";
+import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import {
   dingedByMentions,
@@ -12,17 +12,6 @@ import checkHuntPuzzleMembership from "../checkHuntPuzzleMembership";
 import defineMethod from "./defineMethod";
 
 defineMethod(suppressDingwordsForPuzzle, {
-  validate(arg) {
-    check(arg, {
-      hunt: String,
-      puzzle: String,
-      dingword: Match.Optional(String),
-      dismissUntil: Date,
-    });
-
-    return arg;
-  },
-
   async run({ hunt, puzzle, dingword, dismissUntil }) {
     check(this.userId, String);
 

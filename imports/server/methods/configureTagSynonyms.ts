@@ -1,4 +1,4 @@
-import { check, Match } from "meteor/check";
+import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import Logger from "../../Logger";
 import MeteorUsers from "../../lib/models/MeteorUsers";
@@ -22,20 +22,6 @@ const PROBLEM_MESSAGES: Record<TagSynonymProblem, string> = {
 };
 
 defineMethod(configureTagSynonyms, {
-  validate(arg) {
-    check(arg, {
-      rules: [
-        {
-          kind: Match.OneOf("prefix" as const, "tag" as const),
-          match: String,
-          to: String,
-        },
-      ],
-      reset: Match.Optional(Boolean),
-    });
-    return arg;
-  },
-
   async run({ rules, reset }) {
     check(this.userId, String);
     if (

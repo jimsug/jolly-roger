@@ -7,11 +7,6 @@ import removeTagAlias from "../../methods/removeTagAlias";
 import defineMethod from "./defineMethod";
 
 defineMethod(removeTagAlias, {
-  validate(arg) {
-    check(arg, { tagId: String, alias: String });
-    return arg;
-  },
-
   async run({ tagId, alias }) {
     check(this.userId, String);
 

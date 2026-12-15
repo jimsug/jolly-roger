@@ -1,8 +1,14 @@
+import { configure } from "@testing-library/react";
 import * as chai from "chai";
 import chaiAsPromised from "chai-as-promised";
 
 chai.use(chaiAsPromised);
 
+// the app renders under StrictMode
+configure({ reactStrictMode: true });
+
+import "./unit/imports/client/hooks/useObservedFind";
+import "./unit/imports/lib/buildPuzzleList";
 import "./unit/imports/lib/calendarTimeFormat";
 import "./unit/imports/lib/chatMessagePath";
 import "./unit/imports/lib/chatMessagePlainText";
@@ -30,6 +36,7 @@ import "./unit/imports/lib/solvedness";
 import "./unit/imports/lib/sortUsersByDisplayName";
 import "./unit/imports/lib/summarizeUserStatuses";
 import "./unit/imports/lib/tagNames";
+import "./unit/imports/lib/TypedPublication";
 import "./unit/imports/lib/unlinkedServices";
 import "./unit/imports/lib/ValidateShape";
 import "./unit/imports/Logger";
@@ -49,8 +56,8 @@ import "./unit/imports/client/operatorModeMenuItem";
 import "./unit/imports/client/persistedState";
 import "./unit/imports/client/PuzzleHistoryPage";
 import "./unit/imports/client/PuzzleModalForm";
+import "./unit/imports/client/PuzzleSection";
 import "./unit/imports/client/puzzleTitles";
-import "./unit/imports/client/RelatedPuzzleGroup";
 import "./unit/imports/client/search";
 import "./unit/imports/client/typedSubscribe";
 import "./unit/imports/client/uploadChatImage";
@@ -74,5 +81,6 @@ import "./acceptance/presence";
 import "./acceptance/profiles";
 import "./acceptance/puzzleLookupApi";
 import "./acceptance/puzzles";
+import "./acceptance/typedMethods";
 import "./acceptance/smoke";
 import "./acceptance/tags";

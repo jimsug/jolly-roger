@@ -1,4 +1,3 @@
-import { check, Match } from "meteor/check";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import PuzzleInterests from "../../lib/models/PuzzleInterests";
@@ -7,14 +6,6 @@ import puzzleInterestsForHunt from "../../lib/publications/puzzleInterestsForHun
 import definePublication from "./definePublication";
 
 definePublication(puzzleInterestsForHunt, {
-  validate(arg) {
-    check(arg, {
-      huntId: String,
-      puzzleId: Match.Optional(String),
-    });
-    return arg;
-  },
-
   async run({ huntId, puzzleId }) {
     if (!this.userId) {
       return [];
