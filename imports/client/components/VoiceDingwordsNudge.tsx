@@ -14,29 +14,34 @@ import voiceDingwordReceivers from "../../methods/voiceDingwordReceivers";
 import useDeviceCheck from "../voice/useDeviceCheck";
 
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
-type NudgeKind = "transcribe" | "receive";
+type NudgeKind = "transcribe" | "receive" | "setUp";
 
-// "Not now" lasts a week on this device; closing the toast lasts the session
+// "Not now" lasts a week on this device, closing the toast lasts the
+// session, and "Not on this device" lasts
 const snoozeKey = (kind: NudgeKind) => `voiceDingwords.snoozedUntil.${kind}`;
 const closedKey = (kind: NudgeKind) => `voiceDingwords.closed.${kind}`;
+const dismissedKey = (kind: NudgeKind) => `voiceDingwords.dismissed.${kind}`;
 
 function snoozed(kind: NudgeKind) {
   try {
     return (
       Number(localStorage.getItem(snoozeKey(kind)) ?? 0) > Date.now() ||
-      sessionStorage.getItem(closedKey(kind)) === "1"
+      sessionStorage.getItem(closedKey(kind)) === "1" ||
+      localStorage.getItem(dismissedKey(kind)) === "1"
     );
   } catch {
     return false;
   }
 }
 
-function snooze(kind: NudgeKind, forSession: boolean) {
+function snooze(kind: NudgeKind, how: "close" | "later" | "forever") {
   try {
-    if (forSession) {
+    if (how === "close") {
       sessionStorage.setItem(closedKey(kind), "1");
-    } else {
+    } else if (how === "later") {
       localStorage.setItem(snoozeKey(kind), String(Date.now() + SNOOZE_MS));
+    } else {
+      localStorage.setItem(dismissedKey(kind), "1");
     }
   } catch {
     // Without storage it may just ask again
@@ -47,6 +52,8 @@ function snooze(kind: NudgeKind, forSession: boolean) {
 // to someone with dingwords, getting voice dings; to someone whose device
 // passed the silent pre-screen, transcribing their own voice, when anyone in
 // the hunt would get dings from it. Opt-in stays opt-in; this only asks.
+// Someone already on for the account, on a device that isn't set up (or
+// stopped working in a call), is asked once per device to set it up.
 const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
   const { t } = useTranslation();
   const state = useTracker(() => {
@@ -61,6 +68,7 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
       transcribeUndecided:
         user?.voiceTranscription === undefined &&
         !user?.voiceTranscriptionNudgeDismissed,
+      transcribeOn: !!user?.voiceTranscription,
     };
   }, [huntId]);
   // The silent pre-screen only runs in hunts that allow voice dingwords
@@ -84,10 +92,31 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
 
   const [hidden, setHidden] = useState<Set<NudgeKind>>(new Set());
   const [outcome, setOutcome] = useState<string>();
-  const hide = useCallback((kind: NudgeKind, how: "close" | "later") => {
-    snooze(kind, how === "close");
-    setHidden((h) => new Set([...h, kind]));
-  }, []);
+  const hide = useCallback(
+    (kind: NudgeKind, how: "close" | "later" | "forever") => {
+      snooze(kind, how);
+      setHidden((h) => new Set([...h, kind]));
+    },
+    [],
+  );
+  const [settingUp, setSettingUp] = useState(false);
+  const [setUpOutcome, setSetUpOutcome] = useState<string>();
+  const setUpDevice = useCallback(() => {
+    setSettingUp(true);
+    void device.runBenchmark().then((passed) => {
+      setSetUpOutcome(
+        passed
+          ? t(
+              "notification.voiceNudge.setUpDone",
+              "It's set up. A captions badge on your face in calls shows it's listening, and you can pause it there.",
+            )
+          : t(
+              "notification.voiceNudge.setUpFailed",
+              "It didn't pass, so this device won't listen. Your profile says why.",
+            ),
+      );
+    });
+  }, [device, t]);
 
   const turnOnTranscription = useCallback(() => {
     void device.runBenchmark().then((passed) => {
@@ -119,8 +148,17 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
     !!device.preScreen?.pass &&
     !device.failed &&
     !snoozed("transcribe");
+  const offerSetUp =
+    !offerTranscribe &&
+    !hidden.has("setUp") &&
+    (settingUp ||
+      (state.transcribeOn &&
+        ((device.status.kind === "notSetUp" && !!device.preScreen?.pass) ||
+          device.status.kind === "failed") &&
+        !snoozed("setUp")));
   const offerReceive =
     !offerTranscribe &&
+    !offerSetUp &&
     !hidden.has("receive") &&
     state.receiveUndecided &&
     state.hasDingwords &&
@@ -176,6 +214,71 @@ const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
                     }}
                   >
                     {t("notification.voiceNudge.dontAsk", "Don't ask again")}
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </Toast.Body>
+      </Toast>
+    );
+  }
+
+  if (offerSetUp) {
+    const failed = device.status.kind === "failed";
+    return (
+      <Toast onClose={() => hide("setUp", "close")}>
+        <Toast.Header>
+          <FontAwesomeIcon icon={faMicrophone} className="me-2" />
+          <strong className="me-auto">
+            {t("notification.voiceNudge.title", "Voice dingwords")}
+          </strong>
+        </Toast.Header>
+        <Toast.Body>
+          {setUpOutcome ?? (
+            <>
+              <p>
+                {failed
+                  ? t(
+                      "notification.voiceNudge.setUpFailedHere",
+                      "You're set to listen for teammates' dingwords, but it stopped working on this device in a call.",
+                    )
+                  : t(
+                      "notification.voiceNudge.setUp",
+                      "You're set to listen for teammates' dingwords, but this device isn't set up.",
+                    )}
+              </p>
+              {device.checking ? (
+                <p>
+                  {t(
+                    "notification.voiceNudge.checking",
+                    "Checking this device (downloads about {{megabytes}} MB)…",
+                    { megabytes: Math.round(VOICE_MODEL_DOWNLOAD_BYTES / 1e6) },
+                  )}
+                </p>
+              ) : (
+                <div className="d-flex gap-2 flex-wrap">
+                  <Button size="sm" onClick={setUpDevice}>
+                    {failed
+                      ? t(
+                          "notification.voiceNudge.checkAgain",
+                          "Check it again",
+                        )
+                      : t("notification.voiceNudge.setUpButton", "Set it up")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => hide("setUp", "later")}
+                  >
+                    {t("notification.voiceNudge.notNow", "Not now")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="link"
+                    onClick={() => hide("setUp", "forever")}
+                  >
+                    {t("notification.voiceNudge.notHere", "Not on this device")}
                   </Button>
                 </div>
               )}

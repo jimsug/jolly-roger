@@ -37,7 +37,7 @@ files:
   - imports/client/voice/useDeviceCheck.ts
   - imports/client/components/VoiceDeviceStatus.tsx
   - imports/client/components/VoiceTranscriptionBadge.tsx
-updated: 2026-12-16T04:00:00Z
+updated: 2026-12-16T05:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -886,6 +886,13 @@ Done 2026-12-16, after a review of the profile page, one commit each:
   failed) used to get no badge at all. Now they get a muted captions badge
   (`not-set-up`, or `failed`) that opens a short explanation with a link to
   set the device up from the profile, in a new tab so the call carries on.
+- **Asked once per device to set it up.** In a hunt that allows voice
+  dingwords, someone who is on for the account, on a device that isn't set
+  up (and that the pre-screen passed) or that stopped working in a call,
+  gets a nudge: "You're set to listen for teammates' dingwords, but this
+  device isn't set up." "Set it up" runs the check there. "Not now" waits
+  a week, and "Not on this device" stops it for good on that device. A
+  browser update never prompts anything now.
 
 ## Running it locally
 
