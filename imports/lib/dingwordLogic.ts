@@ -85,19 +85,100 @@ function dingwordAppears(
   return false;
 }
 
+const APOSTROPHES = /['\u2018\u2019]/g;
+
+// Normalises a speech transcript for dingword search, more loosely than
+// typed text: accents go ("Vigenere" for Vigenère) and apostrophes split
+// words, so "Priya's" still has "Priya" in it. A transcriber's spelling of
+// these is a guess, where someone typing chose theirs.
+export function foldDingwordText(text: string): string {
+  return normalizeDingwordText(
+    text
+      .normalize("NFD")
+      .replaceAll(/\p{M}/gu, "")
+      .replaceAll(APOSTROPHES, " "),
+  );
+}
+
+// The forms of a dingword to look for in text normalised one way or the
+// other. Folded, a dingword with an apostrophe is looked for both split
+// there and run together, since a transcriber writes "knights tour" as
+// often as "knight's tour".
+function dingwordForms(dingword: string, folded: boolean): string[] {
+  if (!folded) {
+    return [normalizeDingwordText(dingword)];
+  }
+  return [
+    ...new Set([
+      foldDingwordText(dingword),
+      foldDingwordText(dingword.replaceAll(APOSTROPHES, "")),
+    ]),
+  ];
+}
+
+// Transcribers split and join compounds as they please ("pig pen" for
+// pigpen, and the other way), so folded matching ignores the spaces in a
+// dingword and allows one between any two of its letters. Only for
+// dingwords long enough that this can't find them by chance.
+export const SPACING_MIN_LETTERS = 5;
+const REGEX_SYNTAX = /[\\^$.*+?()[\]{}|/]/g;
+
+function appearsAnySpacing(
+  message: string,
+  form: string,
+  openMatch: boolean | undefined,
+): boolean {
+  const letters = Array.from(form.replaceAll(" ", ""));
+  if (letters.length < SPACING_MIN_LETTERS) return false;
+  const body = letters
+    .map((c) => c.replaceAll(REGEX_SYNTAX, "\\$&"))
+    .join(" ?");
+  const end = openMatch ? "" : "(?![\\p{L}\\p{N}_])";
+  return new RegExp(`(?<![\\p{L}\\p{N}_])${body}${end}`, "u").test(message);
+}
+
 // Returns the dingwords that appear in the message, so callers can tell the
-// user which word dinged them (and offer to mute it).
+// user which word dinged them (and offer to mute it). With folded, the
+// message was normalised by foldDingwordText rather than
+// normalizeDingwordText.
+// With folded, a dingword's aliases (other spellings a transcriber writes
+// for it) count as the dingword too, and spaces inside a dingword don't
+// matter (appearsAnySpacing).
 export function dingwordsMatchingMessage(
   normalizedMessage: string,
-  user: Pick<Meteor.User, "dingwords" | "dingwordsOpenMatch">,
+  user: Pick<
+    Meteor.User,
+    "dingwords" | "dingwordsOpenMatch" | "dingwordAliases"
+  >,
+  { folded = false }: { folded?: boolean } = {},
 ): string[] {
-  return (user.dingwords ?? []).filter((dingword) => {
-    const normalized = normalizeDingwordText(dingword);
-    return (
-      normalized !== "" &&
-      dingwordAppears(normalizedMessage, normalized, user.dingwordsOpenMatch)
-    );
-  });
+  return (user.dingwords ?? []).filter((dingword) =>
+    [dingword, ...(folded ? aliasesFor(user, dingword) : [])].some((spelling) =>
+      dingwordForms(spelling, folded).some(
+        (form) =>
+          form !== "" &&
+          (dingwordAppears(normalizedMessage, form, user.dingwordsOpenMatch) ||
+            (folded &&
+              appearsAnySpacing(
+                normalizedMessage,
+                form,
+                user.dingwordsOpenMatch,
+              ))),
+      ),
+    ),
+  );
+}
+
+// A dingword's aliases, as the user set them
+export function aliasesFor(
+  user: Pick<Meteor.User, "dingwordAliases">,
+  dingword: string,
+): string[] {
+  const key = normalizeDingwordText(dingword);
+  return (
+    user.dingwordAliases?.find((a) => normalizeDingwordText(a.dingword) === key)
+      ?.aliases ?? []
+  );
 }
 
 export function dingedByMentions(

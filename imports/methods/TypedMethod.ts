@@ -42,28 +42,42 @@ export const severityFor = (error: unknown) =>
     ? "info"
     : "error";
 
+export type TypedMethodOptions = {
+  // Arguments that must not be recorded anywhere (Bugsnag breadcrumbs and
+  // reports, or the log on failure), such as transcribed speech.
+  sensitiveArgs?: boolean;
+};
+
 class TypedMethod<Args extends z.ZodTuple, Return extends z.ZodType> {
   name: string;
   args: Args;
   return: Return;
+  sensitiveArgs: boolean;
 
   constructor(
     name: string,
     args: ValidateEJSONableArgs<Args>,
     returnType: ValidateEJSONableReturn<Return>,
+    options: TypedMethodOptions = {},
   ) {
     check(name, String);
 
     this.name = name;
     this.args = args;
     this.return = returnType;
+    this.sensitiveArgs = options.sensitiveArgs ?? false;
+  }
+
+  // The arguments as they may appear in logs and error reports
+  argsForLog(args: unknown[]): string | undefined {
+    return this.sensitiveArgs ? "<redacted>" : stringifyMethodArgs(args);
   }
 
   private breadcrumb(args: unknown[]) {
     if (Bugsnag.isStarted()) {
       Bugsnag.leaveBreadcrumb(
         "Meteor method call",
-        { method: this.name, arguments: stringifyMethodArgs(args) },
+        { method: this.name, arguments: this.argsForLog(args) },
         "request",
       );
     }
@@ -73,7 +87,7 @@ class TypedMethod<Args extends z.ZodTuple, Return extends z.ZodType> {
     Logger[severityFor(error)](`Meteor method call failed: ${this.name}`, {
       error,
       method: this.name,
-      arguments: stringifyMethodArgs(args),
+      arguments: this.argsForLog(args),
     });
   }
 

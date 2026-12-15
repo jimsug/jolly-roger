@@ -1,18 +1,15 @@
 import i18n from "i18next";
 import Flags from "../../Flags";
-import {
-  dingwordsMatchingMessage,
-  normalizedTagForDingwordSearch,
-} from "../../lib/dingwordLogic";
-import MeteorUsers from "../../lib/models/MeteorUsers";
+import { normalizedTagForDingwordSearch } from "../../lib/dingwordLogic";
 import PuzzleNotifications from "../../lib/models/PuzzleNotifications";
 import Puzzles from "../../lib/models/Puzzles";
 import Tags from "../../lib/models/Tags";
+import findDingwordRecipients from "../findDingwordRecipients";
 import { serverLanguage } from "../lang";
 import type Hookset from "./Hookset";
 
 // Notifies hunt members whose dingwords match a tag that was just added to a
-// puzzle, the same way chat messages do.
+// puzzle, the same way chat messages do, mutes on the puzzle included.
 const TagNotificationHooks: Hookset = {
   name: "TagNotificationHooks",
 
@@ -46,22 +43,22 @@ const TagNotificationHooks: Hookset = {
       },
     );
 
-    for await (const user of MeteorUsers.find(
-      { hunts: puzzle.hunt, "dingwords.0": { $exists: true } },
-      { projection: { dingwords: 1, dingwordsOpenMatch: 1 } },
-    )) {
-      if (user._id === addingUserId) {
-        continue;
-      }
-      if (dingwordsMatchingMessage(normalizedText, user).length === 0) {
-        continue;
-      }
+    // The same people a chat message with the tag's words would ding, so
+    // the words they've muted on this puzzle count here too
+    const recipients = await findDingwordRecipients({
+      hunt: puzzle.hunt,
+      puzzle: puzzleId,
+      normalizedText,
+      exclude: [addingUserId],
+    });
+    for (const [userId, dingwords] of recipients) {
       await PuzzleNotifications.insertAsync({
-        user: user._id,
+        user: userId,
         hunt: puzzle.hunt,
         puzzle: puzzleId,
         content,
         background: "secondary",
+        dingwords,
       });
     }
   },

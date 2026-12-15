@@ -20,6 +20,9 @@ const PuzzleNotification = withCommon(
     ephemeral: z.boolean().optional(),
     // Bootstrap background variant for the toast (e.g. "secondary").
     background: nonEmptyString,
+    // For a tag that matched dingwords, which of the user's words it
+    // matched, so the toast can offer to mute them
+    dingwords: nonEmptyString.array().optional(),
   }),
 );
 

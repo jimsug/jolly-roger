@@ -5,6 +5,7 @@ import { faCog } from "@fortawesome/free-solid-svg-icons/faCog";
 import { faComment } from "@fortawesome/free-solid-svg-icons/faComment";
 import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
 import { faKey } from "@fortawesome/free-solid-svg-icons/faKey";
+import { faMicrophone } from "@fortawesome/free-solid-svg-icons/faMicrophone";
 import { faPuzzlePiece } from "@fortawesome/free-solid-svg-icons/faPuzzlePiece";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons/faSpinner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -22,7 +23,7 @@ import Toast from "react-bootstrap/Toast";
 import ToastContainer from "react-bootstrap/ToastContainer";
 import Tooltip from "react-bootstrap/Tooltip";
 import { Trans, useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import ReactTextareaAutosize from "react-textarea-autosize";
 import styled, { css, useTheme } from "styled-components";
 import { useMediaQuery } from "usehooks-ts";
@@ -77,6 +78,7 @@ import {
 import { useBlockReasons } from "../hooks/useBlockUpdate";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
+import useVoiceDingOsNotifications from "../voice/useVoiceDingOsNotifications";
 import AnnouncementToast from "./AnnouncementToast";
 import CalendarTime from "./CalendarTime";
 import ChatMessage from "./ChatMessage";
@@ -86,6 +88,8 @@ import Markdown from "./Markdown";
 import PuzzleAnswer from "./PuzzleAnswer";
 import { MinimumDesktopWidth } from "./PuzzlePage";
 import SpinnerTimer from "./SpinnerTimer";
+import VoiceDingBody from "./VoiceDingBody";
+import VoiceDingwordsNudge from "./VoiceDingwordsNudge";
 
 const desktopQuery = `(min-width: ${MinimumDesktopWidth}px)`;
 
@@ -1061,7 +1065,10 @@ export const ChatNotificationMessage = ({
   return (
     <Toast onClose={dismiss}>
       <Toast.Header>
-        <FontAwesomeIcon icon={faComment} className="me-2" />
+        <FontAwesomeIcon
+          icon={cn.reason === "voice" ? faMicrophone : faComment}
+          className="me-2"
+        />
         <strong className="me-auto">
           <Link to={messageLink} onClick={dismiss}>
             {puzzle.title}
@@ -1105,14 +1112,18 @@ export const ChatNotificationMessage = ({
       </Toast.Header>
       <CappedToastBody>
         <ToastActionError error={actionError} />
-        <div>
-          <ChatMessage
-            message={cn.content}
-            displayNames={displayNames}
-            selfUserId={selfUserId}
-            roles={roles}
-          />
-        </div>
+        {cn.reason === "voice" ? (
+          <VoiceDingBody cn={cn} displayNames={displayNames} />
+        ) : (
+          <div>
+            <ChatMessage
+              message={cn.content}
+              displayNames={displayNames}
+              selfUserId={selfUserId}
+              roles={roles}
+            />
+          </div>
+        )}
       </CappedToastBody>
     </Toast>
   );
@@ -1222,8 +1233,43 @@ const PuzzleNotificationMessage = ({
     [id],
   );
 
+  const { t } = useTranslation();
+
   const ephemeral = pn.ephemeral ?? false;
   const [shownAt] = useState(() => Date.now());
+
+  // A tag that matched dingwords can mute them here, as a chat ding can
+  const suppressed = useTracker(
+    () => Meteor.user()?.suppressedDingwords?.[pn.hunt]?.[pn.puzzle] ?? [],
+    [pn.hunt, pn.puzzle],
+  );
+  const muteableWords = suppressed.includes(SUPPRESS_ALL_DINGWORDS)
+    ? []
+    : (pn.dingwords ?? [])
+        .filter((word) => !suppressed.includes(word))
+        .slice(0, MAX_MUTE_ITEMS);
+  const [muting, setMuting] = useState(false);
+  const muteForPuzzle = useCallback(
+    (dingword?: string) => {
+      setMuting(true);
+      suppressDingwordsForPuzzle.call(
+        {
+          hunt: pn.hunt,
+          puzzle: pn.puzzle,
+          ...(dingword === undefined ? {} : { dingword }),
+          dismissUntil: pn.createdAt,
+        },
+        (error) => {
+          setMuting(false);
+          if (!error) dismiss();
+        },
+      );
+    },
+    [pn.hunt, pn.puzzle, pn.createdAt, dismiss],
+  );
+  const muteAllForPuzzle = useCallback(() => {
+    muteForPuzzle();
+  }, [muteForPuzzle]);
 
   return (
     <Toast
@@ -1253,6 +1299,26 @@ const PuzzleNotificationMessage = ({
             startTime={shownAt}
             endTime={shownAt + EPHEMERAL_LINGER_PERIOD}
           />
+        )}
+        {muteableWords.length > 0 && (
+          <ToastSettings id={`puzzle-settings-${pn._id}`}>
+            <DropdownItem disabled={muting} onClick={muteAllForPuzzle}>
+              <Trans
+                i18nKey="notification.chat.muteAllForPuzzle"
+                t={t}
+                defaults="Mute <strong>all</strong> dingwords for this puzzle"
+                components={{ strong: <strong /> }}
+              />
+            </DropdownItem>
+            {muteableWords.map((word) => (
+              <MuteDingwordItem
+                key={word}
+                word={word}
+                disabled={muting}
+                onMute={muteForPuzzle}
+              />
+            ))}
+          </ToastSettings>
         )}
       </Toast.Header>
       <CappedToastBody>{pn.content}</CappedToastBody>
@@ -1465,6 +1531,9 @@ const NotificationCenter = () => {
   );
 
   const disableDingwords = useTracker(() => Flags.active("disable.dingwords"));
+  useVoiceDingOsNotifications();
+  // The hunt whose pages these are, for the voice dingwords nudge
+  const nudgeHuntId = /^\/hunts\/([^/]+)/.exec(useLocation().pathname)?.[1];
   const chatNotificationsLoading = useSubscribe(
     disableDingwords ? undefined : "chatNotifications",
   );
@@ -1713,28 +1782,37 @@ const NotificationCenter = () => {
     const hunt = hunts.get(cn.hunt);
     const puzzle = puzzles.get(cn.puzzle);
     if (!hunt || !puzzle) return;
-    messages.push(
-      cn.reason === "boardComment" ? (
-        <BoardCommentNotificationMessage
-          key={cn._id}
-          cn={cn}
-          hunt={hunt}
-          puzzle={puzzle}
-          cardPuzzle={cn.cardPuzzle ? puzzles.get(cn.cardPuzzle) : undefined}
-          displayNames={displayNames}
-        />
-      ) : (
-        <ChatNotificationMessage
-          key={cn._id}
-          cn={cn}
-          hunt={hunt}
-          puzzle={puzzle}
-          displayNames={displayNames}
-          selfUserId={selfUserId}
-          roles={rolesForChat.get(cn.hunt) ?? []}
-        />
-      ),
-    );
+    switch (cn.reason) {
+      case "boardComment":
+        messages.push(
+          <BoardCommentNotificationMessage
+            key={cn._id}
+            cn={cn}
+            hunt={hunt}
+            puzzle={puzzle}
+            cardPuzzle={cn.cardPuzzle ? puzzles.get(cn.cardPuzzle) : undefined}
+            displayNames={displayNames}
+          />,
+        );
+        break;
+      // A voice ding is a chat ding with a VoiceDingBody
+      case "voice":
+      case undefined:
+        messages.push(
+          <ChatNotificationMessage
+            key={cn._id}
+            cn={cn}
+            hunt={hunt}
+            puzzle={puzzle}
+            displayNames={displayNames}
+            selfUserId={selfUserId}
+            roles={rolesForChat.get(cn.hunt) ?? []}
+          />,
+        );
+        break;
+      default:
+        cn.reason satisfies never;
+    }
   });
 
   bookmarkNotifications.forEach((bn) => {
@@ -1764,6 +1842,16 @@ const NotificationCenter = () => {
       />,
     );
   });
+
+  // Last in line, so below everything else in the stack
+  if (nudgeHuntId) {
+    messages.unshift(
+      <VoiceDingwordsNudge
+        key={`voiceNudge-${nudgeHuntId}`}
+        huntId={nudgeHuntId}
+      />,
+    );
+  }
 
   return (
     <>

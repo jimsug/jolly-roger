@@ -39,6 +39,10 @@ const BaseHunt = z.strictObject({
   // If this is true, puzzles in this hunt may be created in a locked state,
   // with members voting on which to unlock.
   allowUnlockablePuzzles: z.boolean().default(false),
+  // If this is true, members who opt in may have their own speech in this
+  // hunt's puzzle calls transcribed on their device, so hunt-mates who opt
+  // in get dinged when one of their dingwords is said. Unset means off.
+  allowVoiceDingwords: z.boolean().optional(),
   // If provided, users will be presented with this text as a modal to agree to
   // before accessing the hunt.
   termsOfUse: nonEmptyString.optional(),

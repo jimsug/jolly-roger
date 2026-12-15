@@ -1,5 +1,5 @@
 const { defineConfig } = require("@meteorjs/rspack");
-const { IgnorePlugin } = require("@rspack/core");
+const { BannerPlugin, IgnorePlugin } = require("@rspack/core");
 const { CheckSyntaxRspackPlugin } = require("@rsbuild/plugin-check-syntax");
 
 /**
@@ -74,6 +74,20 @@ module.exports = defineConfig((Meteor) => {
         ? [
             new IgnorePlugin({
               resourceRegExp: /^(zlib-sync|bufferutil|utf-8-validate)$/,
+            }),
+          ]
+        : []),
+      // The voice transcriber's worker is built as a CommonJS library like the
+      // rest of the client, so its chunk ends by assigning module.exports,
+      // and workers have no module. The worker gives itself one, but in
+      // development hot reloading makes the entry wait on another chunk, so
+      // that line runs first; define it before anything else there.
+      ...(Meteor.isClient && Meteor.isDevelopment
+        ? [
+            new BannerPlugin({
+              banner: "self.module = self.module || { exports: {} };",
+              raw: true,
+              include: /transcriber_worker/,
             }),
           ]
         : []),

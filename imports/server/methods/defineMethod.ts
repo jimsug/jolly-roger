@@ -4,7 +4,7 @@ import Bugsnag from "@bugsnag/js";
 import type z from "zod";
 import { ZodError } from "zod";
 import type TypedMethod from "../../methods/TypedMethod";
-import { severityFor, stringifyMethodArgs } from "../../methods/TypedMethod";
+import { severityFor } from "../../methods/TypedMethod";
 import assertStrictSchema from "../assertStrictSchema";
 
 export default function defineMethod<
@@ -54,7 +54,7 @@ export default function defineMethod<
             event.context = method.name;
             event.severity = severity;
             event.addMetadata("method", {
-              arguments: stringifyMethodArgs(args),
+              arguments: method.argsForLog(args),
             });
           });
         }

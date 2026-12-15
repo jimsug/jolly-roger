@@ -47,6 +47,7 @@ import Avatar from "./Avatar";
 import GoogleLinkBlock from "./GoogleLinkBlock";
 import LabelledRadioGroup from "./LabelledRadioGroup";
 import { useUnlinkedServices } from "./LinkAccountsNudge";
+import VoiceDingwordSettings from "./VoiceDingwordSettings";
 
 enum DiscordLinkBlockLinkState {
   IDLE = "idle",
@@ -905,6 +906,8 @@ const OwnProfilePage = ({
           </Button>
         </FormGroup>
       </ActionButtonRow>
+
+      <VoiceDingwordSettings />
 
       <AudioConfig />
 

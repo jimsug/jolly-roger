@@ -14,6 +14,7 @@ export const FlagNames = [
   "disable.new_puzzle_notifications",
   "disable.puzzle_notes",
   "disable.spectra",
+  "disable.voice_dingwords",
   "disable.webrtc",
   "test",
 ] as const;

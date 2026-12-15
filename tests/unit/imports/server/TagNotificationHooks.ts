@@ -1,6 +1,7 @@
 import { Accounts } from "meteor/accounts-base";
 import { Random } from "meteor/random";
 import { assert } from "chai";
+import { SUPPRESS_ALL_DINGWORDS } from "../../../../imports/lib/dingwordLogic";
 import FeatureFlags from "../../../../imports/lib/models/FeatureFlags";
 import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
 import PuzzleNotifications from "../../../../imports/lib/models/PuzzleNotifications";
@@ -103,6 +104,7 @@ describe("TagNotificationHooks", function () {
     assert.equal(notification.hunt, huntId);
     assert.equal(notification.puzzle, puzzleId);
     assert.equal(notification.background, "secondary");
+    assert.deepEqual(notification.dingwords, ["EVENTS"]);
     assert.include(notification.content, "Opening Ceremony");
     assert.include(notification.content, "group:events");
     assert.notInclude(
@@ -115,6 +117,34 @@ describe("TagNotificationHooks", function () {
       elsewhereId,
       "Members of other hunts must not be notified",
     );
+  });
+
+  it("leaves out words muted on the puzzle, and people who muted all", async function () {
+    const mute = (userId: string, words: string[], puzzle = puzzleId) =>
+      MeteorUsers.updateAsync(userId, {
+        $set: { suppressedDingwords: { [huntId]: { [puzzle]: words } } },
+      });
+    try {
+      await mute(dingedId, ["EVENTS"]);
+      await mute(openPrefixId, [SUPPRESS_ALL_DINGWORDS]);
+      await runHook(puzzleId, tagId);
+      assert.isEmpty(await PuzzleNotifications.find({}).fetchAsync());
+
+      // Mutes on another puzzle don't count
+      await mute(dingedId, ["EVENTS"], Random.id());
+      await mute(openPrefixId, [SUPPRESS_ALL_DINGWORDS], Random.id());
+      await runHook(puzzleId, tagId);
+      assert.sameMembers(
+        (await PuzzleNotifications.find({}).fetchAsync()).map((n) => n.user),
+        [dingedId, openPrefixId],
+      );
+    } finally {
+      await MeteorUsers.updateAsync(
+        { _id: { $in: [dingedId, openPrefixId] } },
+        { $unset: { suppressedDingwords: "" } },
+        { multi: true },
+      );
+    }
   });
 
   it("does nothing while dingwords are disabled", async function () {

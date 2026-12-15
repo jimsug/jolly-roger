@@ -35,8 +35,9 @@ import type {
   BrowserCallState,
 } from "../browserCall";
 import { raiseFindMeNotification } from "../browserCall";
-import { PREFERRED_AUDIO_DEVICE_STORAGE_KEY } from "../components/AudioConfig";
-import getAudioStream from "../getAudioStream";
+import getAudioStream, {
+  PREFERRED_AUDIO_DEVICE_STORAGE_KEY,
+} from "../getAudioStream";
 import { trace } from "../tracing";
 import useBlockUpdate from "./useBlockUpdate";
 import { useBrowserCallTab } from "./useBrowserCall";
@@ -655,6 +656,17 @@ const useCallState = ({
       }
     };
   }, [state.audioState?.mediaSource]);
+
+  useEffect(() => {
+    // Likewise close the AudioContext each join makes, or every call leaks
+    // one (and browsers cap how many a page can have open).
+    const audioContext = state.audioState?.audioContext;
+    return () => {
+      if (audioContext && audioContext.state !== "closed") {
+        void audioContext.close();
+      }
+    };
+  }, [state.audioState?.audioContext]);
 
   // We cannot use `useSubscribe` here (nor for 'mediasoup:transports' below)
   // due to the following interactions:

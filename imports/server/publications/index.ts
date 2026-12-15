@@ -36,5 +36,6 @@ import "./settingsAll";
 import "./settingsByName";
 import "./tagSynonymsForHuntApp";
 import "./userStatusesForHunt";
+import "./voiceDingwordVocabulary";
 import "./userStatusForHuntApp";
 import "./tagsForHunt";

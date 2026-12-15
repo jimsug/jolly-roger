@@ -55,6 +55,18 @@ declare module "meteor/meteor" {
       // Whether new whiteboard comments on the cards of puzzles the user is
       // on or has bookmarked notify them. Unset means they do.
       boardCommentNotifications?: boolean;
+      // Voice dingwords (docs/voice-dingwords.md), all unset meaning off:
+      // whether this user's own speech in puzzle calls may be transcribed on
+      // their device, whether they want dings when someone says one of their
+      // dingwords in a call, and whether they've said not to be asked about
+      // the first again.
+      voiceTranscription?: boolean;
+      voiceDingwords?: boolean;
+      voiceTranscriptionNudgeDismissed?: boolean;
+      // Other spellings a transcriber writes for some of this user's
+      // dingwords ("shavon" for Siobhan), matched in speech only. A list
+      // rather than a map, since a dingword can hold a dot.
+      dingwordAliases?: { dingword: string; aliases: string[] }[];
       // An account Jolly Roger made for a service (the board service), not a
       // person: kept off profile lists and member counts
       serviceAccount?: boolean;
@@ -103,6 +115,13 @@ export const User = z.object({
     .optional(),
   isOffsite: z.boolean().optional(),
   boardCommentNotifications: z.boolean().optional(),
+  voiceTranscription: z.boolean().optional(),
+  voiceDingwords: z.boolean().optional(),
+  voiceTranscriptionNudgeDismissed: z.boolean().optional(),
+  dingwordAliases: z
+    .object({ dingword: nonEmptyString, aliases: nonEmptyString.array() })
+    .array()
+    .optional(),
   serviceAccount: z.boolean().optional(),
   mergedInto: foreignKey.optional(),
   customAvatar: z

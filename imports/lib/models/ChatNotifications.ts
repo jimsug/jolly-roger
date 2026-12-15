@@ -43,12 +43,17 @@ const ChatNotification = withCommon(
     // Why the user was told when it wasn't a mention or a thread they're in:
     // "boardComment" for a new comment pinned to the whiteboard card of a
     // puzzle they're on or have bookmarked (any dingwords that also matched
-    // are still recorded).
-    reason: z.enum(["boardComment"]).optional(),
+    // are still recorded); "voice" for a dingword said aloud in the puzzle's
+    // call, where content holds the transcribed words around it and there's
+    // no message.
+    reason: z.enum(["boardComment", "voice"]).optional(),
     // The puzzle whose card a "boardComment" row's comment is pinned to.
     // `puzzle` is still the whiteboard's hidden puzzle the comment was sent
     // to.
     cardPuzzle: foreignKey.optional(),
+    // How many times a "voice" row's speaker has been heard saying its
+    // dingwords, as repeats within a couple of minutes fold into one row
+    count: z.int32().positive().optional(),
   }),
 );
 

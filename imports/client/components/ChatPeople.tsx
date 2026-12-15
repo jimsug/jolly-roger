@@ -26,6 +26,7 @@ import Peers from "../../lib/models/mediasoup/Peers";
 import type { ViewerStatus } from "../../lib/presenceStatus";
 import { viewerStatus } from "../../lib/presenceStatus";
 import relativeTimeFormat from "../../lib/relativeTimeFormat";
+import micTap from "../audio/micTap";
 import type { Action, CallState, JoinCallOptions } from "../hooks/useCallState";
 import { CallJoinState } from "../hooks/useCallState";
 import useDocumentVisible from "../hooks/useDocumentVisible";
@@ -34,6 +35,7 @@ import usePushToTalk from "../hooks/usePushToTalk";
 import useSubscribeAvatars from "../hooks/useSubscribeAvatars";
 import { Subscribers } from "../subscribers";
 import { trace } from "../tracing";
+import useVoiceTranscription from "../voice/useVoiceTranscription";
 import Avatar from "./Avatar";
 import CallSection from "./CallSection";
 import { PersonActions, SideBadge, useSideWords } from "./PersonActions";
@@ -49,6 +51,7 @@ import {
 } from "./styling/PeopleComponents";
 
 // Viewers are listed online first, then idle, then away
+
 const VIEWER_STATUS_RANK: Record<ViewerStatus, number> = {
   online: 0,
   idle: 1,
@@ -189,7 +192,15 @@ const ChatPeople = ({
 }) => {
   const chatterRef = useRef<HTMLDivElement>(null);
 
-  const { audioControls, audioState } = callState;
+  const { audioControls } = callState;
+  const tap = micTap(callState);
+  const voice = useVoiceTranscription({
+    huntId,
+    puzzleId,
+    tap,
+    peerId: callState.selfPeer?._id,
+    muted: audioControls.muted || audioControls.deafened,
+  });
 
   const [callersExpanded, setCallersExpanded] = useState(true);
   const [viewersExpanded, setViewersExpanded] = useState(true);
@@ -432,16 +443,21 @@ const ChatPeople = ({
         );
       }
       case CallJoinState.IN_CALL:
+        // In the call, the tap is always there (joinCall sets both halves)
+        if (!tap) {
+          return null;
+        }
         return (
           <CallSection
             muted={muted || deafened}
             deafened={deafened}
-            audioContext={audioState!.audioContext!}
-            localStream={audioState!.mediaSource!}
+            audioContext={tap.audioContext}
+            localStream={tap.localStream}
             callersExpanded={callersExpanded}
             onToggleCallersExpanded={toggleCallersExpanded}
             callState={callState}
             callDispatch={callDispatch}
+            voice={voice}
           />
         );
       case CallJoinState.STREAM_ERROR:
