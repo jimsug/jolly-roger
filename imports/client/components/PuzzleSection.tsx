@@ -10,7 +10,6 @@ import styled from "styled-components";
 import type { PuzzleListSection } from "../../lib/buildPuzzleList";
 import type { TagType } from "../../lib/models/Tags";
 import type { PuzzleViewers } from "../../lib/puzzleViewers";
-import { computeSolvedness } from "../../lib/solvedness";
 import type { PuzzleListCollapse } from "../hooks/usePuzzleListCollapse";
 import PuzzleList from "./PuzzleList";
 import Tag from "./Tag";
@@ -95,14 +94,6 @@ const PuzzleSection = ({
     addPuzzleCallback?.([...new Set(section.suppressedTagIds)]);
   };
 
-  // Puzzles that can't be solved (administrivia) don't count either way.
-  const unsolvedCount = section.puzzles.filter(
-    (p) => computeSolvedness(p) === "unsolved",
-  ).length;
-  const solvedCount = section.puzzles.filter(
-    (p) => computeSolvedness(p) === "solved",
-  ).length;
-
   const contents = (
     <>
       <PuzzleList
@@ -148,14 +139,14 @@ const PuzzleSection = ({
               linkToSearch={false}
               popoverRelated={false}
             />
-            {unsolvedCount + solvedCount > 0 && (
+            {section.progress.unsolved + section.progress.solved > 0 && (
               <UnsolvedCountBadge bg="secondary">
                 {t(
                   "puzzleList.unsolvedInGroup",
                   "{{unsolved}} of {{count}} puzzles unsolved",
                   {
-                    unsolved: unsolvedCount,
-                    count: unsolvedCount + solvedCount,
+                    unsolved: section.progress.unsolved,
+                    count: section.progress.unsolved + section.progress.solved,
                   },
                 )}
               </UnsolvedCountBadge>

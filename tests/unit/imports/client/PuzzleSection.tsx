@@ -8,6 +8,7 @@ import { lightTheme } from "../../../../imports/client/theme";
 import type { PuzzleListSection } from "../../../../imports/lib/buildPuzzleList";
 import type { PuzzleType } from "../../../../imports/lib/models/Puzzles";
 import type { TagType } from "../../../../imports/lib/models/Tags";
+import { computeSolvedness } from "../../../../imports/lib/solvedness";
 
 const HUNT_ID = "puzzleSectionHunt";
 
@@ -37,13 +38,20 @@ const puzzle = (id: string, answers: string[]): PuzzleType => ({
   createdBy: "user",
 });
 
+const progressOf = (puzzles: PuzzleType[]) => ({
+  unsolved: puzzles.filter((p) => computeSolvedness(p) === "unsolved").length,
+  solved: puzzles.filter((p) => computeSolvedness(p) === "solved").length,
+});
+
 const tagSection = (
   puzzles: PuzzleType[],
   suppressedTagIds = [tag._id],
+  progress = progressOf(puzzles),
 ): PuzzleListSection => ({
   kind: "tag",
   key: tag._id,
   tag,
+  progress,
   puzzles,
   subsections: [],
   suppressedTagIds,
@@ -101,6 +109,14 @@ describe("PuzzleSection", function () {
   it("counts a fully solved group too", function () {
     renderSection(tagSection([puzzle("one", ["A"]), puzzle("two", ["B"])]));
     assert.exists(screen.getByText("0 of 2 puzzles unsolved"));
+  });
+
+  it("counts the whole group, not just the puzzles showing", function () {
+    // With solved puzzles hidden, only the unsolved one is listed
+    renderSection(
+      tagSection([puzzle("four", [])], [tag._id], { unsolved: 1, solved: 3 }),
+    );
+    assert.exists(screen.getByText("1 of 4 puzzles unsolved"));
   });
 
   it("leaves the count off a group with nothing to solve", function () {

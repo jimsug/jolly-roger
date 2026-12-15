@@ -15,7 +15,13 @@ export type PuzzleListSection = {
   subsections: PuzzleListSection[];
   suppressedTagIds: string[];
 } & (
-  | { kind: "tag"; tag: TagType }
+  | {
+      kind: "tag";
+      tag: TagType;
+      // How the whole group is doing, whatever the search and the solved and
+      // locked filters leave showing (#285)
+      progress: { unsolved: number; solved: number };
+    }
   | { kind: "bookmarked" | "ungrouped" | "deleted" | "all" }
 );
 
@@ -84,6 +90,7 @@ function groupSection(
         kind: "tag",
         key: sharedTag._id,
         tag: sharedTag,
+        progress: groupProgress(group.puzzles),
         puzzles,
         subsections,
         suppressedTagIds,
@@ -95,6 +102,18 @@ function groupSection(
         subsections,
         suppressedTagIds,
       };
+}
+
+// Puzzles that can't be solved (administrivia) don't count either way.
+function groupProgress(puzzles: PuzzleType[]) {
+  let unsolved = 0;
+  let solved = 0;
+  puzzles.forEach((puzzle) => {
+    const solvedness = computeSolvedness(puzzle);
+    if (solvedness === "unsolved") unsolved += 1;
+    else if (solvedness === "solved") solved += 1;
+  });
+  return { unsolved, solved };
 }
 
 const noSuppressedTagIds: string[] = [];

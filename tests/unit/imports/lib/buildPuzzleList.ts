@@ -164,6 +164,33 @@ describe("buildPuzzleList", function () {
     assert.equal(list.shownCount, 0);
   });
 
+  it("counts a group's progress over all of its puzzles", function () {
+    const group = makeTag("group:progress");
+    const unsolved = makePuzzle("Progress unsolved", ["group:progress"]);
+    const list = build({
+      puzzles: [
+        unsolved,
+        makePuzzle("Progress solved 1", ["group:progress"], {
+          answers: ["ONE"],
+        }),
+        makePuzzle("Progress solved 2", ["group:progress"], {
+          answers: ["TWO"],
+        }),
+        makePuzzle("Progress notes", ["group:progress"], {
+          expectedAnswerCount: 0,
+        }),
+      ],
+      showSolved: false,
+      matchesSearch: (puzzle) => puzzle._id === unsolved._id,
+    });
+    const section = list.sections.find((s) => s.key === group._id);
+    assert.deepEqual(puzzleIds(section), [unsolved._id]);
+    assert.deepEqual(section?.kind === "tag" ? section.progress : undefined, {
+      unsolved: 1,
+      solved: 2,
+    });
+  });
+
   it("orders groups using all puzzles, not just the shown ones", function () {
     const groupA = makeTag("group:a");
     const groupB = makeTag("group:b");
