@@ -1,7 +1,6 @@
 import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
-import { useCallback, useId, useState } from "react";
-import Alert from "react-bootstrap/Alert";
+import { useCallback, useId } from "react";
 import Button from "react-bootstrap/Button";
 import FormCheck from "react-bootstrap/FormCheck";
 import FormGroup from "react-bootstrap/FormGroup";
@@ -12,6 +11,7 @@ import Flags from "../../Flags";
 import { aliasesFor } from "../../lib/dingwordLogic";
 import setDingwordAliases from "../../methods/setDingwordAliases";
 import setVoiceDingwordSettings from "../../methods/setVoiceDingwordSettings";
+import SaveStatus, { LabelRow, useSaveStatus } from "./SaveStatus";
 
 // Under a switch, what only matters while it's on
 export const Nested = styled.div`
@@ -39,21 +39,24 @@ const VoiceDingsReceiveSettings = () => {
         Flags.active("disable.dingwords"),
     };
   }, []);
-  const [saveError, setSaveError] = useState<string>();
+  const [switchStatus, trackSwitch] = useSaveStatus();
+  const [aliasesStatus, trackAliases] = useSaveStatus();
 
-  const save = useCallback((on: boolean) => {
-    setSaveError(undefined);
-    setVoiceDingwordSettings.call({ voiceDingwords: on }, (err) => {
-      if (err) setSaveError(err.message);
-    });
-  }, []);
+  const save = useCallback(
+    (on: boolean) =>
+      trackSwitch((done) =>
+        setVoiceDingwordSettings.call({ voiceDingwords: on }, done),
+      ),
+    [trackSwitch],
+  );
 
-  const saveAliases = useCallback((dingword: string, aliases: string[]) => {
-    setSaveError(undefined);
-    setDingwordAliases.call({ dingword, aliases }, (err) => {
-      if (err) setSaveError(err.message);
-    });
-  }, []);
+  const saveAliases = useCallback(
+    (dingword: string, aliases: string[]) =>
+      trackAliases((done) =>
+        setDingwordAliases.call({ dingword, aliases }, done),
+      ),
+    [trackAliases],
+  );
 
   if (disabled) {
     return null;
@@ -61,14 +64,16 @@ const VoiceDingsReceiveSettings = () => {
 
   return (
     <FormGroup className="mb-3">
-      {saveError ? <Alert variant="danger">{saveError}</Alert> : null}
-      <FormCheck
-        id={`${idPrefix}-voice-dingwords`}
-        type="switch"
-        checked={voiceDingwords}
-        onChange={(e) => save(e.currentTarget.checked)}
-        label={t("profile.voice.receive", "Dingwords said in calls")}
-      />
+      <LabelRow>
+        <FormCheck
+          id={`${idPrefix}-voice-dingwords`}
+          type="switch"
+          checked={voiceDingwords}
+          onChange={(e) => save(e.currentTarget.checked)}
+          label={t("profile.voice.receive", "Dingwords said in calls")}
+        />
+        <SaveStatus state={switchStatus} />
+      </LabelRow>
       <FormText>
         {t(
           "profile.voice.receiveHelp",
@@ -77,9 +82,12 @@ const VoiceDingsReceiveSettings = () => {
       </FormText>
       {voiceDingwords ? (
         <Nested>
-          <div className="form-label mb-1">
-            {t("profile.voice.aliasesLabel", "Also match in calls")}
-          </div>
+          <LabelRow>
+            <div className="form-label mb-1">
+              {t("profile.voice.aliasesLabel", "Also match in calls")}
+            </div>
+            <SaveStatus state={aliasesStatus} />
+          </LabelRow>
           {ownAliases.length > 0 ? (
             <ul className="list-unstyled mb-1">
               {ownAliases.map(({ word, aliases }) => (
@@ -113,7 +121,11 @@ const VoiceDingsReceiveSettings = () => {
                 </li>
               ))}
             </ul>
-          ) : null}
+          ) : (
+            <div className="mb-1">
+              {t("profile.voice.noAliases", "Nothing else yet.")}
+            </div>
+          )}
           <FormText className="d-block">
             {t(
               "profile.voice.heardHelp",

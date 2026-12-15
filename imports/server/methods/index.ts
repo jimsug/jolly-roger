@@ -92,6 +92,7 @@ import "./setChatMessagePin";
 import "./setDingwordAliases";
 import "./setFeatureFlag";
 import "./setGuessState";
+import "./setProfilePreferences";
 import "./setVoiceDingwordSettings";
 import "./suppressDingwordsForPuzzle";
 import "./syncHuntDiscordRole";

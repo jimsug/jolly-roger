@@ -1,7 +1,6 @@
 import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
 import FormCheck from "react-bootstrap/FormCheck";
 import FormGroup from "react-bootstrap/FormGroup";
@@ -18,6 +17,7 @@ import { storedCalibration } from "../voice/calibration";
 import useDeviceCheck from "../voice/useDeviceCheck";
 import { storedVoiceprint } from "../voice/voiceprint";
 import VoiceDingwordVocabulary from "../voiceDingwordVocabulary";
+import SaveStatus, { LabelRow, useSaveStatus } from "./SaveStatus";
 import type { SetUpStep } from "./SetUpDeviceDialog";
 import SetUpDeviceDialog from "./SetUpDeviceDialog";
 import VoiceDeviceStatus, { StatusRow } from "./VoiceDeviceStatus";
@@ -95,15 +95,11 @@ const VoiceTranscriptionSettings = () => {
     [localVersion],
   );
 
-  const [saveError, setSaveError] = useState<string>();
+  const [saveStatus, track] = useSaveStatus();
   const save = useCallback(
-    (settings: Parameters<typeof setVoiceDingwordSettings.call>[0]) => {
-      setSaveError(undefined);
-      setVoiceDingwordSettings.call(settings, (err) => {
-        if (err) setSaveError(err.message);
-      });
-    },
-    [],
+    (settings: Parameters<typeof setVoiceDingwordSettings.call>[0]) =>
+      track((done) => setVoiceDingwordSettings.call(settings, done)),
+    [track],
   );
 
   // A new key each time it opens, so it starts afresh
@@ -209,17 +205,19 @@ const VoiceTranscriptionSettings = () => {
 
   return (
     <FormGroup className="mb-4" id="set-up-device">
-      {saveError ? <Alert variant="danger">{saveError}</Alert> : null}
-      <FormCheck
-        id={`${idPrefix}-voice-transcription`}
-        type="switch"
-        checked={voiceTranscription}
-        onChange={(e) => onSwitch(e.currentTarget.checked)}
-        label={t(
-          "profile.voice.transcribe",
-          "Listen for teammates' dingwords when I talk",
-        )}
-      />
+      <LabelRow>
+        <FormCheck
+          id={`${idPrefix}-voice-transcription`}
+          type="switch"
+          checked={voiceTranscription}
+          onChange={(e) => onSwitch(e.currentTarget.checked)}
+          label={t(
+            "profile.voice.transcribe",
+            "Listen for teammates' dingwords when I talk",
+          )}
+        />
+        <SaveStatus state={saveStatus} />
+      </LabelRow>
       <FormText>
         {t(
           "profile.voice.transcribeHelp",

@@ -40,7 +40,7 @@ files:
   - imports/client/components/VoiceTranscriptionBadge.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-16T07:00:00Z
+updated: 2026-12-16T08:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -929,6 +929,19 @@ Done 2026-12-16, after a review of the profile page, one commit each:
   where the device isn't set up starts the check and opens the dialog, and
   the setting only turns on if the check passes, as the nudge does. The
   call badge's link (`#set-up-device`) opens the dialog too.
+- **One save model on the profile: save on change.** There used to be four
+  (a Save button mid-page, the voice switches saving at once, this
+  browser's settings, and the per-device check). Now every field saves by
+  itself, with "Saving…", "Saved" or the error beside its label, in an
+  `<output>` so it's read out (`SaveStatus`). Display name, phone and
+  dingwords save via `updateProfile` when they lose focus or on Enter,
+  sending what was last saved for the other two; an empty display name is
+  flagged and not sent. The fork's own preferences (matching mode, hunting
+  remotely, board comment notifications) moved out of `updateProfile`,
+  back to upstream's, into `setProfilePreferences`, shaped like
+  `setVoiceDingwordSettings`, and save as they change. That also fixes
+  trying transcription against saved dingwords while the dialog said to
+  change them on the page: there's nothing unsaved any more.
 
 ## Running it locally
 

@@ -23,6 +23,7 @@ import dismissChatNotificationsForPuzzle from "../../imports/methods/dismissChat
 import provisionFirstUser from "../../imports/methods/provisionFirstUser";
 import sendChatMessage from "../../imports/methods/sendChatMessage";
 import setGuessState from "../../imports/methods/setGuessState";
+import setProfilePreferences from "../../imports/methods/setProfilePreferences";
 import suppressDingwordsForPuzzle from "../../imports/methods/suppressDingwordsForPuzzle";
 import TypedMethod from "../../imports/methods/TypedMethod";
 import updateProfile from "../../imports/methods/updateProfile";
@@ -564,8 +565,8 @@ if (Meteor.isClient) {
         await updateProfile.callPromise({
           displayName: DINGED_EMAIL,
           dingwords: ["foo", "bar"],
-          dingwordsOpenMatch: true,
         });
+        await setProfilePreferences.callPromise({ dingwordsOpenMatch: true });
         await suppressDingwordsForPuzzle.callPromise({
           hunt: huntId,
           puzzle: puzzleId,
@@ -594,27 +595,19 @@ if (Meteor.isClient) {
       });
     });
 
-    describe("updateProfile", function () {
+    describe("setProfilePreferences", function () {
       it("saves the dingword matching mode for the logged-in user", async function () {
-        await resetDatabase("dingwords updateProfile matching mode");
+        await resetDatabase("dingwords setProfilePreferences matching mode");
         await newUser(DINGED_EMAIL);
         await loginAs(DINGED_EMAIL);
 
-        await updateProfile.callPromise({
-          displayName: "Dinger",
-          dingwords: ["logic"],
-          dingwordsOpenMatch: true,
-        });
+        await setProfilePreferences.callPromise({ dingwordsOpenMatch: true });
         assert.isTrue((await Meteor.userAsync())?.dingwordsOpenMatch);
 
-        await updateProfile.callPromise({
-          displayName: "Dinger",
-          dingwords: ["logic"],
-          dingwordsOpenMatch: false,
-        });
+        await setProfilePreferences.callPromise({ dingwordsOpenMatch: false });
         assert.isFalse((await Meteor.userAsync())?.dingwordsOpenMatch);
 
-        // Leaving it out leaves it alone
+        // Saving the profile leaves it alone
         await updateProfile.callPromise({
           displayName: "Dinger",
           dingwords: [],
@@ -623,7 +616,7 @@ if (Meteor.isClient) {
       });
 
       it("doesn't take the dingword matching mode on the enrolment path", async function () {
-        await resetDatabase("dingwords updateProfile enrolment");
+        await resetDatabase("dingwords setProfilePreferences enrolment");
         await createEnrollee.callPromise({
           email: "enrollee@example.com",
           token: "enroll-token",
@@ -634,9 +627,13 @@ if (Meteor.isClient) {
             displayName: "Enrollee",
             dingwords: [],
             enrollmentToken: "enroll-token",
+            // @ts-expect-error -- not one of its arguments
             dingwordsOpenMatch: true,
           }),
-          /enrolling/,
+          /Invalid arguments/,
+        );
+        await assert.isRejected(
+          setProfilePreferences.callPromise({ dingwordsOpenMatch: true }),
         );
       });
     });

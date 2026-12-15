@@ -53,6 +53,7 @@ import "./unit/imports/client/InsertImage";
 import "./unit/imports/client/LinkAccountsNudge";
 import "./unit/imports/client/NotificationCenter";
 import "./unit/imports/client/operatorModeMenuItem";
+import "./unit/imports/client/OwnProfilePage";
 import "./unit/imports/client/persistedState";
 import "./unit/imports/client/PuzzleHistoryPage";
 import "./unit/imports/client/PuzzleModalForm";

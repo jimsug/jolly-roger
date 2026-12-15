@@ -6,15 +6,7 @@ import updateProfile from "../../methods/updateProfile";
 import defineMethod from "./defineMethod";
 
 defineMethod(updateProfile, {
-  async run({
-    displayName,
-    phoneNumber,
-    dingwords,
-    dingwordsOpenMatch,
-    isOffsite,
-    boardCommentNotifications,
-    enrollmentToken,
-  }) {
+  async run({ displayName, phoneNumber, dingwords, enrollmentToken }) {
     let userId: string;
     if (enrollmentToken) {
       // enrollmentToken is only for the unauthenticated enrollment path.
@@ -24,26 +16,6 @@ defineMethod(updateProfile, {
         throw new Meteor.Error(
           400,
           "Cannot use enrollment token while logged in",
-        );
-      }
-      // The enrollment form only collects the basics; the rest of the
-      // profile is edited once logged in.
-      if (isOffsite !== undefined) {
-        throw new Meteor.Error(
-          400,
-          "Cannot set hunting location while enrolling",
-        );
-      }
-      if (dingwordsOpenMatch !== undefined) {
-        throw new Meteor.Error(
-          400,
-          "Cannot set dingword matching mode while enrolling",
-        );
-      }
-      if (boardCommentNotifications !== undefined) {
-        throw new Meteor.Error(
-          400,
-          "Cannot set board comment notifications while enrolling",
         );
       }
 
@@ -75,11 +47,6 @@ defineMethod(updateProfile, {
       $set: {
         displayName,
         dingwords,
-        ...(dingwordsOpenMatch === undefined ? {} : { dingwordsOpenMatch }),
-        ...(isOffsite === undefined ? {} : { isOffsite }),
-        ...(boardCommentNotifications === undefined
-          ? {}
-          : { boardCommentNotifications }),
         ...(phoneNumber ? { phoneNumber } : {}),
       },
       ...(phoneNumber ? {} : { $unset: { phoneNumber: 1 } }),
