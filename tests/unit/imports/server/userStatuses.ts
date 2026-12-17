@@ -1,6 +1,7 @@
 import { Accounts } from "meteor/accounts-base";
 import { Random } from "meteor/random";
 import { assert } from "chai";
+import sinon from "sinon";
 import { ACTIVITY_GRANULARITY } from "../../../../imports/lib/config/activityTracking";
 import CallActivities from "../../../../imports/lib/models/CallActivities";
 import ChatMessages from "../../../../imports/lib/models/ChatMessages";
@@ -10,6 +11,7 @@ import UserStatuses, {
   USER_STATUS_RETENTION_MS,
 } from "../../../../imports/lib/models/UserStatuses";
 import userStatusForHuntApp from "../../../../imports/lib/publications/userStatusForHuntApp";
+import { PRESENCE_BATCH_MS } from "../../../../imports/server/BatchedPublisher";
 import UserStatusHooks from "../../../../imports/server/hooks/UserStatusHooks";
 import recordCallPresence from "../../../../imports/server/recordCallPresence";
 import serverId from "../../../../imports/server/serverId";
@@ -19,6 +21,8 @@ import resetDatabase from "../../../lib/resetDatabase";
 import StubSubscription, {
   publishHandler,
 } from "../../../lib/StubSubscription";
+import waitForAssertion from "../../../lib/waitForAssertion";
+import withWriteFence from "../../../lib/withWriteFence";
 
 describe("user statuses", function () {
   this.timeout(30000);
@@ -164,15 +168,14 @@ describe("user statuses", function () {
         },
       );
 
-      const cursor = await handler().call(new StubSubscription(memberId), {
-        huntId,
-      });
-      const rows = await cursor.fetchAsync();
+      const sub = new StubSubscription(memberId);
+      await handler().call(sub, { huntId });
       assert.sameMembers(
-        rows.map((row: { user: string }) => row.user),
+        [...sub.published(UserStatuses.name).values()].map((row) => row.user),
         [memberId],
         "Only this hunt's rows from the last week are published",
       );
+      await sub.stopAsync();
 
       assert.deepEqual(
         await handler().call(new StubSubscription(outsiderId), { huntId }),
@@ -182,6 +185,38 @@ describe("user statuses", function () {
         await handler().call(new StubSubscription(), { huntId }),
         [],
       );
+    });
+
+    it("folds a row's changes within a batch into one message", async function () {
+      const sub = new StubSubscription(memberId);
+      const added = sinon.spy(sub, "added");
+      const changed = sinon.spy(sub, "changed");
+      try {
+        await handler().call(sub, { huntId });
+
+        // A tab hidden and shown a few times in quick succession
+        await withWriteFence(async () => {
+          const id = await UserStatuses.insertAsync({
+            user: otherMemberId,
+            type: "status",
+            status: "online",
+            hunt: huntId,
+          });
+          for (const status of ["away", "online", "away"]) {
+            await UserStatuses.updateAsync(id, { $set: { status } });
+          }
+        });
+        await waitForAssertion(() => {
+          assert.equal(added.callCount, 1);
+        }, PRESENCE_BATCH_MS * 5);
+        const [row] = [...sub.published(UserStatuses.name).values()];
+        assert.equal(row?.user, otherMemberId);
+        assert.equal(row?.status, "away");
+        assert.equal(changed.callCount, 0);
+      } finally {
+        sinon.restore();
+        await sub.stopAsync();
+      }
     });
   });
 

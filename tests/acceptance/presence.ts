@@ -26,18 +26,21 @@ if (Meteor.isClient) {
     });
 
     // The status the hunter list sees for the logged-in user, as it reaches
-    // the client
+    // the client. Changes reach it batched, about once a second.
     const ownStatusIs = (status: string) =>
-      waitFor(async () => {
-        const row = await UserStatuses.findOneAsync({
-          user: Meteor.userId()!,
-          type: "status",
-        });
-        assert.equal(row?.status, status);
-      });
+      waitFor(
+        async () => {
+          const row = await UserStatuses.findOneAsync({
+            user: Meteor.userId()!,
+            type: "status",
+          });
+          assert.equal(row?.status, status);
+        },
+        { timeout: 5000 },
+      );
 
     it("records a member's status until the subscription stops", async function () {
-      this.timeout(10000);
+      this.timeout(20000);
       await resetDatabase("presence");
       await provisionFirstUser.callPromise({
         email: USER_EMAIL,
