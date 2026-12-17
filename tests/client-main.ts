@@ -8,6 +8,7 @@ chai.use(chaiAsPromised);
 configure({ reactStrictMode: true });
 
 import "./unit/imports/client/hooks/useObservedFind";
+import "./unit/imports/client/hooks/useSearchString";
 import "./unit/imports/lib/buildPuzzleList";
 import "./unit/imports/lib/calendarTimeFormat";
 import "./unit/imports/lib/chatMessagePath";

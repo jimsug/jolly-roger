@@ -4,7 +4,14 @@ import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
 import { faEraser } from "@fortawesome/free-solid-svg-icons/faEraser";
 import { faPuzzlePiece } from "@fortawesome/free-solid-svg-icons/faPuzzlePiece";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import React, { useCallback, useId, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useDeferredValue,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Button from "react-bootstrap/Button";
 import ButtonToolbar from "react-bootstrap/ButtonToolbar";
 import type { FormControlProps } from "react-bootstrap/FormControl";
@@ -16,7 +23,7 @@ import OverlayTrigger from "react-bootstrap/OverlayTrigger";
 import ToggleButton from "react-bootstrap/ToggleButton";
 import Tooltip from "react-bootstrap/Tooltip";
 import { useTranslation } from "react-i18next";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useParams } from "react-router";
 import styled, { css } from "styled-components";
 import type { GuessQueueFilterableState } from "../../lib/guessShownInQueue";
 import guessShownInQueue, {
@@ -36,6 +43,7 @@ import { guessURL } from "../../model-helpers";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import useFocusRefOnFindHotkey from "../hooks/useFocusRefOnFindHotkey";
 import useObservedFind from "../hooks/useObservedFind";
+import useSearchString from "../hooks/useSearchString";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
 import { compileGuessMatcher } from "../search";
@@ -340,8 +348,8 @@ const GuessBlock = React.memo(
 
 const GuessQueuePage = () => {
   const huntId = useParams<"huntId">().huntId!;
-  const [searchParams, setSearchParams] = useSearchParams();
-  const searchString = searchParams.get("q") ?? "";
+  const [searchString, setSearchString] = useSearchString();
+  const deferredSearchString = useDeferredValue(searchString);
   // Which non-pending states to list; pending guesses are always shown
   const [shownStates, setShownStates] = useState<GuessQueueFilterableState[]>([
     ...GUESS_QUEUE_FILTERABLE_STATES,
@@ -394,19 +402,6 @@ const GuessQueuePage = () => {
   const searchBarRef = useRef<HTMLInputElement>(null);
   useFocusRefOnFindHotkey(searchBarRef);
 
-  const setSearchString = useCallback(
-    (val: string) => {
-      const u = new URLSearchParams(searchParams);
-      if (val) {
-        u.set("q", val);
-      } else {
-        u.delete("q");
-      }
-      setSearchParams(u);
-    },
-    [searchParams, setSearchParams],
-  );
-
   const onSearchStringChange: NonNullable<FormControlProps["onChange"]> =
     useCallback(
       (e) => {
@@ -421,7 +416,9 @@ const GuessQueuePage = () => {
 
   const filteredGuesses = useMemo(() => {
     if (!guesses) return [];
-    const searchKeys = searchString.split(" ").filter((key) => key.length > 0);
+    const searchKeys = deferredSearchString
+      .split(" ")
+      .filter((key) => key.length > 0);
     const matchesSearch =
       searchKeys.length > 0
         ? compileGuessMatcher(puzzles, displayNames, searchKeys)
@@ -432,7 +429,7 @@ const GuessQueuePage = () => {
         guessShownInQueue(guess, shownStates) &&
         matchesSearch(guess),
     );
-  }, [guesses, puzzles, displayNames, searchString, shownStates]);
+  }, [guesses, puzzles, displayNames, deferredSearchString, shownStates]);
 
   const idPrefix = useId();
 

@@ -2,7 +2,14 @@ import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faCaretDown } from "@fortawesome/free-solid-svg-icons/faCaretDown";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { Fragment, useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  Fragment,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
 import { Trans, useTranslation } from "react-i18next";
@@ -36,6 +43,7 @@ import usePuzzleListCollapse, {
   type PuzzleListCollapse,
 } from "../hooks/usePuzzleListCollapse";
 import usePuzzleViewers from "../hooks/usePuzzleViewers";
+import useSearchString from "../hooks/useSearchString";
 import useTagSynonyms from "../hooks/useTagSynonyms";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
@@ -127,14 +135,15 @@ const PuzzleListView = ({
   );
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const searchString = searchParams.get("q") ?? "";
+  const [searchString, setSearchString] = useSearchString();
+  const deferredSearchString = useDeferredValue(searchString);
   const addModalRef = useRef<PuzzleModalFormHandle>(null);
   const [displayMode, setDisplayMode] = useHuntPuzzleListDisplayMode(huntId);
   const [showSolved, setShowSolved] = useHuntPuzzleListShowSolved(huntId);
   const [lockedDisplayMode, setLockedDisplayMode] =
     useHuntPuzzleListLockedDisplayMode(huntId);
   const [viewersShown, setViewersShown] = useHuntPuzzleListShowViewers(huntId);
-  const collapse = usePuzzleListCollapse(huntId, searchString !== "");
+  const collapse = usePuzzleListCollapse(huntId, deferredSearchString !== "");
   // Puzzles that need someone on site sink for remote hunters
   const isOffsite = useIsOffsite();
   const tagSynonyms = useTagSynonyms();
@@ -165,26 +174,14 @@ const PuzzleListView = ({
     };
   }, [viewersByPuzzle, displayNames]);
 
-  const setSearchString = useCallback(
-    (val: string) => {
-      const u = new URLSearchParams(searchParams);
-      if (val) {
-        u.set("q", val);
-      } else {
-        u.delete("q");
-      }
-
-      setSearchParams(u);
-    },
-    [searchParams, setSearchParams],
-  );
-
   const matchesSearch = useMemo(() => {
-    const searchKeys = searchString.split(" ").filter((key) => key.length > 0);
+    const searchKeys = deferredSearchString
+      .split(" ")
+      .filter((key) => key.length > 0);
     return searchKeys.length > 0
       ? compilePuzzleMatcher(allTags, searchKeys, viewerNames, tagSynonyms)
       : undefined;
-  }, [searchString, allTags, viewerNames, tagSynonyms]);
+  }, [deferredSearchString, allTags, viewerNames, tagSynonyms]);
 
   // The locked filter only applies in hunts that allow locked puzzles
   const lockedFilter = allowUnlockablePuzzles ? lockedDisplayMode : "all";
@@ -274,7 +271,7 @@ const PuzzleListView = ({
   const { t } = useTranslation();
 
   let listTitle;
-  if (searchString.trim() !== "") {
+  if (deferredSearchString.trim() !== "") {
     listTitle = t("puzzleList.searchResults", "Search results");
   } else if (showSolved) {
     listTitle = t("puzzleList.allPuzzles", "All puzzles");
