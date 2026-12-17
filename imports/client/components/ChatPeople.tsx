@@ -205,8 +205,11 @@ const ChatPeople = ({
   const [callersExpanded, setCallersExpanded] = useState(true);
   const [viewersExpanded, setViewersExpanded] = useState(true);
 
+  // The viewer list comes from PuzzlePage's subscribers.fetch, which it waits
+  // for before rendering this. Subscribing again here would be a second
+  // server-side subscription (Meteor only reuses one that is being stopped),
+  // doubling the presence work for every join and leave on the puzzle.
   const subscriberTopic = `puzzle:${puzzleId}`;
-  const subscribersLoading = useSubscribe("subscribers.fetch", subscriberTopic);
   const callMembersLoading = useSubscribe(
     "mediasoup:metadata",
     huntId,
@@ -214,8 +217,7 @@ const ChatPeople = ({
   );
   const avatarsLoading = useSubscribeAvatars(huntId);
 
-  const loading =
-    subscribersLoading() || callMembersLoading() || avatarsLoading();
+  const loading = callMembersLoading() || avatarsLoading();
 
   // A note on this feature flag: we still do the subs for call *metadata* for
   // simplicity even when webrtc is flagged off; we simply avoid rendering

@@ -151,6 +151,60 @@ describe("subscriber presence", function () {
     });
   });
 
+  describe("subscribers.counts", function () {
+    it("counts people, and only sends a change when that count changes", async function () {
+      const firstTab = await addSubscriber(memberId, true);
+
+      const sub = stub(memberId);
+      const changes: number[] = [];
+      const changed = sub.changed.bind(sub);
+      sub.changed = (collection, id, fields) => {
+        if (collection === "subscribers.counts" && id === topic) {
+          changes.push(fields.value);
+        }
+        changed(collection, id, fields);
+      };
+      await publishHandler("subscribers.counts").call(sub, { hunt: huntId });
+      const count = () => sub.published("subscribers.counts").get(topic)?.value;
+      assert.equal(count(), 1);
+
+      // A second tab of someone already counted changes nothing; someone new
+      // does. Waiting for the second lands after the first in oplog order.
+      let secondTab = "";
+      await withWriteFence(async () => {
+        secondTab = await addSubscriber(memberId, false);
+      });
+      let outsiderTab = "";
+      await withWriteFence(async () => {
+        outsiderTab = await addSubscriber(outsiderId, true);
+      });
+      await waitForAssertion(() => {
+        assert.equal(count(), 2);
+      });
+      assert.deepEqual(changes, [2]);
+
+      // Likewise closing one of two tabs, then someone's last one
+      await withWriteFence(async () => {
+        await Subscribers.removeAsync(secondTab);
+      });
+      await withWriteFence(async () => {
+        await Subscribers.removeAsync(outsiderTab);
+      });
+      await waitForAssertion(() => {
+        assert.equal(count(), 1);
+      });
+      assert.deepEqual(changes, [2, 1]);
+
+      await withWriteFence(async () => {
+        await Subscribers.removeAsync(firstTab);
+      });
+      await waitForAssertion(() => {
+        assert.equal(count(), 0);
+      });
+      assert.deepEqual(changes, [2, 1, 0]);
+    });
+  });
+
   describe("subscribers.fetchAll", function () {
     it("publishes every subscriber in the hunt to members", async function () {
       await addSubscriber(memberId, true);

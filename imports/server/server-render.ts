@@ -1,5 +1,16 @@
 import { onPageLoad } from "meteor/server-render";
+import GoogleClient from "./googleClientRefresher";
 import lookupUrl from "./lookupUrl";
+
+// Where a puzzle's embedded Google Sheet or Doc loads from, so the browser can
+// open those connections while the app itself is still loading, when Drive is
+// set up. Browsers that partition connections by site may not reuse them for
+// the cross-site iframe; they cost little either way.
+const googleDocsOrigins = [
+  "https://docs.google.com",
+  "https://www.gstatic.com",
+  "https://ssl.gstatic.com",
+];
 
 onPageLoad((sink) => {
   if (sink.appendToHead) {
@@ -22,5 +33,12 @@ onPageLoad((sink) => {
         '  <meta name="theme-color" content="#ffffff">\n' +
         "  <title>Jolly Roger</title>\n",
     );
+    if (GoogleClient.ready()) {
+      sink.appendToHead(
+        googleDocsOrigins
+          .map((origin) => `  <link rel="preconnect" href="${origin}">\n`)
+          .join(""),
+      );
+    }
   }
 });
