@@ -3699,11 +3699,16 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     }
   }, []);
 
+  // Once per puzzle opened, not on every change to the puzzle: activePuzzle
+  // is a new object whenever its document changes (a tag, an answer, a note),
+  // and each call is a dozen Mongo reads on the server, for every viewer.
+  const activePuzzleId = activePuzzle?._id;
+  const activePuzzleDeleted = activePuzzle?.deleted ?? false;
   useEffect(() => {
-    if (activePuzzle && !activePuzzle.deleted && !isWhiteboard) {
-      ensurePuzzleDocument.call({ puzzleId: activePuzzle._id });
+    if (activePuzzleId && !activePuzzleDeleted && !isWhiteboard) {
+      ensurePuzzleDocument.call({ puzzleId: activePuzzleId });
     }
-  }, [activePuzzle, isWhiteboard]);
+  }, [activePuzzleId, activePuzzleDeleted, isWhiteboard]);
 
   trace("PuzzlePage render", { puzzleDataLoading, chatDataLoading });
 

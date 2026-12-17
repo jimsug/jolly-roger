@@ -103,8 +103,11 @@ Meteor.publish("subscribers.counts", async function (q: Record<string, any>) {
         }
       }
 
+      const before = users.size;
       users.set(user, (users.get(user) ?? 0) + 1);
-      if (initialized) {
+      // Another tab of someone already counted (or the same tab
+      // re-subscribing as its visibility changes) leaves the count as it was
+      if (initialized && users.size !== before) {
         this.changed("subscribers.counts", name, { value: users.size });
       }
     },
@@ -119,9 +122,10 @@ Meteor.publish("subscribers.counts", async function (q: Record<string, any>) {
       const remaining = (users.get(user) ?? 0) - 1;
       if (remaining > 0) {
         users.set(user, remaining);
-      } else {
-        users.delete(user);
+        // They still have a tab on it, so the count hasn't changed
+        return;
       }
+      users.delete(user);
 
       if (initialized) {
         this.changed("subscribers.counts", name, { value: users.size });
