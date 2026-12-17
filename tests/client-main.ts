@@ -99,6 +99,7 @@ import "./acceptance/hunts";
 import "./acceptance/presence";
 import "./acceptance/profiles";
 import "./acceptance/puzzleLookupApi";
+import "./acceptance/puzzlePageData";
 import "./acceptance/puzzles";
 import "./acceptance/typedMethods";
 import "./acceptance/smoke";
