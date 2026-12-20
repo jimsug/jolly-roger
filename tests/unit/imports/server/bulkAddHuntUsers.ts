@@ -3,6 +3,7 @@ import { Meteor } from "meteor/meteor";
 import { assert } from "chai";
 import sinon from "sinon";
 import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
+import { DEFAULT_PERMISSION_LEVELS } from "../../../../imports/lib/permission_stubs";
 import bulkAddHuntUsers from "../../../../imports/methods/bulkAddHuntUsers";
 import asUser from "../../../lib/asUser";
 import createTestHunt from "../../../lib/createTestHunt";
@@ -15,7 +16,12 @@ describe("bulkAddHuntUsers", function () {
       email: "inviter@example.com",
       password: "password",
     });
-    const huntId = await createTestHunt(inviter, { openSignups: true });
+    const huntId = await createTestHunt(inviter, {
+      customPermissions: {
+        ...DEFAULT_PERMISSION_LEVELS,
+        bulkInviteUsers: "member",
+      },
+    });
     await MeteorUsers.updateAsync(inviter, { $set: { hunts: [huntId] } });
 
     const send = sinon.stub(Accounts, "sendEnrollmentEmail");

@@ -316,6 +316,7 @@ const Puzzle = React.memo(
     bookmarked,
     allTags,
     canUpdate,
+    canDestroy,
     suppressTags,
     showViewers = false,
     viewers,
@@ -325,6 +326,7 @@ const Puzzle = React.memo(
     // All tags associated with the hunt.
     allTags: TagType[];
     canUpdate: boolean;
+    canDestroy: boolean;
     suppressTags?: string[];
     // Whether to show who is on the puzzle, and who that is
     showViewers?: boolean;
@@ -335,6 +337,7 @@ const Puzzle = React.memo(
     );
     const showEdit = canUpdate && !operatorActionsHidden;
     const huntHasWhiteboard = useContext(HuntHasWhiteboardContext);
+    const showDestroy = canDestroy && !operatorActionsHidden;
 
     // Generating the edit modals for all puzzles is expensive, so we do it
     // lazily. The first time the modal button is clicked, we change this state
@@ -397,38 +400,34 @@ const Puzzle = React.memo(
 
     const { t } = useTranslation();
 
-    const editButtons = useMemo(() => {
-      if (showEdit) {
-        return (
-          <>
-            <StyledButton
-              onClick={onShowEditModal}
-              variant={theme.basicMode}
-              title={`${t("puzzle.edit.editPuzzle", "Edit puzzle")}...`}
-            >
-              <FontAwesomeIcon icon={faEdit} />
-            </StyledButton>
-            {!puzzle.deleted && (
-              <StyledButton
-                onClick={onShowDeleteModal}
-                variant={theme.basicMode}
-                title={`${t("puzzle.delete.deletePuzzle", "Delete puzzle")}...`}
-              >
-                <FontAwesomeIcon icon={faMinus} />
-              </StyledButton>
-            )}
-          </>
-        );
+    const editButton = useMemo(() => {
+      if (!showEdit) {
+        return null;
       }
-      return null;
-    }, [
-      showEdit,
-      puzzle.deleted,
-      onShowEditModal,
-      onShowDeleteModal,
-      theme.basicMode,
-      t,
-    ]);
+      return (
+        <StyledButton
+          onClick={onShowEditModal}
+          variant={theme.basicMode}
+          title={`${t("puzzle.edit.editPuzzle", "Edit puzzle")}...`}
+        >
+          <FontAwesomeIcon icon={faEdit} />
+        </StyledButton>
+      );
+    }, [showEdit, onShowEditModal, theme.basicMode, t]);
+    const deleteButton = useMemo(() => {
+      if (!showDestroy || puzzle.deleted) {
+        return null;
+      }
+      return (
+        <StyledButton
+          onClick={onShowDeleteModal}
+          variant={theme.basicMode}
+          title={`${t("puzzle.delete.deletePuzzle", "Delete puzzle")}...`}
+        >
+          <FontAwesomeIcon icon={faMinus} />
+        </StyledButton>
+      );
+    }, [showDestroy, puzzle.deleted, onShowDeleteModal, theme.basicMode, t]);
 
     // A sticky-note icon previews the notes posted from the puzzle's sheet.
     const noteLines = useMemo(() => {
@@ -609,7 +608,8 @@ const Puzzle = React.memo(
                 variant={theme.basicMode}
               />
             )}
-            {showEdit && editButtons}
+            {editButton}
+            {deleteButton}
           </ButtonGroup>
           {renderAsLocked && (
             <PuzzleInterestPopover

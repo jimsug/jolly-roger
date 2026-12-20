@@ -40,7 +40,7 @@ files:
   - imports/server/publications/settingsAll.ts
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
-updated: 2026-12-15T13:00:00Z
+updated: 2026-12-20T00:00:00Z
 ---
 
 # The board as a document provider
@@ -128,12 +128,14 @@ board documents to members along with the fact that a service is set up
 `name` is the display name, falling back to the primary email and then the
 id. `mayEdit` is true for a member of a hunt that isn't archived (the
 service applies its own edit policy on top and can only narrow it).
-`operator` is `userMayWritePuzzlesForHunt`: assigned operators, operators by
-the hunt's default roles, and admins, the same notion the whiteboard's
-"operators only" policy uses. `assignedOperator` is
-`userMayMakeOperatorForHunt`: assigned operators and admins only, which is
-who may change the edit policy and lock the layout, as the fork's whiteboard
-gated them. `exp` is five minutes out, in milliseconds.
+`operator` is `userMayWritePuzzlesForHunt`: whoever the hunt's
+`editPuzzles` permission lets edit puzzles (by default operators, assigned
+or by the hunt's default roles, hunt owners and admins), the same notion
+the whiteboard's "operators only" policy uses. `assignedOperator` is
+`userMayMakeOperatorForHunt`: whoever the hunt's `manageOperators`
+permission lets manage operators, counting assigned roles only (by default
+assigned operators, hunt owners and admins), which is who may change the
+edit policy and lock the layout, as the fork's whiteboard gated them. `exp` is five minutes out, in milliseconds.
 The token is `base64url(JSON claims) + "." + base64url(HMAC-SHA256(that,
 secret))`, which is exactly what the service's `server/token.ts` verifies;
 the service also refuses an `exp` more than five minutes ahead.

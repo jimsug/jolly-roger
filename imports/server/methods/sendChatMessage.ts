@@ -34,7 +34,7 @@ defineMethod(sendChatMessage, {
     if (!user?.hunts?.includes(puzzle.hunt)) {
       throw new Meteor.Error(
         403,
-        `User ${this.userId} is not a member of hunt ${puzzle.hunt}`,
+        `You are not a member of the hunt ${puzzle.hunt} and thus cannot send chat messages in that hunt`,
       );
     }
 

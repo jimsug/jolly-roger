@@ -17,7 +17,8 @@ export type PuzzleListSection = {
 } & (
   | {
       kind: "tag";
-      tag: TagType;
+      // Tags that cover exactly the same puzzles, oldest first
+      tags: [TagType, ...TagType[]];
       // How the whole group is doing, whatever the search and the solved and
       // locked filters leave showing (#285)
       progress: { unsolved: number; solved: number };
@@ -60,7 +61,7 @@ function isUnsolved(puzzle: PuzzleType) {
 
 type SortWithinGroup = (
   puzzles: PuzzleType[],
-  sharedTag: TagType | undefined,
+  sharedTags: TagType[],
 ) => PuzzleType[];
 
 function groupSection(
@@ -69,13 +70,14 @@ function groupSection(
   parentSuppressedTagIds: string[],
   sortWithinGroup: SortWithinGroup,
 ): PuzzleListSection | undefined {
-  const { sharedTag } = group;
-  const suppressedTagIds = sharedTag
-    ? [...parentSuppressedTagIds, sharedTag._id]
-    : parentSuppressedTagIds;
+  const { sharedTags } = group;
+  const suppressedTagIds = [
+    ...parentSuppressedTagIds,
+    ...sharedTags.map((tag) => tag._id),
+  ];
   const puzzles = sortWithinGroup(
     group.puzzles.filter((puzzle) => shownIds.has(puzzle._id)),
-    sharedTag,
+    sharedTags,
   );
   const subsections = group.subgroups
     .map((subgroup) =>
@@ -85,11 +87,12 @@ function groupSection(
   if (puzzles.length === 0 && subsections.length === 0) {
     return undefined;
   }
-  return sharedTag
+  const [oldestTag, ...otherTags] = sharedTags;
+  return oldestTag
     ? {
         kind: "tag",
-        key: sharedTag._id,
-        tag: sharedTag,
+        key: oldestTag._id,
+        tags: [oldestTag, ...otherTags],
         progress: groupProgress(group.puzzles),
         puzzles,
         subsections,
@@ -131,10 +134,10 @@ export function buildPuzzleList({
   synonyms,
 }: PuzzleListInput): PuzzleListContents {
   const tagsById = indexedById(tags);
-  const sortWithinGroup: SortWithinGroup = (list, sharedTag) =>
+  const sortWithinGroup: SortWithinGroup = (list, sharedTags) =>
     sortPuzzlesByRelevanceWithinPuzzleGroup(
       list,
-      sharedTag,
+      sharedTags,
       tagsById,
       isOffsite,
       synonyms,
@@ -162,7 +165,7 @@ export function buildPuzzleList({
       key: "bookmarked",
       puzzles: sortWithinGroup(
         shown.filter((puzzle) => bookmarked.has(puzzle._id)),
-        undefined,
+        [],
       ),
       subsections: [],
       suppressedTagIds: noSuppressedTagIds,
@@ -203,7 +206,7 @@ export function buildPuzzleList({
       key: "deleted",
       puzzles: sortWithinGroup(
         filterBySolvedAndLocked(filterBySearch(deletedPuzzles)),
-        undefined,
+        [],
       ),
       subsections: [],
       suppressedTagIds: noSuppressedTagIds,

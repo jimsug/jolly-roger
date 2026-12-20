@@ -25,7 +25,9 @@ import styled from "styled-components";
 import Flags from "../../Flags";
 import { formatDiscordName } from "../../lib/discord";
 import type { APIKeyType } from "../../lib/models/APIKeys";
+import Hunts from "../../lib/models/Hunts";
 import { userMayWritePuzzlesForAnyHunt } from "../../lib/permission_stubs";
+import huntsAll from "../../lib/publications/huntsAll";
 import addUserAccountEmail from "../../methods/addUserAccountEmail";
 import createAPIKey from "../../methods/createAPIKey";
 import linkUserDiscordAccount from "../../methods/linkUserDiscordAccount";
@@ -41,6 +43,7 @@ import { processAvatarFile } from "../avatarUtils";
 import { requestDiscordCredential } from "../discord";
 import useS3ImageBucketConfigured from "../hooks/useS3ImageBucketConfigured";
 import useTeamName from "../hooks/useTeamName";
+import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import APIKeysTable from "./APIKeysTable";
 import AudioConfig from "./AudioConfig";
 import Avatar from "./Avatar";
@@ -528,9 +531,14 @@ const AvatarSection = ({ initialUser }: { initialUser: Meteor.User }) => {
 
 const BookmarkletSection = () => {
   const { t } = useTranslation();
+  const huntsLoading = useTypedSubscribe(huntsAll);
+  const loadingHunts = huntsLoading();
   const canUseBookmarklet = useTracker(() => {
-    return userMayWritePuzzlesForAnyHunt(Meteor.user());
-  }, []);
+    if (loadingHunts) {
+      return false;
+    }
+    return userMayWritePuzzlesForAnyHunt(Meteor.user(), Hunts.find({}).fetch());
+  }, [loadingHunts]);
 
   const bookmarkletHref = useMemo(() => {
     const targetUrl = Meteor.absoluteUrl("/hunts/addpuzzle");

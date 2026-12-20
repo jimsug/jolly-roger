@@ -29,8 +29,7 @@ export type TickerToastType = {
 // Other tabs on the same puzzle hear about dismissals, so a toast cleared in
 // one tab clears everywhere
 export type TickerSyncMessage =
-  | { type: "dismiss"; id: string; auto: boolean }
-  | { type: "clear" };
+  { type: "dismiss"; id: string; auto: boolean } | { type: "clear" };
 
 // Anything on the same origin can post to the channel, so check the shape
 export const isTickerSyncMessage = (

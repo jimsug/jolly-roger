@@ -17,6 +17,7 @@ import {
 import Alert from "react-bootstrap/Alert";
 import Badge from "react-bootstrap/Badge";
 import Button from "react-bootstrap/Button";
+import Dropdown from "react-bootstrap/Dropdown";
 import type { FormControlProps } from "react-bootstrap/FormControl";
 import FormControl from "react-bootstrap/FormControl";
 import FormGroup from "react-bootstrap/FormGroup";
@@ -35,13 +36,15 @@ import isAdmin from "../../lib/isAdmin";
 import type { HuntType } from "../../lib/models/Hunts";
 import {
   huntGrantsRoleByDefault,
-  userIsOperatorForHunt,
+  huntRoleForUser,
+  huntRolesUserMayAssign,
 } from "../../lib/permission_stubs";
+import type { ConfiguredPermissionLevel } from "../../lib/permissions";
+import { ConfiguredPermissionLevelEnum } from "../../lib/permissions";
 import type { UserStatusSummary } from "../../lib/summarizeUserStatuses";
 import clearHuntInvitationCode from "../../methods/clearHuntInvitationCode";
-import demoteOperator from "../../methods/demoteOperator";
 import generateHuntInvitationCode from "../../methods/generateHuntInvitationCode";
-import promoteOperator from "../../methods/promoteOperator";
+import setHuntRole from "../../methods/setHuntRole";
 import syncHuntDiscordRole from "../../methods/syncHuntDiscordRole";
 import useFocusRefOnFindHotkey from "../hooks/useFocusRefOnFindHotkey";
 import Avatar from "./Avatar";
@@ -78,8 +81,10 @@ const StatusBlock = styled.div`
 const OperatorBox = styled.div`
   margin-left: auto;
   padding-right: 0.5rem;
+  display: flex;
+  align-items: center;
 
-  * {
+  > * {
     margin: 0 0.25rem;
   }
 `;
@@ -165,132 +170,129 @@ const ConfirmationModal = ({
   return createPortal(modal, document.body);
 };
 
-const PromoteOperatorModal = ({
+const HuntRoleConfirmationModal = ({
   user,
   huntId,
+  currentRole,
+  role,
   forwardedRef,
 }: {
   user: Meteor.User;
   huntId: string;
+  currentRole: ConfiguredPermissionLevel;
+  role: ConfiguredPermissionLevel;
   forwardedRef: React.Ref<ModalHandle>;
 }) => {
   const performAction = useCallback(
     (callback: (e?: Error) => void) => {
-      promoteOperator.call({ targetUserId: user._id, huntId }, callback);
+      setHuntRole.call({ targetUserId: user._id, huntId, role }, callback);
     },
-    [huntId, user._id],
+    [huntId, role, user._id],
   );
 
   const { t } = useTranslation();
 
-  const body = (
+  const values = { name: user.displayName };
+  const components = { strong: <strong /> };
+  const confirmation = (i18nKey: string, defaults: string) => (
     <Trans
-      i18nKey="hunterList.confirmPromote"
+      i18nKey={i18nKey}
       t={t}
-      defaults="Are you sure you want to make <strong>{{name}}</strong> an operator?"
-      values={{ name: user.displayName }}
-      components={{
-        strong: <strong />,
-      }}
+      defaults={defaults}
+      values={values}
+      components={components}
     />
   );
+  let body;
+  switch (role) {
+    case "hunt_owner":
+      body = confirmation(
+        "hunterList.confirmMakeHuntOwner",
+        "Are you sure you want to make <strong>{{name}}</strong> a hunt owner? Hunt owners can change any of this hunt's settings and permissions, including who else is a hunt owner.",
+      );
+      break;
+    case "operator":
+      body =
+        currentRole === "hunt_owner"
+          ? confirmation(
+              "hunterList.confirmDemoteHuntOwnerToOperator",
+              "Are you sure you want to remove <strong>{{name}}</strong> as a hunt owner? They will remain an operator, but will no longer be able to change this hunt's settings or permissions, or manage hunt owners.",
+            )
+          : confirmation(
+              "hunterList.confirmPromote",
+              "Are you sure you want to make <strong>{{name}}</strong> an operator?",
+            );
+      break;
+    case "member":
+      body =
+        currentRole === "hunt_owner"
+          ? confirmation(
+              "hunterList.confirmDemoteHuntOwnerToMember",
+              "Are you sure you want to remove <strong>{{name}}</strong> as both a hunt owner and an operator? They will no longer be able to change this hunt's settings or permissions, and will lose any abilities this hunt only grants to operators and hunt owners.",
+            )
+          : confirmation(
+              "hunterList.confirmMakeMember",
+              "Are you sure you want to remove <strong>{{name}}</strong>'s operator privileges?",
+            );
+      break;
+    default:
+      role satisfies never;
+      return null;
+  }
 
   return (
     <ConfirmationModal
-      title={t("hunterList.promoteOperator", "Promote Operator")}
+      title={t("hunterList.changeRole", "Change Hunt Role")}
       body={body}
-      action={t("hunterList.promoteButton", "Promote")}
+      action={t("hunterList.changeRoleButton", "Change role")}
       performAction={performAction}
       ref={forwardedRef}
     />
   );
 };
 
-const DemoteOperatorModal = ({
-  user,
-  huntId,
-  forwardedRef,
-}: {
-  user: Meteor.User;
-  huntId: string;
-  forwardedRef: React.Ref<ModalHandle>;
-}) => {
-  const performAction = useCallback(
-    (callback: (e?: Error) => void) => {
-      demoteOperator.call({ targetUserId: user._id, huntId }, callback);
-    },
-    [huntId, user._id],
-  );
-
-  const { t } = useTranslation();
-
-  const body = (
-    <Trans
-      i18nKey="hunterList.confirmDemote"
-      t={t}
-      defaults="Are you sure you want to demote <strong>{{name}}</strong>?"
-      values={{ name: user.displayName }}
-      components={{
-        strong: <strong />,
-      }}
-    />
-  );
-
-  return (
-    <ConfirmationModal
-      title={t("hunterList.demoteOperator", "Demote Operator")}
-      body={body}
-      action={t("hunterList.demoteButton", "Demote")}
-      performAction={performAction}
-      ref={forwardedRef}
-    />
-  );
-};
-
-const OperatorControls = ({
+const HuntRoleControl = ({
   user,
   hunt,
 }: {
   user: Meteor.User;
   hunt: HuntType;
 }) => {
-  const self = useTracker(() => user._id === Meteor.userId(), [user._id]);
-  const { userIsOperator, userIsAdmin, operatorByDefault } = useTracker(() => {
-    return {
-      userIsOperator: userIsOperatorForHunt(user, hunt),
-      userIsAdmin: isAdmin(user),
-      // When the hunt makes every member an operator there is nothing to
-      // promote or demote, so only the badge is shown.
-      operatorByDefault: huntGrantsRoleByDefault(hunt, "operator"),
-    };
-  }, [user, hunt]);
+  const { role, assignableRoles, userIsAdmin, operatorByDefault } =
+    useTracker(() => {
+      return {
+        role: huntRoleForUser(user, hunt._id),
+        assignableRoles: huntRolesUserMayAssign(Meteor.user(), hunt, user),
+        userIsAdmin: isAdmin(user),
+        operatorByDefault: huntGrantsRoleByDefault(hunt, "operator"),
+      };
+    }, [user, hunt]);
 
-  const [renderPromoteModal, setRenderPromoteModal] = useState(false);
-  const promoteModalRef = useRef<ModalHandle>(null);
-  const [renderDemoteModal, setRenderDemoteModal] = useState(false);
-  const demoteModalRef = useRef<ModalHandle>(null);
+  // When the hunt makes every member an operator there is no operator to
+  // promote or demote: everyone shows as one, and only hunt owner can be
+  // given or taken away.
+  const shownRole: ConfiguredPermissionLevel =
+    operatorByDefault && role === "member" ? "operator" : role;
+  const shownRoles: ConfiguredPermissionLevel[] = operatorByDefault
+    ? assignableRoles.includes("hunt_owner")
+      ? ["hunt_owner", "operator"]
+      : []
+    : assignableRoles;
 
-  const showPromoteModal = useCallback(
-    (e: MouseEvent) => {
-      e.preventDefault();
-      if (renderPromoteModal && promoteModalRef.current) {
-        promoteModalRef.current.show();
-      } else {
-        setRenderPromoteModal(true);
+  // The confirmation modal is mounted (and shown) the first time a new role is
+  // picked, and then reshown for later picks.
+  const [pendingRole, setPendingRole] = useState<ConfiguredPermissionLevel>();
+  const modalRef = useRef<ModalHandle>(null);
+  const onSelect = useCallback(
+    (eventKey: string | null) => {
+      const parsed = ConfiguredPermissionLevelEnum.safeParse(eventKey);
+      if (!parsed.success || parsed.data === shownRole) {
+        return;
       }
+      setPendingRole(parsed.data);
+      modalRef.current?.show();
     },
-    [renderPromoteModal],
-  );
-  const showDemoteModal = useCallback(
-    (e: MouseEvent) => {
-      e.preventDefault();
-      if (renderDemoteModal && demoteModalRef.current) {
-        demoteModalRef.current.show();
-      } else {
-        setRenderDemoteModal(true);
-      }
-    },
-    [renderDemoteModal],
+    [shownRole],
   );
 
   const preventPropagation = useCallback((e: MouseEvent) => {
@@ -299,40 +301,52 @@ const OperatorControls = ({
 
   const { t } = useTranslation();
 
+  const roleLabels: Record<ConfiguredPermissionLevel, string> = {
+    hunt_owner: t("hunterList.hunt_owner", "Hunt owner"),
+    operator: t("hunterList.operator", "Operator"),
+    member: t("hunterList.member", "Member"),
+  };
+
+  let roleDisplay;
+  if (shownRoles.length > 0) {
+    roleDisplay = (
+      <Dropdown onSelect={onSelect}>
+        <Dropdown.Toggle size="sm" variant="outline-secondary">
+          {roleLabels[shownRole]}
+        </Dropdown.Toggle>
+        <Dropdown.Menu>
+          {shownRoles.map((r) => (
+            <Dropdown.Item
+              key={r}
+              as="button"
+              eventKey={r}
+              active={r === shownRole}
+            >
+              {roleLabels[r]}
+            </Dropdown.Item>
+          ))}
+        </Dropdown.Menu>
+      </Dropdown>
+    );
+  } else if (shownRole !== "member") {
+    roleDisplay = <Badge bg="primary">{roleLabels[shownRole]}</Badge>;
+  }
+
   return (
     <OperatorBox onClick={preventPropagation}>
       {userIsAdmin && (
         <Badge bg="success">{t("hunterList.admin", "Admin")}</Badge>
       )}
-      {userIsOperator && (
-        <Badge bg="primary">{t("hunterList.operator", "Operator")}</Badge>
-      )}
-      {renderPromoteModal && (
-        <PromoteOperatorModal
-          forwardedRef={promoteModalRef}
+      {pendingRole && (
+        <HuntRoleConfirmationModal
+          forwardedRef={modalRef}
           user={user}
           huntId={hunt._id}
+          currentRole={role}
+          role={pendingRole}
         />
       )}
-      {renderDemoteModal && (
-        <DemoteOperatorModal
-          forwardedRef={demoteModalRef}
-          user={user}
-          huntId={hunt._id}
-        />
-      )}
-      {!operatorByDefault &&
-        (userIsOperator ? (
-          !self && (
-            <Button size="sm" variant="warning" onClick={showDemoteModal}>
-              {t("hunterList.demoteButton", "Demote")}
-            </Button>
-          )
-        ) : (
-          <Button size="sm" variant="warning" onClick={showPromoteModal}>
-            {t("hunterList.makeOperator", "Make operator")}
-          </Button>
-        ))}
+      {roleDisplay}
     </OperatorBox>
   );
 };
@@ -787,7 +801,7 @@ const ProfileList = ({
                   </StatusBlock>
                 )}
                 {hunt && canMakeOperator && (
-                  <OperatorControls hunt={hunt} user={user} />
+                  <HuntRoleControl hunt={hunt} user={user} />
                 )}
               </ListItemContainer>
             </ListGroupItem>

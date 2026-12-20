@@ -48,20 +48,34 @@ Accounts.setDefaultPublishFields({
   ...profileFields,
 });
 
-const republishOnUserChange = async (
+// Publishes the cursor from `makeCursor`, rebuilding it whenever any of the
+// subscribing user's `fields` change. The callbacks only see those fields, so
+// they can't depend on anything that wouldn't trigger a republish.
+const republishOnUserChange = async <K extends keyof Meteor.User>(
   sub: Subscription,
-  projection: Mongo.FieldSpecifier,
+  fields: readonly K[],
   makeCursor: (
-    user: Meteor.User,
+    user: Pick<Meteor.User, "_id" | K>,
   ) =>
     | Mongo.Cursor<Meteor.User>
     | undefined
     | Promise<Mongo.Cursor<Meteor.User> | undefined>,
   makeTransform?: (
-    user: Meteor.User,
+    user: Pick<Meteor.User, "_id" | K>,
   ) => undefined | ((u: Partial<Meteor.User>) => Partial<Meteor.User>),
 ) => {
-  const u = (await MeteorUsers.findOneAsync(sub.userId!))!;
+  const userId = sub.userId;
+  if (!userId) {
+    sub.ready();
+    return;
+  }
+  const projection = Object.fromEntries(fields.map((f) => [f, 1]));
+  const u = await MeteorUsers.findOneAsync(userId, { projection });
+  if (!u) {
+    sub.ready();
+    return;
+  }
+
   const merger = new PublicationMerger(sub);
   const cursor = await makeCursor(u);
   let currentSub: SubSubscription | undefined;
@@ -74,7 +88,7 @@ const republishOnUserChange = async (
       makeTransform?.(u),
     );
   }
-  const watch = await MeteorUsers.find(sub.userId!, {
+  const watch = await MeteorUsers.find(userId, {
     projection,
   }).observeAsync({
     changed: (doc) => {
@@ -97,7 +111,7 @@ const republishOnUserChange = async (
       })().catch((error) => {
         Logger.error("Error republishing on user change", {
           error,
-          user: sub.userId,
+          user: userId,
         });
         sub.error(error);
       });
@@ -140,7 +154,7 @@ Meteor.publish("displayNames", async function (huntId: unknown) {
     return [];
   }
 
-  await republishOnUserChange(this, { hunts: 1 }, (u) => {
+  await republishOnUserChange(this, ["hunts"], (u) => {
     if (!u.hunts?.includes(huntId)) {
       return undefined;
     }
@@ -161,7 +175,7 @@ Meteor.publish("avatars", async function (huntId: unknown) {
     return [];
   }
 
-  await republishOnUserChange(this, { hunts: 1 }, (u) => {
+  await republishOnUserChange(this, ["hunts"], (u) => {
     if (!u.hunts?.includes(huntId)) {
       return undefined;
     }
@@ -182,7 +196,7 @@ Meteor.publish("allProfiles", async function () {
 
   await republishOnUserChange(
     this,
-    { hunts: 1 },
+    ["hunts"],
     (u) => {
       return MeteorUsers.find(
         { hunts: { $in: u.hunts ?? [] }, ...notServiceAccounts },
@@ -213,7 +227,7 @@ Meteor.publish("huntProfiles", async function (huntId: unknown) {
 
   await republishOnUserChange(
     this,
-    { hunts: 1 },
+    ["hunts"],
     (u) => {
       if (!u.hunts?.includes(huntId)) {
         return undefined;
@@ -248,7 +262,7 @@ Meteor.publish("profile", async function (userId: unknown) {
 
   await republishOnUserChange(
     this,
-    { hunts: 1 },
+    ["hunts"],
     (u) => {
       // Profiles are public if you have any hunts in common
       return MeteorUsers.find(
@@ -274,8 +288,9 @@ Meteor.publish("profile", async function (userId: unknown) {
 Meteor.publish("huntRoles", async function (huntId: unknown) {
   check(huntId, String);
 
-  await republishOnUserChange(this, { hunts: 1, roles: 1 }, async (u) => {
-    // Only publish other users' roles to admins and other operators.
+  await republishOnUserChange(this, ["hunts", "roles"], async (u) => {
+    // Only publish other users' roles to admins and other operators (counting
+    // those the hunt's default roles make operators).
     if (!userMaySeeUserInfoForHunt(u, await Hunts.findOneAsync(huntId))) {
       return undefined;
     }

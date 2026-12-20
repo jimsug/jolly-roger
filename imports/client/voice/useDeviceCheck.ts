@@ -19,8 +19,7 @@ import { installOnDeviceRecognition } from "./WebSpeechListener";
 
 // Why the last check couldn't run at all
 export type DeviceCheckError =
-  | { kind: "noModel" }
-  | { kind: "failed"; message: string };
+  { kind: "noModel" } | { kind: "failed"; message: string };
 
 // Where this device stands, for the profile's status row, the nudge and
 // the call badge. "notSetUp" is a device nothing has been learned about

@@ -88,8 +88,8 @@ import Settings from "../../lib/models/Settings";
 import type { TagType } from "../../lib/models/Tags";
 import Tags from "../../lib/models/Tags";
 import {
-  huntsUserIsOperatorFor,
   listAssignedRolesForHunt,
+  userHasPermissionForAction,
   userMayWritePuzzlesForHunt,
 } from "../../lib/permission_stubs";
 import chatMessagesForPuzzle from "../../lib/publications/chatMessagesForPuzzle";
@@ -117,7 +117,8 @@ import {
 } from "../chatEditorContent";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import {
-  useOperatorActionsHiddenForHunt,
+  useGuessQueueNotificationsForHunt,
+  useOperatorActionsHidden,
   usePersistedSidebarWidth,
   usePuzzleShownSide,
 } from "../hooks/persisted-state";
@@ -1847,7 +1848,7 @@ const PuzzlePageMetadata = ({
   const hasGuessQueue = hunt?.hasGuessQueue ?? false;
   const huntHasWhiteboard = useHuntHasWhiteboard(huntId);
   const canUpdate = useTracker(
-    () => userMayWritePuzzlesForHunt(Meteor.user(), hunt),
+    () => userHasPermissionForAction(Meteor.user(), hunt, "editPuzzles"),
     [hunt],
   );
 
@@ -2444,14 +2445,26 @@ const PuzzleGuessModal = ({
     return computeSolvedness(puzzle);
   }, [puzzle]);
 
-  // Operators mark guesses from the notification toasts, which only reach
-  // operators assigned to the hunt (not those its default roles make
-  // operators) and stay hidden while the operator interface is off
-  const getsGuessToasts = useTracker(
-    () => huntsUserIsOperatorFor(Meteor.user()).has(puzzle.hunt),
-    [puzzle.hunt],
-  );
-  const [operatorActionsHidden] = useOperatorActionsHiddenForHunt(puzzle.hunt);
+  // Operators mark guesses from the notification toasts. Those reach anyone
+  // who may operate the queue and follows it (by default, those whose
+  // assigned role lets them, not the hunt's default roles), and stay hidden
+  // while the operator interface is off
+  const [followsGuessQueue] = useGuessQueueNotificationsForHunt(puzzle.hunt);
+  const getsGuessToasts = useTracker(() => {
+    const user = Meteor.user();
+    const hunt = Hunts.findOne(puzzle.hunt);
+    return (
+      userHasPermissionForAction(user, hunt, "operateGuessQueue") &&
+      (followsGuessQueue ??
+        userHasPermissionForAction(user, hunt, "operateGuessQueue", {
+          includeDefaultRoles: false,
+        }))
+    );
+  }, [puzzle.hunt, followsGuessQueue]);
+  // Only an explicit switch to Solver view hides the toasts (see
+  // NotificationCenter), not the mode someone starts in
+  const [operatorActionsHiddenByHunt] = useOperatorActionsHidden();
+  const operatorActionsHidden = operatorActionsHiddenByHunt[puzzle.hunt];
 
   const onSubmitGuess = useCallback(
     (hideModal: () => void) => {
@@ -2935,8 +2948,13 @@ const PuzzleDeletedModal = ({
   huntId: string;
   replacedBy?: string;
 }) => {
-  const canUpdate = useTracker(
-    () => userMayWritePuzzlesForHunt(Meteor.user(), Hunts.findOne(huntId)),
+  const canUndestroy = useTracker(
+    () =>
+      userHasPermissionForAction(
+        Meteor.user(),
+        Hunts.findOne(huntId),
+        "deletePuzzles",
+      ),
     [huntId],
   );
 
@@ -2969,7 +2987,7 @@ const PuzzleDeletedModal = ({
         <p>
           {t(
             "puzzle.deleted.body1",
-            `An operator has deleted this puzzle from Jolly Roger. You can
+            `This puzzle has been deleted from Jolly Roger. You can
             still view it to extract information, but you won't be able to
             edit the shared document or send new chat messages going forward.`,
           )}
@@ -2992,12 +3010,12 @@ const PuzzleDeletedModal = ({
             .
           </p>
         )}
-        {canUpdate && (
+        {canUndestroy && (
           <>
             <p>
               {t(
                 "puzzle.deleted.undeleteHelp",
-                "As an operator, you can un-delete this puzzle:",
+                "You can un-delete this puzzle:",
               )}
             </p>
             <Button variant="primary" onClick={undelete}>

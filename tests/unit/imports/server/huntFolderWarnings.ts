@@ -21,7 +21,6 @@ describe("hunt folder warnings", function () {
   const huntFields: EditableHuntType = {
     name: "Folderless hunt",
     mailingLists: [],
-    openSignups: false,
     hasGuessQueue: true,
     defaultRoles: [],
     allowUnlockablePuzzles: false,

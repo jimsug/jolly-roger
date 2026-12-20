@@ -9,9 +9,7 @@ import Puzzles from "../../lib/models/Puzzles";
 import UserStatuses from "../../lib/models/UserStatuses";
 import {
   listAllRolesForHunt,
-  userMayAddUsersToHunt,
-  userMayMakeOperatorForHunt,
-  userMayUpdateHuntInvitationCode,
+  userHasPermissionForAction,
   userMayUseDiscordBotAPIs,
 } from "../../lib/permission_stubs";
 import invitationCodesForHunt from "../../lib/publications/invitationCodesForHunt";
@@ -98,13 +96,19 @@ const HuntProfileListPage = () => {
     canMakeOperator,
     canUpdateHuntInvitationCode,
   } = useTracker(() => {
+    const user = Meteor.user();
     return {
-      canInvite: userMayAddUsersToHunt(Meteor.user(), hunt),
-      canSyncDiscord: userMayUseDiscordBotAPIs(Meteor.user()),
-      canMakeOperator: userMayMakeOperatorForHunt(Meteor.user(), hunt),
-      canUpdateHuntInvitationCode: userMayUpdateHuntInvitationCode(
-        Meteor.user(),
+      canInvite: userHasPermissionForAction(user, hunt, "inviteUsers"),
+      canSyncDiscord: userMayUseDiscordBotAPIs(user),
+      canMakeOperator: userHasPermissionForAction(
+        user,
         hunt,
+        "manageOperators",
+      ),
+      canUpdateHuntInvitationCode: userHasPermissionForAction(
+        user,
+        hunt,
+        "manageInvitationLink",
       ),
     };
   }, [hunt]);

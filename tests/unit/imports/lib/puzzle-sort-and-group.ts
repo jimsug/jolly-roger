@@ -78,7 +78,7 @@ function makePuzzle(
 describe("puzzleInterestingness", function () {
   const topLevelAdminPuz = makePuzzle("Administrivia", ["administrivia"]);
   assert.equal(
-    puzzleInterestingness(topLevelAdminPuz, allTagsById, undefined, false),
+    puzzleInterestingness(topLevelAdminPuz, allTagsById, [], false),
     -5,
   );
 
@@ -87,7 +87,7 @@ describe("puzzleInterestingness", function () {
     "group:test-group",
   ]);
   assert.equal(
-    puzzleInterestingness(adminInGroupPuz, allTagsById, undefined, false),
+    puzzleInterestingness(adminInGroupPuz, allTagsById, [], false),
     -4,
   );
 
@@ -96,61 +96,43 @@ describe("puzzleInterestingness", function () {
     "group:test-group",
   ]);
   assert.equal(
-    puzzleInterestingness(metaPuz, allTagsById, "test-group", false),
+    puzzleInterestingness(metaPuz, allTagsById, ["test-group"], false),
     -3,
   );
   assert.equal(
-    puzzleInterestingness(metaPuz, allTagsById, "other-group", false),
+    puzzleInterestingness(metaPuz, allTagsById, ["other-group"], false),
     -1,
   );
 
   const metametaPuz = makePuzzle("Metameta", ["is:metameta"]);
   assert.equal(
-    puzzleInterestingness(metametaPuz, allTagsById, "test-group", false),
+    puzzleInterestingness(metametaPuz, allTagsById, ["test-group"], false),
     -2,
   );
 
   const regularPuz = makePuzzle("Regular", []);
   assert.equal(
-    puzzleInterestingness(regularPuz, allTagsById, "test-group", false),
+    puzzleInterestingness(regularPuz, allTagsById, ["test-group"], false),
     0,
   );
 
   describe("demotions", function () {
     it("sinks priority:low puzzles for everyone", function () {
       const lowPuz = makePuzzle("Low", ["priority:low"]);
-      assert.equal(
-        puzzleInterestingness(lowPuz, allTagsById, undefined, false),
-        1,
-      );
-      assert.equal(
-        puzzleInterestingness(lowPuz, allTagsById, undefined, true),
-        1,
-      );
+      assert.equal(puzzleInterestingness(lowPuz, allTagsById, [], false), 1);
+      assert.equal(puzzleInterestingness(lowPuz, allTagsById, [], true), 1);
     });
 
     it("sinks on-site-only puzzles below priority:low for offsite solvers only", function () {
       const campusPuz = makePuzzle("Campus", ["where:campus"]);
       const mitPuz = makePuzzle("MIT", ["where:mit", "priority:low"]);
       const elsewherePuz = makePuzzle("Elsewhere", ["where:sydney"]);
+      assert.equal(puzzleInterestingness(campusPuz, allTagsById, [], false), 0);
+      assert.equal(puzzleInterestingness(campusPuz, allTagsById, [], true), 2);
+      assert.equal(puzzleInterestingness(mitPuz, allTagsById, [], false), 1);
+      assert.equal(puzzleInterestingness(mitPuz, allTagsById, [], true), 2);
       assert.equal(
-        puzzleInterestingness(campusPuz, allTagsById, undefined, false),
-        0,
-      );
-      assert.equal(
-        puzzleInterestingness(campusPuz, allTagsById, undefined, true),
-        2,
-      );
-      assert.equal(
-        puzzleInterestingness(mitPuz, allTagsById, undefined, false),
-        1,
-      );
-      assert.equal(
-        puzzleInterestingness(mitPuz, allTagsById, undefined, true),
-        2,
-      );
-      assert.equal(
-        puzzleInterestingness(elsewherePuz, allTagsById, undefined, true),
+        puzzleInterestingness(elsewherePuz, allTagsById, [], true),
         0,
       );
     });
@@ -161,12 +143,9 @@ describe("puzzleInterestingness", function () {
         "administrivia",
         "where:campus",
       ]);
+      assert.equal(puzzleInterestingness(lowMeta, allTagsById, [], true), -1);
       assert.equal(
-        puzzleInterestingness(lowMeta, allTagsById, undefined, true),
-        -1,
-      );
-      assert.equal(
-        puzzleInterestingness(campusAdmin, allTagsById, undefined, true),
+        puzzleInterestingness(campusAdmin, allTagsById, [], true),
         -5,
       );
     });
@@ -179,12 +158,12 @@ describe("sortPuzzlesByRelevanceWithinPuzzleGroup", function () {
     const campus = makePuzzle("Campus", ["group:sorted", "where:campus"]);
     const regular = makePuzzle("Regular", ["group:sorted"]);
     const meta = makePuzzle("Meta", ["group:sorted", "meta-for:sorted"]);
-    const sharedTag = allTagsByName.get("group:sorted");
+    const sharedTags = [allTagsByName.get("group:sorted")!];
 
     assert.deepEqual(
       sortPuzzlesByRelevanceWithinPuzzleGroup(
         [low, campus, regular, meta],
-        sharedTag,
+        sharedTags,
         allTagsById,
         false,
       ),
@@ -193,7 +172,7 @@ describe("sortPuzzlesByRelevanceWithinPuzzleGroup", function () {
     assert.deepEqual(
       sortPuzzlesByRelevanceWithinPuzzleGroup(
         [low, campus, regular, meta],
-        sharedTag,
+        sharedTags,
         allTagsById,
         true,
       ),
@@ -204,21 +183,18 @@ describe("sortPuzzlesByRelevanceWithinPuzzleGroup", function () {
 
 describe("puzzleGroupsByRelevance", function () {
   describe("grouping", function () {
-    it("does not nest identical groups", function () {
-      // If there are two groups which have exactly the same set of puzzles, we
-      // cannot tell which is the 'outer' or 'inner' group, so we show both
-      // groups in full.
+    it("merges identical groups", function () {
+      // Groups with exactly the same set of puzzles can't be nested, so they
+      // are shown as one group carrying every tag.
       const puzA = makePuzzle("A", ["group:a", "group:b"]);
       const puzB = makePuzzle("B", ["group:a", "group:b"]);
       const groups = puzzleGroupsByRelevance([puzA, puzB], allTags);
       assert.deepEqual(groups, [
         {
-          sharedTag: allTagsByName.get("group:a"),
-          puzzles: [puzA, puzB],
-          subgroups: [],
-        },
-        {
-          sharedTag: allTagsByName.get("group:b"),
+          sharedTags: [
+            allTagsByName.get("group:a")!,
+            allTagsByName.get("group:b")!,
+          ],
           puzzles: [puzA, puzB],
           subgroups: [],
         },
@@ -240,19 +216,19 @@ describe("puzzleGroupsByRelevance", function () {
       const groups = puzzleGroupsByRelevance(allPuz, allTags);
       assert.deepEqual(groups, [
         {
-          sharedTag: allTagsByName.get("group:all"),
+          sharedTags: [allTagsByName.get("group:all")!],
           puzzles: [puzA],
           subgroups: [
             {
-              sharedTag: allTagsByName.get("group:a"),
+              sharedTags: [allTagsByName.get("group:a")!],
               puzzles: [puzB],
               subgroups: [
                 {
-                  sharedTag: allTagsByName.get("group:b"),
+                  sharedTags: [allTagsByName.get("group:b")!],
                   puzzles: [puzC],
                   subgroups: [
                     {
-                      sharedTag: allTagsByName.get("group:c"),
+                      sharedTags: [allTagsByName.get("group:c")!],
                       puzzles: [puzD],
                       subgroups: [],
                     },
@@ -278,22 +254,22 @@ describe("puzzleGroupsByRelevance", function () {
       const groups = puzzleGroupsByRelevance([puzA, puzB, puzInner], allTags);
       assert.deepEqual(groups, [
         {
-          sharedTag: allTagsByName.get("group:a"),
+          sharedTags: [allTagsByName.get("group:a")!],
           puzzles: [puzA],
           subgroups: [
             {
-              sharedTag: allTagsByName.get("group:inner"),
+              sharedTags: [allTagsByName.get("group:inner")!],
               puzzles: [puzInner],
               subgroups: [],
             },
           ],
         },
         {
-          sharedTag: allTagsByName.get("group:b"),
+          sharedTags: [allTagsByName.get("group:b")!],
           puzzles: [puzB],
           subgroups: [
             {
-              sharedTag: allTagsByName.get("group:inner"),
+              sharedTags: [allTagsByName.get("group:inner")!],
               puzzles: [puzInner],
               subgroups: [],
             },
@@ -422,7 +398,7 @@ describe("puzzleGroupsByRelevance", function () {
       assert.deepEqual(groups, [
         {
           // Administrivia
-          sharedTag: allTagsByName.get("administrivia"),
+          sharedTags: [allTagsByName.get("administrivia")!],
           puzzles: [admPuzzle],
           subgroups: [],
         },
@@ -430,7 +406,7 @@ describe("puzzleGroupsByRelevance", function () {
           // Group with an unsolved puzzle with matching meta-for: that group, even
           // though there's another puzzle with matching meta-for: that group that
           // is solved (-2)
-          sharedTag: allTagsByName.get("group:partly-solved"),
+          sharedTags: [allTagsByName.get("group:partly-solved")!],
           puzzles: [
             unsolvedRelatedMeta,
             solvedRelatedMeta,
@@ -440,25 +416,25 @@ describe("puzzleGroupsByRelevance", function () {
         },
         {
           // Group with some other unsolved meta puzzle, but not the one that the group is for
-          sharedTag: allTagsByName.get("group:other-unsolved-meta"),
+          sharedTags: [allTagsByName.get("group:other-unsolved-meta")!],
           puzzles: [otherUnsolvedUnsolvedMeta, otherUnsolvedSolvedMeta],
           subgroups: [],
         },
         {
           // Group with no metas yet and at least one unsolved puzzle
-          sharedTag: allTagsByName.get("group:no-metas"),
+          sharedTags: [allTagsByName.get("group:no-metas")!],
           puzzles: [flatPuzzle1, flatPuzzle2],
           subgroups: [],
         },
         {
           // ungrouped puzzles
-          sharedTag: undefined,
+          sharedTags: [],
           puzzles: [ungrouped1, ungrouped2],
           subgroups: [],
         },
         {
           // Group with solved meta for the group, but at least one unsolved puzzle (2)
-          sharedTag: allTagsByName.get("group:metas-solved"),
+          sharedTags: [allTagsByName.get("group:metas-solved")!],
           puzzles: [
             metasSolvedMeta1,
             metasSolvedMeta2,
@@ -468,7 +444,7 @@ describe("puzzleGroupsByRelevance", function () {
         },
         {
           // group with only solved puzzles
-          sharedTag: allTagsByName.get("group:fully-solved"),
+          sharedTags: [allTagsByName.get("group:fully-solved")!],
           // Note: we preserve the given puzzle order from `allPuzzles` here.
           // Puzzle ordering within a group is deferred until rendering time, where
           // it will sort by puzzleInterestingness.  As a result, this round puzzle
@@ -478,10 +454,45 @@ describe("puzzleGroupsByRelevance", function () {
         },
         {
           // group with only solved puzzles, despite having no metapuzzle (also 3)
-          sharedTag: allTagsByName.get("group:flat-fully-solved"),
+          sharedTags: [allTagsByName.get("group:flat-fully-solved")!],
           puzzles: [flatFullySolved],
           subgroups: [],
         },
+      ]);
+    });
+
+    it("ranks a merged group by a meta for any of its tags", function () {
+      // group:z is created first so it would win a tie on age.
+      const puzZ = makePuzzle("Z", ["group:z"]);
+      const puzX = makePuzzle("X", ["group:x", "group:y"]);
+      const puzMeta = makePuzzle("Meta", ["group:x", "group:y", "meta-for:y"]);
+      const groups = puzzleGroupsByRelevance([puzZ, puzX, puzMeta], allTags);
+      const x = allTagsByName.get("group:x")!;
+      const y = allTagsByName.get("group:y")!;
+      assert.deepEqual(groups[0]!.sharedTags, [x, y]);
+      assert.deepEqual(
+        sortPuzzlesByRelevanceWithinPuzzleGroup(
+          [puzX, puzMeta],
+          [x, y],
+          allTagsById,
+          false,
+        ),
+        [puzMeta, puzX],
+      );
+    });
+
+    it("ranks a merged group containing administrivia as administrivia", function () {
+      const puzAdmin = makePuzzle("Admin", [
+        "administrivia",
+        "group:logistics",
+      ]);
+      // An unsolved meta for its own group ranks Regular above everything but
+      // administrivia.
+      const puzRegular = makePuzzle("Regular", ["group:r", "meta-for:r"]);
+      const groups = puzzleGroupsByRelevance([puzRegular, puzAdmin], allTags);
+      assert.deepEqual(groups[0]!.sharedTags, [
+        allTagsByName.get("administrivia")!,
+        allTagsByName.get("group:logistics")!,
       ]);
     });
   });

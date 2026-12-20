@@ -25,7 +25,7 @@ import Hunts from "../../lib/models/Hunts";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
 import Tags from "../../lib/models/Tags";
-import { userMayWritePuzzlesForHunt } from "../../lib/permission_stubs";
+import { userHasPermissionForAction } from "../../lib/permission_stubs";
 import puzzleActivityForHunt from "../../lib/publications/puzzleActivityForHunt";
 import puzzleInterestsForHunt from "../../lib/publications/puzzleInterestsForHunt";
 import puzzlesForPuzzleList from "../../lib/publications/puzzlesForPuzzleList";
@@ -97,10 +97,12 @@ const anyCollapsed = (
 const PuzzleListView = ({
   huntId,
   canUpdate,
+  canDestroy,
   showDeleted,
 }: {
   huntId: string;
   canUpdate: boolean;
+  canDestroy: boolean;
   // Global admins get a group of the hunt's deleted puzzles
   showDeleted: boolean;
 }) => {
@@ -286,6 +288,7 @@ const PuzzleListView = ({
         tags={allTags}
         canUpdate={canUpdate}
         addModalRef={addModalRef}
+        canDestroy={canDestroy}
         displayMode={displayMode}
         onDisplayModeChange={setDisplayMode}
         showSolved={showSolved}
@@ -360,6 +363,7 @@ const PuzzleListView = ({
               bookmarked={bookmarked}
               allTags={allTags}
               canUpdate={canUpdate}
+              canDestroy={canDestroy}
               addPuzzleCallback={addPuzzleCallback}
               showViewers={viewersShown}
               viewers={viewersByPuzzle}
@@ -385,10 +389,12 @@ const PuzzleListPage = () => {
 
   // Assertion is safe because hunt is already subscribed and checked by HuntApp
   const hunt = useTracker(() => Hunts.findOne(huntId)!, [huntId]);
-  const { canUpdate, admin } = useTracker(() => {
+  const { canUpdate, canDestroy, admin } = useTracker(() => {
+    const user = Meteor.user();
     return {
-      canUpdate: userMayWritePuzzlesForHunt(Meteor.user(), hunt),
-      admin: isAdmin(Meteor.user()),
+      canUpdate: userHasPermissionForAction(user, hunt, "editPuzzles"),
+      canDestroy: userHasPermissionForAction(user, hunt, "deletePuzzles"),
+      admin: isAdmin(user),
     };
   }, [hunt]);
 
@@ -415,6 +421,7 @@ const PuzzleListPage = () => {
         <PuzzleListView
           huntId={huntId}
           canUpdate={canUpdate}
+          canDestroy={canDestroy}
           showDeleted={admin}
         />
       </HuntHasWhiteboardContext>

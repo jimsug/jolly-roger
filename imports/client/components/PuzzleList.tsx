@@ -10,6 +10,7 @@ const PuzzleList = React.memo(
     bookmarked,
     allTags,
     canUpdate,
+    canDestroy,
     suppressTags,
     showViewers,
     viewers,
@@ -20,6 +21,7 @@ const PuzzleList = React.memo(
     // All tags for this hunt, including those not used by any puzzles
     allTags: TagType[];
     canUpdate: boolean;
+    canDestroy: boolean;
     suppressTags?: string[];
     // Whether to show who is on each puzzle, and who that is (by puzzle id)
     showViewers?: boolean;
@@ -38,6 +40,7 @@ const PuzzleList = React.memo(
               bookmarked={bookmarked.has(puzzle._id)}
               allTags={allTags}
               canUpdate={canUpdate}
+              canDestroy={canDestroy}
               suppressTags={suppressTags}
               showViewers={showViewers}
               viewers={viewers?.[puzzle._id]}

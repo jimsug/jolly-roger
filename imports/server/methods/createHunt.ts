@@ -5,7 +5,7 @@ import { DEFAULT_HUNT_TAGS, parseInitialTags } from "../../lib/defaultHuntTags";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Settings from "../../lib/models/Settings";
-import { addUserToRole, checkAdmin } from "../../lib/permission_stubs";
+import { addUserToRoles, checkAdmin } from "../../lib/permission_stubs";
 import createHunt from "../../methods/createHunt";
 import addUsersToDiscordRole from "../addUsersToDiscordRole";
 import { addServiceAccountToHunts } from "../boardServiceAccount";
@@ -32,7 +32,12 @@ defineMethod(createHunt, {
     Logger.info("Creating a new hunt", { ...hunt, initialTags });
 
     const huntId = await Hunts.insertAsync(hunt);
-    await addUserToRole(this.userId, huntId, "operator");
+    // Make the creator a member
+    await MeteorUsers.updateAsync(this.userId, {
+      $addToSet: { hunts: huntId },
+    });
+    // Make the creator hunt_owner/operator
+    await addUserToRoles(this.userId, huntId, ["hunt_owner", "operator"]);
     // The board service's account is in every hunt, so its feed of the
     // hunt's puzzles works from the hunt's first board
     const boardService = await Settings.findOneAsync({ name: "board.service" });

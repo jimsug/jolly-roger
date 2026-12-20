@@ -25,8 +25,7 @@ const TEST_MS = 3 * 60 * 1000;
 const MAX_WAITING = 3;
 
 type LineBody =
-  | (TestOutcome & { ms?: number })
-  | { skipped: "not-you" | "busy" };
+  (TestOutcome & { ms?: number }) | { skipped: "not-you" | "busy" };
 type Line = { id: number } & LineBody;
 
 type Phase = "intro" | "loading" | "listening" | "stopped" | "error";

@@ -93,7 +93,6 @@ if (Meteor.isClient) {
   const huntFields: EditableHuntType = {
     name: "Board Hunt",
     mailingLists: [],
-    openSignups: false,
     hasGuessQueue: true,
     defaultRoles: [],
     allowUnlockablePuzzles: false,

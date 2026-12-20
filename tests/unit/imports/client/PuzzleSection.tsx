@@ -24,6 +24,7 @@ const makeTag = (id: string, name: string): TagType => ({
 
 const outerTag = makeTag("outerTag", "group:outer");
 const tag = makeTag("groupTag", "group:events");
+const twinTag = makeTag("twinTag", "group:events-twin");
 
 const puzzle = (id: string, answers: string[]): PuzzleType => ({
   _id: id,
@@ -50,7 +51,7 @@ const tagSection = (
 ): PuzzleListSection => ({
   kind: "tag",
   key: tag._id,
-  tag,
+  tags: [tag],
   progress,
   puzzles,
   subsections: [],
@@ -82,6 +83,7 @@ const renderSection = (
           bookmarked={new Set()}
           allTags={[outerTag, tag]}
           canUpdate={false}
+          canDestroy={false}
           addPuzzleCallback={addPuzzleCallback}
         />
       </MemoryRouter>
@@ -137,6 +139,32 @@ describe("PuzzleSection", function () {
     assert.deepEqual(added, [[outerTag._id, tag._id]]);
     // The button sits in the header, but doesn't also collapse the group
     assert.deepEqual(toggled, []);
+  });
+
+  it("shows every tag of a merged group, with one count and one add button", function () {
+    const added: string[][] = [];
+    const puzzles = [puzzle("one", []), puzzle("two", ["B"])];
+    renderSection(
+      {
+        kind: "tag",
+        key: tag._id,
+        tags: [tag, twinTag],
+        progress: progressOf(puzzles),
+        puzzles,
+        subsections: [],
+        suppressedTagIds: [tag._id, twinTag._id],
+      },
+      { addPuzzleCallback: (tagIds) => added.push(tagIds) },
+    );
+    assert.deepEqual(
+      [...document.querySelectorAll<HTMLElement>("[data-tag-name]")].map(
+        (el) => el.dataset.tagName,
+      ),
+      ["group:events", "group:events-twin"],
+    );
+    assert.lengthOf(screen.getAllByText("1 of 2 puzzles unsolved"), 1);
+    fireEvent.click(screen.getByRole("button", { name: /Add puzzle here/ }));
+    assert.deepEqual(added, [[tag._id, twinTag._id]]);
   });
 
   it("offers no add button without somewhere to send it", function () {

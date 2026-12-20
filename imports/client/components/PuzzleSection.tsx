@@ -69,6 +69,7 @@ const PuzzleSection = ({
   bookmarked,
   allTags,
   canUpdate,
+  canDestroy,
   addPuzzleCallback,
   showViewers,
   viewers,
@@ -78,6 +79,7 @@ const PuzzleSection = ({
   bookmarked: Set<string>;
   allTags: TagType[];
   canUpdate: boolean;
+  canDestroy: boolean;
   // If present, a tag section's header offers to add a puzzle pre-tagged
   // with its tag and those of any enclosing sections.
   addPuzzleCallback?: (tagIds: string[]) => void;
@@ -101,6 +103,7 @@ const PuzzleSection = ({
         bookmarked={bookmarked}
         allTags={allTags}
         canUpdate={canUpdate}
+        canDestroy={canDestroy}
         suppressTags={section.suppressedTagIds}
         showViewers={showViewers}
         viewers={viewers}
@@ -113,6 +116,7 @@ const PuzzleSection = ({
           bookmarked={bookmarked}
           allTags={allTags}
           canUpdate={canUpdate}
+          canDestroy={canDestroy}
           addPuzzleCallback={addPuzzleCallback}
           showViewers={showViewers}
           viewers={viewers}
@@ -128,17 +132,22 @@ const PuzzleSection = ({
   return (
     <PuzzleGroupDiv>
       <PuzzleGroupHeader
-        data-group-name={section.kind === "tag" ? section.tag.name : undefined}
+        data-group-name={
+          section.kind === "tag" ? section.tags[0].name : undefined
+        }
         onClick={() => collapse.toggle(section.key)}
       >
         <FontAwesomeIcon icon={collapsed ? faCaretRight : faCaretDown} />
         {section.kind === "tag" && (
           <>
-            <Tag
-              tag={section.tag}
-              linkToSearch={false}
-              popoverRelated={false}
-            />
+            {section.tags.map((tag) => (
+              <Tag
+                key={tag._id}
+                tag={tag}
+                linkToSearch={false}
+                popoverRelated={false}
+              />
+            ))}
             {section.progress.unsolved + section.progress.solved > 0 && (
               <UnsolvedCountBadge bg="secondary">
                 {t(
@@ -176,7 +185,7 @@ const PuzzleSection = ({
         {section.kind === "deleted" && (
           <MutedSectionLabel>
             {t(
-              "puzzleList.deletedPuzzlesGroup",
+              "puzzleList.deletedPuzzlesGroup.admin",
               "Deleted puzzles (admin only)",
             )}
           </MutedSectionLabel>
