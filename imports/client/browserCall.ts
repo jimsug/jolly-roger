@@ -69,8 +69,7 @@ export interface BrowserCallTransport {
 // What a tab shows: the call this browser is in, and whether this tab is the
 // one holding it. Undefined while the browser is in no call.
 export type BrowserCallView =
-  | { state: BrowserCallState; isOwner: boolean }
-  | undefined;
+  { state: BrowserCallState; isOwner: boolean } | undefined;
 
 const channelName = () =>
   `jolly-roger-call:${typeof window === "undefined" ? "" : window.location.origin}`;

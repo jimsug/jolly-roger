@@ -18,7 +18,7 @@ import Flags from "../../Flags";
 import Documents from "../../lib/models/Documents";
 import Hunts from "../../lib/models/Hunts";
 import Settings from "../../lib/models/Settings";
-import { userMayWritePuzzlesForHunt } from "../../lib/permission_stubs";
+import { userHasPermissionForAction } from "../../lib/permission_stubs";
 import boardForHunt from "../../lib/publications/boardForHunt";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import { mediaBreakpointDown } from "./styling/responsive";
@@ -150,7 +150,7 @@ const HuntNav = () => {
   const hunt = useTracker(() => Hunts.findOne(huntId)!, [huntId]);
   const { canUpdate } = useTracker(() => {
     return {
-      canUpdate: userMayWritePuzzlesForHunt(Meteor.user(), hunt),
+      canUpdate: userHasPermissionForAction(Meteor.user(), hunt, "editPuzzles"),
     };
   }, [hunt]);
   const { t } = useTranslation();

@@ -87,6 +87,7 @@ class UserPuzzleHistoryAggregator {
   private closed = false;
 
   // Set by get() as soon as the aggregator is registered
+  // oxlint-disable-next-line no-unused-private-class-members -- get() uses it
   private ready: Promise<void> | undefined;
 
   private constructor(
@@ -121,6 +122,7 @@ class UserPuzzleHistoryAggregator {
     }
   }
 
+  // oxlint-disable-next-line no-unused-private-class-members -- get() uses it
   private async initialize() {
     const huntFilter = { $in: this.hunts };
     const sources: ActivitySource[] = [

@@ -257,7 +257,6 @@ describe("configureBoardService", function () {
     const huntFields: EditableHuntType = {
       name: "Another hunt",
       mailingLists: [],
-      openSignups: false,
       hasGuessQueue: true,
       defaultRoles: [],
       allowUnlockablePuzzles: false,

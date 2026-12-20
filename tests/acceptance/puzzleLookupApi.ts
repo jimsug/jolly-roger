@@ -1,6 +1,7 @@
 import { promisify } from "node:util";
 import { Meteor } from "meteor/meteor";
 import { assert } from "chai";
+import z from "zod";
 import APIKeys from "../../imports/lib/models/APIKeys";
 import type { EditableHuntType } from "../../imports/lib/models/Hunts";
 import apiKeysForSelf from "../../imports/lib/publications/apiKeysForSelf";
@@ -10,8 +11,35 @@ import createHunt from "../../imports/methods/createHunt";
 import createPuzzle from "../../imports/methods/createPuzzle";
 import destroyPuzzle from "../../imports/methods/destroyPuzzle";
 import provisionFirstUser from "../../imports/methods/provisionFirstUser";
+import TypedMethod from "../../imports/methods/TypedMethod";
 import resetDatabase from "../lib/resetDatabase";
 import { USER_EMAIL, USER_PASSWORD } from "./lib";
+
+// Creating a hunt makes its creator a member (and hunt owner), so the test
+// leaves a hunt to have one that's off limits
+const leaveHunt = new TypedMethod(
+  "test.methods.puzzleLookupApi.leaveHunt",
+  z.tuple([z.strictObject({ huntId: z.string() })]),
+  z.void(),
+);
+
+if (Meteor.isServer) {
+  const defineMethod: typeof import("../../imports/server/methods/defineMethod").default =
+    require("../../imports/server/methods/defineMethod").default;
+  const MeteorUsers: typeof import("../../imports/lib/models/MeteorUsers").default =
+    require("../../imports/lib/models/MeteorUsers").default;
+
+  defineMethod(leaveHunt, {
+    async run({ huntId }) {
+      if (!Meteor.isAppTest) {
+        throw new Meteor.Error(500, "This code must not run in production");
+      }
+      await MeteorUsers.updateAsync(this.userId!, {
+        $pull: { hunts: huntId },
+      });
+    },
+  });
+}
 
 if (Meteor.isClient) {
   const typedSubscribe = require("../../imports/client/typedSubscribe")
@@ -20,7 +48,6 @@ if (Meteor.isClient) {
   const huntFields: EditableHuntType = {
     name: "Test Hunt",
     mailingLists: [],
-    openSignups: false,
     hasGuessQueue: true,
     defaultRoles: [],
     allowUnlockablePuzzles: false,
@@ -79,7 +106,6 @@ if (Meteor.isClient) {
 
       huntId = await createHunt.callPromise({ ...huntFields, initialTags: [] });
       await addHuntUser.callPromise({ huntId, email: USER_EMAIL });
-      // Creating a hunt doesn't join it, so this one's off limits
       otherHuntId = await createHunt.callPromise({
         ...huntFields,
         name: "Someone Else's Hunt",
@@ -102,6 +128,9 @@ if (Meteor.isClient) {
         puzzleId: deletedPuzzleId,
         copySheetsToReplacement: false,
       });
+
+      // Off limits from here on
+      await leaveHunt.callPromise({ huntId: otherHuntId });
 
       const keyId = await createAPIKey.callPromise();
       const sub = await typedSubscribe.async(apiKeysForSelf);

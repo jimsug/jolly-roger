@@ -1,4 +1,4 @@
-import { indexedById } from "./listUtils";
+import { groupedBy, indexedById } from "./listUtils";
 import type { PuzzleType } from "./models/Puzzles";
 import type { TagType } from "./models/Tags";
 import { computeSolvedness } from "./solvedness";
@@ -16,7 +16,8 @@ import {
 } from "./tagNames";
 
 interface PuzzleGroup {
-  sharedTag?: TagType;
+  // Oldest first. Empty for the ungrouped group.
+  sharedTags: TagType[];
   puzzles: PuzzleType[];
   subgroups: PuzzleGroup[];
 }
@@ -24,7 +25,7 @@ interface PuzzleGroup {
 // Used with interior mutability for preparing `PuzzleGroup`s suitable for
 // returning to users.
 interface InternalPuzzleGroup {
-  sharedTag?: TagType;
+  sharedTags: TagType[];
   puzzles: PuzzleType[];
   subgroups: InternalPuzzleGroup[];
   puzzleIdCache: Set<string>;
@@ -39,16 +40,15 @@ const ONSITE_ONLY_TAGS = new Set(["where:campus", "where:mit"]);
 function puzzleInterestingness(
   puzzle: PuzzleType,
   indexedTags: Map<string, TagType>,
-  group: string | undefined,
+  groupNames: string[],
   isOffsite: boolean,
   synonyms: readonly TagSynonymRule[] = TAG_SYNONYMS,
 ): number {
-  // If the shared tag for this group is group:<something>, then group will equal '<something>', and
-  // we wish to sort a puzzle named 'meta-for:<something>' at the top.
-  let desiredTagName: string | undefined;
-  if (group) {
-    desiredTagName = `${META_FOR_TAG_PREFIX}${group}`;
-  }
+  // If a shared tag for this group is group:<something>, then groupNames includes '<something>',
+  // and we wish to sort a puzzle tagged 'meta-for:<something>' at the top.
+  const desiredTagNames = new Set(
+    groupNames.map((name) => `${META_FOR_TAG_PREFIX}${name}`),
+  );
   let isAdministrivia = false;
   let isGroup = false;
   let minScore = 0;
@@ -87,7 +87,7 @@ function puzzleInterestingness(
         // First comes any administrivia
         minScore = Math.min(-4, minScore);
         isAdministrivia = true;
-      } else if (desiredTagName && tag.name === desiredTagName) {
+      } else if (desiredTagNames.has(tag.name)) {
         // Matching meta gets sorted top.
         minScore = Math.min(-3, minScore);
       } else if (isMetametaTag(tag.name, synonyms)) {
@@ -109,7 +109,7 @@ function puzzleInterestingness(
 
 function interestingnessOfGroup(
   puzzles: PuzzleType[],
-  sharedTag: TagType | undefined,
+  sharedTags: TagType[],
   indexedTags: Map<string, TagType>,
   synonyms: readonly TagSynonymRule[],
 ) {
@@ -124,18 +124,23 @@ function interestingnessOfGroup(
   //  3 Groups with no unsolved puzzles
 
   // ungrouped puzzles go after groups, esp. after groups with a known unsolved meta.
-  // Guarantees that if ia === ib, then sharedTag exists.
-  if (!sharedTag) return 1;
+  // Guarantees that if ia === ib, then sharedTags is non-empty.
+  if (sharedTags.length === 0) return 1;
 
-  if (tagKind(sharedTag.name, synonyms) === "administrivia") {
+  if (
+    sharedTags.some((tag) => tagKind(tag.name, synonyms) === "administrivia")
+  ) {
     return -3;
   }
 
-  // Look for a puzzle with meta-for:(this group's shared tag)
-  let metaForTag: string | undefined;
-  if (isGroupTag(sharedTag.name, synonyms)) {
-    metaForTag = `${META_FOR_TAG_PREFIX}${tagPrefixValue(sharedTag.name, synonyms)}`;
-  }
+  // Look for a puzzle with meta-for:(any of this group's shared tags)
+  const metaForTags = new Set(
+    sharedTags
+      .filter((tag) => isGroupTag(tag.name, synonyms))
+      .map(
+        (tag) => `${META_FOR_TAG_PREFIX}${tagPrefixValue(tag.name, synonyms)}`,
+      ),
+  );
 
   let hasSolvedMetaForSharedGroup = false;
   let hasUnsolvedMetaForSharedGroup = false;
@@ -153,7 +158,7 @@ function interestingnessOfGroup(
         // tag may be undefined if we get tag IDs before the new Tag arrives from the server;
         // ignore such tags for sorting purposes
 
-        if (metaForTag && tag.name === metaForTag) {
+        if (metaForTags.has(tag.name)) {
           // This puzzle is meta-for: the group.
           if (solvedness === "solved") {
             hasSolvedMetaForSharedGroup = true;
@@ -181,7 +186,9 @@ function compareGroups(a: InternalPuzzleGroup, b: InternalPuzzleGroup): number {
   if (ia !== ib) return ia - ib;
   // Within an interestingness class, sort tags by creation date, which should
   // roughly match hunt order.
-  return a.sharedTag!.createdAt.getTime() - b.sharedTag!.createdAt.getTime();
+  return (
+    a.sharedTags[0]!.createdAt.getTime() - b.sharedTags[0]!.createdAt.getTime()
+  );
 }
 
 function sortGroups(groups: InternalPuzzleGroup[]) {
@@ -230,7 +237,7 @@ function dedupedGroup(g: InternalPuzzleGroup): PuzzleGroup {
   });
 
   return {
-    sharedTag: g.sharedTag,
+    sharedTags: g.sharedTags,
     puzzles: dedupedPuzzles,
     subgroups: dedupedSubgroups,
   };
@@ -273,25 +280,38 @@ function puzzleGroupsByRelevance(
     }
   });
 
+  // Tags that cover exactly the same puzzles form a single group.
+  const tagIdsByMembership = groupedBy([...groupsMap.keys()], (tagId) =>
+    groupsMap
+      .get(tagId)!
+      .map((p) => p._id)
+      .toSorted()
+      .join(","),
+  );
+
   // Collect groups into a list.
-  const groups: InternalPuzzleGroup[] = [...groupsMap.keys()].map((key) => {
-    const puzzles = groupsMap.get(key)!;
-    const sharedTag = tagsByIndex.get(key);
-    const puzzleIdCache = new Set(puzzles.map((p) => p._id));
-    const interestingness = interestingnessOfGroup(
-      puzzles,
-      sharedTag,
-      tagsByIndex,
-      synonyms,
-    );
-    return {
-      sharedTag,
-      puzzles,
-      subgroups: [],
-      puzzleIdCache,
-      interestingness,
-    };
-  });
+  const groups: InternalPuzzleGroup[] = [...tagIdsByMembership.values()].map(
+    (tagIds) => {
+      const puzzles = groupsMap.get(tagIds[0]!)!;
+      const sharedTags = tagIds
+        .map((tagId) => tagsByIndex.get(tagId)!)
+        .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+      const puzzleIdCache = new Set(puzzles.map((p) => p._id));
+      const interestingness = interestingnessOfGroup(
+        puzzles,
+        sharedTags,
+        tagsByIndex,
+        synonyms,
+      );
+      return {
+        sharedTags,
+        puzzles,
+        subgroups: [],
+        puzzleIdCache,
+        interestingness,
+      };
+    },
+  );
 
   // For each group, from smallest to largest (by puzzle count), try to find
   // groups which contain it entirely and at least one other puzzle.  Nest
@@ -314,9 +334,7 @@ function puzzleGroupsByRelevance(
     const parentCandidates: number[] = [];
 
     // Collect parent candidate indices.  We only need to consider groups for
-    // which the current group is a strict subgroup, since if two groups
-    // contain exactly the same set of puzzles, it's not clear which should
-    // contain the other, so we'll present both at the same level.
+    // which the current group is a strict subgroup.
     for (let j = i + 1; j < groups.length; j++) {
       if (isStrictSubgroup(currentGroup, groups[j]!)) {
         parentCandidates.push(j);
@@ -342,10 +360,7 @@ function puzzleGroupsByRelevance(
         parentGroup.subgroups = parentGroup.subgroups.filter(
           (parentSubgroup) => {
             return currentGroup.subgroups.every((childSubgroup) => {
-              // sharedTag is guaranteed to be set in each group
-              return (
-                parentSubgroup.sharedTag!._id !== childSubgroup.sharedTag!._id
-              );
+              return parentSubgroup !== childSubgroup;
             });
           },
         );
@@ -366,11 +381,12 @@ function puzzleGroupsByRelevance(
     const ungroupedPuzzleIdCache = new Set(ungroupedPuzzles.map((p) => p._id));
     const interestingness = interestingnessOfGroup(
       ungroupedPuzzles,
-      undefined,
+      [],
       tagsByIndex,
       synonyms,
     );
     groups.push({
+      sharedTags: [],
       puzzles: ungroupedPuzzles,
       subgroups: [],
       puzzleIdCache: ungroupedPuzzleIdCache,
@@ -389,28 +405,27 @@ function puzzleGroupsByRelevance(
 
 function sortPuzzlesByRelevanceWithinPuzzleGroup(
   puzzles: PuzzleType[],
-  sharedTag: TagType | undefined,
+  sharedTags: TagType[],
   indexedTags: Map<string, TagType>,
   isOffsite: boolean,
   synonyms: readonly TagSynonymRule[] = TAG_SYNONYMS,
 ) {
-  let group: string;
-  if (sharedTag && isGroupTag(sharedTag.name, synonyms)) {
-    group = sharedTag.name.slice(GROUP_TAG_PREFIX.length);
-  }
+  const groupNames = sharedTags
+    .filter((tag) => isGroupTag(tag.name, synonyms))
+    .map((tag) => tag.name.slice(GROUP_TAG_PREFIX.length));
   const sortedPuzzles = puzzles.slice(0);
   sortedPuzzles.sort((a, b) => {
     const ia = puzzleInterestingness(
       a,
       indexedTags,
-      group,
+      groupNames,
       isOffsite,
       synonyms,
     );
     const ib = puzzleInterestingness(
       b,
       indexedTags,
-      group,
+      groupNames,
       isOffsite,
       synonyms,
     );

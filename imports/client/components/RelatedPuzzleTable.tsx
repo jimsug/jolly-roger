@@ -29,7 +29,7 @@ const RelatedPuzzleTable = React.memo(
     const tagIndex = indexedById(allTags);
     const sortedPuzzles = sortPuzzlesByRelevanceWithinPuzzleGroup(
       relatedPuzzles,
-      sharedTag,
+      sharedTag ? [sharedTag] : [],
       tagIndex,
       isOffsite,
       tagSynonyms,

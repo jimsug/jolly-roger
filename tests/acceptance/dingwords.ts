@@ -116,7 +116,6 @@ if (Meteor.isClient) {
   const huntFields: EditableHuntType = {
     name: "Dingword hunt",
     mailingLists: [],
-    openSignups: false,
     hasGuessQueue: true,
     defaultRoles: [],
     allowUnlockablePuzzles: false,
@@ -773,7 +772,7 @@ if (Meteor.isClient) {
             state: "correct",
             correctAnswer: "other",
           }),
-          /permitted/,
+          /requires "operator" privilege/,
         );
         assert.equal((await Guesses.findOneAsync(guessId))?.state, "pending");
         assert.deepEqual((await Puzzles.findOneAsync(puzzleId))?.answers, []);

@@ -1,8 +1,11 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { Accounts } from "meteor/accounts-base";
 import { Random } from "meteor/random";
 import { assert } from "chai";
+import sinon from "sinon";
 import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
 import Peers from "../../../../imports/lib/models/mediasoup/Peers";
+import { PRESENCE_BATCH_MS } from "../../../../imports/server/BatchedPublisher";
 import Subscribers from "../../../../imports/server/models/Subscribers";
 import serverId from "../../../../imports/server/serverId";
 import { sideAcrossTabs } from "../../../../imports/server/subscribers";
@@ -54,6 +57,7 @@ describe("subscriber presence", function () {
 
   let subs: StubSubscription[] = [];
   this.afterEach(async function () {
+    sinon.restore();
     subs.forEach((sub) => sub.stop());
     subs = [];
     await Subscribers.removeAsync({});
@@ -65,6 +69,10 @@ describe("subscriber presence", function () {
     subs.push(sub);
     return sub;
   };
+
+  // Changes after the first snapshot go out batched, so allow a few batches
+  // for one to land
+  const liveChangeTimeout = PRESENCE_BATCH_MS * 5;
 
   describe("subscribers.inc", function () {
     it("only records a puzzle topic that names a puzzle", async function () {
@@ -95,6 +103,36 @@ describe("subscriber presence", function () {
       assert.sameMembers(
         (await Subscribers.find({}).fetchAsync()).map((s) => s.name),
         [topic, "operators"],
+      );
+    });
+  });
+
+  describe("subscribers.counts", function () {
+    it("sends the first counts at once and a burst of arrivals as one change", async function () {
+      await addSubscriber(memberId, true);
+      const sub = stub(memberId);
+      const changed = sinon.spy(sub, "changed");
+      await publishHandler("subscribers.counts").call(sub, { hunt: huntId });
+      const counts = sub.published("subscribers.counts");
+      assert.equal(
+        counts.get(topic)?.value,
+        1,
+        "The first snapshot isn't held back",
+      );
+
+      // Three more people open the puzzle at once
+      await withWriteFence(async () => {
+        for (let i = 0; i < 3; i++) {
+          await addSubscriber(Random.id(), true);
+        }
+      });
+      await waitForAssertion(() => {
+        assert.equal(counts.get(topic)?.value, 4);
+      }, liveChangeTimeout);
+      assert.equal(
+        changed.callCount,
+        1,
+        "One change for the burst, not one per arrival",
       );
     });
   });
@@ -135,7 +173,7 @@ describe("subscriber presence", function () {
       });
       await waitForAssertion(() => {
         assert.isFalse(published.get(`${topic}:${memberId}`)!.visible);
-      });
+      }, liveChangeTimeout);
       assert.deepEqual(
         published.get(`${topic}:${memberId}`)!.updatedAt,
         (await Subscribers.findOneAsync(hiddenId))!.updatedAt,
@@ -147,7 +185,7 @@ describe("subscriber presence", function () {
       });
       await waitForAssertion(() => {
         assert.isFalse(published.has(`${topic}:${memberId}`));
-      });
+      }, liveChangeTimeout);
     });
   });
 
@@ -197,6 +235,34 @@ describe("subscriber presence", function () {
         [...sub.published("subscribers").keys()],
         [`${topic}:${memberId}`],
       );
+    });
+
+    it("sends nothing for someone who comes and goes within a batch", async function () {
+      const sub = stub(memberId);
+      const added = sinon.spy(sub, "added");
+      const removed = sinon.spy(sub, "removed");
+      await publishHandler("subscribers.fetchAll").call(sub, huntId);
+
+      await withWriteFence(async () => {
+        const id = await addSubscriber(outsiderId, true);
+        await Subscribers.removeAsync(id);
+      });
+      await sleep(PRESENCE_BATCH_MS * 1.5);
+      assert.equal(added.callCount, 0);
+      assert.equal(removed.callCount, 0);
+    });
+
+    it("drops what it was holding when the subscription stops", async function () {
+      const sub = stub(memberId);
+      const added = sinon.spy(sub, "added");
+      await publishHandler("subscribers.fetchAll").call(sub, huntId);
+
+      await withWriteFence(async () => {
+        await addSubscriber(outsiderId, true);
+      });
+      sub.stop();
+      await sleep(PRESENCE_BATCH_MS * 1.5);
+      assert.equal(added.callCount, 0);
     });
 
     it("publishes nothing to non-members or anonymous subscribers", async function () {

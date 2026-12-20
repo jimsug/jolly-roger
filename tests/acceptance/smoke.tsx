@@ -15,7 +15,6 @@ import FixtureHunt from "../../imports/FixtureHunt";
 import Logger from "../../imports/Logger";
 import addHuntUser from "../../imports/methods/addHuntUser";
 import createFixtureHunt from "../../imports/methods/createFixtureHunt";
-import promoteOperator from "../../imports/methods/promoteOperator";
 import provisionFirstUser from "../../imports/methods/provisionFirstUser";
 import resetDatabase from "../lib/resetDatabase";
 import { stabilize, USER_EMAIL, USER_PASSWORD } from "./lib";
@@ -82,10 +81,6 @@ if (Meteor.isClient) {
       await promisify(Meteor.loginWithPassword)(USER_EMAIL, USER_PASSWORD);
       await createFixtureHunt.callPromise();
       await addHuntUser.callPromise({ huntId: fixtureHunt, email: USER_EMAIL });
-      await promoteOperator.callPromise({
-        targetUserId: Meteor.userId()!,
-        huntId: fixtureHunt,
-      });
     });
 
     afterEach(function () {

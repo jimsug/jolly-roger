@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
 import styled from "styled-components";
 import Hunts from "../../lib/models/Hunts";
-import { userMayAddUsersToHunt } from "../../lib/permission_stubs";
+import { userHasPermissionForAction } from "../../lib/permission_stubs";
 import addHuntUser from "../../methods/addHuntUser";
 import bulkAddHuntUsers from "../../methods/bulkAddHuntUsers";
 import { useBreadcrumb } from "../hooks/breadcrumb";
@@ -42,10 +42,15 @@ const UserInvitePage = () => {
     undefined,
   );
 
-  // Single and bulk invites follow the same policy, so one check gates both
-  // forms (the page is reachable by URL even when the Invite button is hidden)
-  const canInvite = useTracker(() => {
-    return userMayAddUsersToHunt(Meteor.user(), Hunts.findOne(huntId));
+  // Single and bulk invites each have their own permission. The page is
+  // reachable by URL even when the Invite button is hidden.
+  const { canDirectInvite, canBulkInvite } = useTracker(() => {
+    const user = Meteor.user();
+    const hunt = Hunts.findOne(huntId);
+    return {
+      canDirectInvite: userHasPermissionForAction(user, hunt, "inviteUsers"),
+      canBulkInvite: userHasPermissionForAction(user, hunt, "bulkInviteUsers"),
+    };
   }, [huntId]);
 
   const onEmailChanged: NonNullable<FormControlProps["onChange"]> = useCallback(
@@ -123,7 +128,7 @@ const UserInvitePage = () => {
   }, [canSeeInvitees, inviteesLoading, invitees, t]);
 
   const bulkInvite = useMemo(() => {
-    return canInvite ? (
+    return canBulkInvite ? (
       <div>
         <h2>{t("invite.bulkInvite", "Bulk invite")}</h2>
 
@@ -156,7 +161,7 @@ const UserInvitePage = () => {
     ) : undefined;
   }, [
     idPrefix,
-    canInvite,
+    canBulkInvite,
     submitting,
     bulkEmails,
     bulkError,
@@ -179,45 +184,47 @@ const UserInvitePage = () => {
 
       <Row>
         <Col md={8}>
-          {canInvite ? (
+          {canDirectInvite || canBulkInvite ? (
             <>
-              {error ? (
+              {canDirectInvite && error ? (
                 <Alert variant="danger">
                   <p>{error.reason}</p>
                 </Alert>
               ) : undefined}
 
-              <form onSubmit={onSubmit} className="form-horizontal">
-                <FormGroup
-                  as={Row}
-                  className="mb-3"
-                  controlId={`${idPrefix}-email`}
-                >
-                  <FormLabel column md={3}>
-                    {t("common.email", "Email address")}
-                  </FormLabel>
-                  <Col md={9}>
-                    <FormControl
-                      type="email"
-                      value={email}
-                      onChange={onEmailChanged}
-                      disabled={submitting}
-                    />
-                  </Col>
-                </FormGroup>
+              {canDirectInvite && (
+                <form onSubmit={onSubmit} className="form-horizontal">
+                  <FormGroup
+                    as={Row}
+                    className="mb-3"
+                    controlId={`${idPrefix}-email`}
+                  >
+                    <FormLabel column md={3}>
+                      {t("common.email", "Email address")}
+                    </FormLabel>
+                    <Col md={9}>
+                      <FormControl
+                        type="email"
+                        value={email}
+                        onChange={onEmailChanged}
+                        disabled={submitting}
+                      />
+                    </Col>
+                  </FormGroup>
 
-                <FormGroup className="mb-3">
-                  <Col md={{ offset: 3, span: 9 }}>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      disabled={submitting}
-                    >
-                      {t("invite.sendInvite", "Send invite")}
-                    </Button>
-                  </Col>
-                </FormGroup>
-              </form>
+                  <FormGroup className="mb-3">
+                    <Col md={{ offset: 3, span: 9 }}>
+                      <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={submitting}
+                      >
+                        {t("invite.sendInvite", "Send invite")}
+                      </Button>
+                    </Col>
+                  </FormGroup>
+                </form>
+              )}
 
               {bulkInvite}
             </>
@@ -225,7 +232,7 @@ const UserInvitePage = () => {
             <Alert variant="warning">
               {t(
                 "invite.notAllowed",
-                "Only admins can invite people to this hunt, unless the hunt has open invites enabled.",
+                "You can't invite people to this hunt. Ask a hunt owner or an admin.",
               )}
             </Alert>
           )}

@@ -70,12 +70,7 @@ export const TAG_SYNONYMS: readonly TagSynonymRule[] = [
 ];
 
 export type TagSynonymProblem =
-  | "empty"
-  | "structural"
-  | "prefixColon"
-  | "self"
-  | "chain"
-  | "duplicate";
+  "empty" | "structural" | "prefixColon" | "self" | "chain" | "duplicate";
 
 // Rules as an admin types them, with each name normalised as tag names are.
 export function cleanTagSynonymRules(

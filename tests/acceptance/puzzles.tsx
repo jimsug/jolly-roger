@@ -22,9 +22,9 @@ import addHuntUser from "../../imports/methods/addHuntUser";
 import createHunt from "../../imports/methods/createHunt";
 import createPuzzle from "../../imports/methods/createPuzzle";
 import destroyPuzzle from "../../imports/methods/destroyPuzzle";
-import promoteOperator from "../../imports/methods/promoteOperator";
 import provisionFirstUser from "../../imports/methods/provisionFirstUser";
 import registerPuzzleInterest from "../../imports/methods/registerPuzzleInterest";
+import setHuntRole from "../../imports/methods/setHuntRole";
 import unlockPuzzle from "../../imports/methods/unlockPuzzle";
 import updatePuzzle from "../../imports/methods/updatePuzzle";
 import withdrawPuzzleInterest from "../../imports/methods/withdrawPuzzleInterest";
@@ -41,7 +41,6 @@ if (Meteor.isClient) {
   const huntFields: EditableHuntType = {
     name: "Test Hunt",
     mailingLists: [],
-    openSignups: false,
     hasGuessQueue: true,
     defaultRoles: [],
     allowUnlockablePuzzles: true,
@@ -375,7 +374,11 @@ if (Meteor.isClient) {
           displayName: "Operator",
         });
         await addHuntUser.callPromise({ huntId, email: HUNTER_EMAIL });
-        await promoteOperator.callPromise({ targetUserId: operatorId, huntId });
+        await setHuntRole.callPromise({
+          targetUserId: operatorId,
+          huntId,
+          role: "operator",
+        });
 
         const renderList = async () => {
           render(

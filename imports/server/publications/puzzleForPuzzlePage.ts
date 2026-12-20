@@ -1,15 +1,17 @@
-import Bookmarks from "../../lib/models/Bookmarks";
 import Documents from "../../lib/models/Documents";
 import Guesses from "../../lib/models/Guesses";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
-import Tags from "../../lib/models/Tags";
 import puzzleForPuzzlePage from "../../lib/publications/puzzleForPuzzlePage";
 import PublicationMerger from "../PublicationMerger";
 import publishJoinedQuery from "../publishJoinedQuery";
 import definePublication from "./definePublication";
 import publishCursor from "./publishCursor";
 
+// Just what's specific to one puzzle. The hunt's puzzles and tags, and the
+// user's bookmarks, which the page also needs, come from the client's
+// hunt-level subscription to Puzzles.publications.forPuzzleList (see HuntApp),
+// so moving between puzzles doesn't publish the whole hunt again each time.
 definePublication(puzzleForPuzzlePage, {
   async run({ puzzleId, huntId }) {
     if (!this.userId) {
@@ -33,26 +35,8 @@ definePublication(puzzleForPuzzlePage, {
       Guesses.name,
       Guesses.find({ hunt: huntId, puzzle: puzzleId }),
     );
-    await publishCursor(
-      merger.newSub(),
-      Tags.name,
-      Tags.find({ hunt: huntId }),
-    );
-    await publishCursor(
-      merger.newSub(),
-      Puzzles.name,
-      Puzzles.find({ hunt: huntId }),
-    );
-    await publishCursor(
-      merger.newSub(),
-      Bookmarks.name,
-      Bookmarks.find({
-        hunt: huntId,
-        user: this.userId,
-      }),
-    );
 
-    // Also publish this puzzle, even if it's deleted, and its replacement
+    // This puzzle, even if it's deleted, and its replacement
     await publishJoinedQuery(
       merger.newSub(),
       {

@@ -6,8 +6,7 @@
 // ready, and ones sent before there's a frame at all wait for the next one.
 
 type BoardMessage =
-  | { t: "focus"; comment: string }
-  | { t: "follow"; user: string };
+  { t: "focus"; comment: string } | { t: "follow"; user: string };
 
 let frame: { window: Window; origin: string; ready: boolean } | undefined;
 // At most one of each kind waits: only the latest ask matters

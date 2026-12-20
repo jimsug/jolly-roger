@@ -12,6 +12,7 @@ import { Meteor } from "meteor/meteor";
 import type { Mongo } from "meteor/mongo";
 import MeteorUsers from "../lib/models/MeteorUsers";
 import { Id } from "../lib/typedModel/regexes";
+import BatchedPublisher from "./BatchedPublisher";
 import { registerPeriodicCleanupHook } from "./garbage-collection";
 import type { SubscriberType } from "./models/Subscribers";
 import Subscribers from "./models/Subscribers";
@@ -88,6 +89,9 @@ Meteor.publish("subscribers.counts", async function (q: Record<string, any>) {
   // Connections per user per name. Maps, since a name can be any string
   // ("__proto__" included).
   const counters = new Map<string, Map<string, number>>();
+  // Every arrival and departure in the hunt changes a count, and every
+  // puzzle page in the hunt subscribes to them all, so changes go out batched
+  const out = new BatchedPublisher(this);
 
   const cursor = Subscribers.find(query);
   const handle = await cursor.observeAsync({
@@ -99,13 +103,13 @@ Meteor.publish("subscribers.counts", async function (q: Record<string, any>) {
         counters.set(name, users);
 
         if (initialized) {
-          this.added("subscribers.counts", name, { value: 0 });
+          out.added("subscribers.counts", name, { value: 0 });
         }
       }
 
       users.set(user, (users.get(user) ?? 0) + 1);
       if (initialized) {
-        this.changed("subscribers.counts", name, { value: users.size });
+        out.changed("subscribers.counts", name, { value: users.size });
       }
     },
 
@@ -124,17 +128,17 @@ Meteor.publish("subscribers.counts", async function (q: Record<string, any>) {
       }
 
       if (initialized) {
-        this.changed("subscribers.counts", name, { value: users.size });
+        out.changed("subscribers.counts", name, { value: users.size });
       }
     },
   });
   this.onStop(() => handle.stop());
 
   counters.forEach((users, name) => {
-    this.added("subscribers.counts", name, { value: users.size });
+    out.added("subscribers.counts", name, { value: users.size });
   });
   initialized = true;
-  this.ready();
+  out.ready();
   return undefined;
 });
 
@@ -187,12 +191,15 @@ export function isVisible(context: SubscriberType["context"]): boolean {
 
 // Publishes one "subscribers" record per user for the matching Subscriber
 // rows, folding a user's connections (tabs) together: the user is visible if
-// any tab is, and updatedAt is the newest tab's.
+// any tab is, and updatedAt is the newest tab's. Changes after the first
+// snapshot go out batched, since each arrival, departure or visibility flip
+// otherwise reaches every viewer as a message of its own.
 async function publishAggregatedSubscribers(
   sub: Subscription,
   selector: Mongo.Selector<SubscriberType>,
   keyFor: (doc: SubscriberType) => string,
 ) {
+  const out = new BatchedPublisher(sub);
   const groups = new Map<
     string,
     {
@@ -211,7 +218,7 @@ async function publishAggregatedSubscribers(
     if (group.connections.size === 0) {
       groups.delete(key);
       if (group.published) {
-        sub.removed("subscribers", key);
+        out.removed("subscribers", key);
       }
       return;
     }
@@ -231,9 +238,9 @@ async function publishAggregatedSubscribers(
       side,
     };
     if (group.published) {
-      sub.changed("subscribers", key, payload);
+      out.changed("subscribers", key, payload);
     } else {
-      sub.added("subscribers", key, payload);
+      out.added("subscribers", key, payload);
       group.published = true;
     }
   };
@@ -269,7 +276,7 @@ async function publishAggregatedSubscribers(
     },
   });
   sub.onStop(() => handle.stop());
-  sub.ready();
+  out.ready();
 }
 
 // Unlike subscribers.counts, which takes a query string against the
