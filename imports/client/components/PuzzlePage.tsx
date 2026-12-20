@@ -168,6 +168,7 @@ import {
   GuessDirectionBadge,
 } from "./guessDetails";
 import HighlightsPanel from "./HighlightsPanel";
+import HuntPuzzlesLoadingContext from "./HuntPuzzlesLoadingContext";
 import InlineChatEditor from "./InlineChatEditor";
 import InsertImage from "./InsertImage";
 import JoinCallElsewhereModal from "./JoinCallElsewhereModal";
@@ -3113,6 +3114,10 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
 
   const displayNamesLoading = useSubscribeDisplayNames(huntId);
 
+  // The hunt's puzzles and tags, and the user's bookmarks, come from HuntApp's
+  // subscription, which stays up as the user moves between puzzles. This
+  // page's own subscription is just what's specific to this puzzle.
+  const huntPuzzlesLoading = useContext(HuntPuzzlesLoadingContext);
   const puzzleLoading = useTypedSubscribe(puzzleForPuzzlePage, {
     puzzleId,
     huntId,
@@ -3141,7 +3146,10 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   // * Puzzle metadata needs puzzles, tags, documents, guesses, and display
   //   names
   const puzzleDataLoading =
-    puzzleLoading() || subscribersLoading() || displayNamesLoading();
+    huntPuzzlesLoading ||
+    puzzleLoading() ||
+    subscribersLoading() ||
+    displayNamesLoading();
   const chatDataLoading = chatMessagesLoading() || displayNamesLoading();
 
   const displayNames = useTracker(
@@ -3163,7 +3171,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
       [puzzleId, chatDataLoading],
     ) ?? NO_CHAT_MESSAGES;
 
-  // The hunt's puzzles (from the puzzle page publication), for the editor's
+  // The hunt's puzzles (from HuntApp's subscription), for the editor's
   // !-completion and for rendering puzzle links in messages
   const puzzles = useTracker(
     () =>

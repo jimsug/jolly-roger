@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   Fragment,
   useCallback,
+  useContext,
   useDeferredValue,
   useEffect,
   useMemo,
@@ -53,6 +54,7 @@ import {
   useHuntHasWhiteboard,
 } from "./board/ShowOnBoardLink";
 import HuntNav from "./HuntNav";
+import HuntPuzzlesLoadingContext from "./HuntPuzzlesLoadingContext";
 import PuzzleListControls from "./PuzzleListControls";
 import type { PuzzleModalFormHandle } from "./PuzzleModalForm";
 import PuzzleSection from "./PuzzleSection";
@@ -398,11 +400,14 @@ const PuzzleListPage = () => {
     };
   }, [hunt]);
 
-  const puzzlesLoading = useTypedSubscribe(puzzlesForPuzzleList, {
-    huntId,
-    includeDeleted: admin,
-  });
-  const loading = puzzlesLoading();
+  // The hunt's puzzles and tags come from HuntApp's subscription. Admins also
+  // see deleted puzzles, which that leaves out, so they subscribe again here.
+  const huntPuzzlesLoading = useContext(HuntPuzzlesLoadingContext);
+  const deletedPuzzlesLoading = useTypedSubscribe(
+    admin ? puzzlesForPuzzleList : undefined,
+    { huntId, includeDeleted: true },
+  );
+  const loading = huntPuzzlesLoading || deletedPuzzlesLoading();
 
   // Don't bother including these in loading - it's ok if they trickle in
   useTypedSubscribe(puzzleActivityForHunt, { huntId });

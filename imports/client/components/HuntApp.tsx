@@ -16,6 +16,7 @@ import {
   userMayUpdateHunt,
 } from "../../lib/permission_stubs";
 import huntForHuntApp from "../../lib/publications/huntForHuntApp";
+import puzzlesForPuzzleList from "../../lib/publications/puzzlesForPuzzleList";
 import tagSynonymsForHuntApp from "../../lib/publications/tagSynonymsForHuntApp";
 import userStatusForHuntApp from "../../lib/publications/userStatusForHuntApp";
 import acceptUserHuntTerms from "../../methods/acceptUserHuntTerms";
@@ -25,6 +26,7 @@ import { useBreadcrumb } from "../hooks/breadcrumb";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 import useDocumentVisible from "../hooks/useDocumentVisible";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
+import HuntPuzzlesLoadingContext from "./HuntPuzzlesLoadingContext";
 import Markdown from "./Markdown";
 
 const HuntDeletedError = React.memo(
@@ -160,6 +162,17 @@ const HuntApp = React.memo(() => {
   // built-in one.
   useTypedSubscribe(tagSynonymsForHuntApp);
 
+  // The hunt's puzzles and tags (and the user's bookmarks), for the puzzle
+  // list and every puzzle page. Held here so they stay up while the user moves
+  // between puzzles, instead of each puzzle page publishing the whole hunt
+  // again. Only for members of a hunt that isn't deleted, the people the
+  // hunt's pages are shown to.
+  const huntPuzzlesLoading = useTypedSubscribe(
+    member && hunt && !hunt.deleted ? puzzlesForPuzzleList : undefined,
+    { huntId, includeDeleted: false },
+  );
+  const puzzlesLoading = huntPuzzlesLoading();
+
   useBreadcrumb({
     title: loading || !hunt ? "loading..." : hunt.name,
     path: `/hunts/${huntId}`,
@@ -205,7 +218,9 @@ const HuntApp = React.memo(() => {
   return (
     <>
       {termsModal}
-      <Outlet />
+      <HuntPuzzlesLoadingContext value={puzzlesLoading}>
+        <Outlet />
+      </HuntPuzzlesLoadingContext>
     </>
   );
 });
