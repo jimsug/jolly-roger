@@ -2,10 +2,15 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { assert } from "chai";
 import { MemoryRouter } from "react-router";
 import { ThemeProvider } from "styled-components";
+import {
+  createResultStore,
+  ForkPuzzleListContext,
+  type ForkPuzzleListState,
+} from "../../../../imports/client/components/fork/puzzleList/context";
 import PuzzleSection from "../../../../imports/client/components/PuzzleSection";
 import type { PuzzleListCollapse } from "../../../../imports/client/hooks/usePuzzleListCollapse";
 import { lightTheme } from "../../../../imports/client/theme";
-import type { PuzzleListSection } from "../../../../imports/lib/buildPuzzleList";
+import type { ForkPuzzleListSection } from "../../../../imports/lib/fork/forkPuzzleList";
 import type { PuzzleType } from "../../../../imports/lib/models/Puzzles";
 import type { TagType } from "../../../../imports/lib/models/Tags";
 import { computeSolvedness } from "../../../../imports/lib/solvedness";
@@ -48,7 +53,7 @@ const tagSection = (
   puzzles: PuzzleType[],
   suppressedTagIds = [tag._id],
   progress = progressOf(puzzles),
-): PuzzleListSection => ({
+): ForkPuzzleListSection => ({
   kind: "tag",
   key: tag._id,
   tags: [tag],
@@ -59,8 +64,25 @@ const tagSection = (
 });
 
 // Collapsed, so only the header renders
+// The list page's state, as far as a section's header reads it
+const listState = (
+  addPuzzleCallback: ((tagIds: string[]) => void) | undefined,
+): ForkPuzzleListState => ({
+  huntId: HUNT_ID,
+  allowUnlockablePuzzles: false,
+  lockedDisplayMode: "all",
+  setLockedDisplayMode: () => undefined,
+  viewersShown: false,
+  setViewersShown: () => undefined,
+  isOffsite: false,
+  tagSynonyms: [],
+  addModal: { current: null },
+  addPuzzleCallback,
+  singleMatch: createResultStore<PuzzleType | undefined>(undefined),
+});
+
 const renderSection = (
-  section: PuzzleListSection,
+  section: ForkPuzzleListSection,
   {
     addPuzzleCallback,
     toggle = () => undefined,
@@ -77,15 +99,17 @@ const renderSection = (
   return render(
     <ThemeProvider theme={lightTheme}>
       <MemoryRouter>
-        <PuzzleSection
-          section={section}
-          collapse={collapse}
-          bookmarked={new Set()}
-          allTags={[outerTag, tag]}
-          canUpdate={false}
-          canDestroy={false}
-          addPuzzleCallback={addPuzzleCallback}
-        />
+        <ForkPuzzleListContext value={listState(addPuzzleCallback)}>
+          <PuzzleSection
+            section={section}
+            collapse={collapse}
+            bookmarked={new Set()}
+            allTags={[outerTag, tag]}
+            canUpdate={false}
+            canDestroy={false}
+            requiredPermissionLevelToDestroy="operator"
+          />
+        </ForkPuzzleListContext>
       </MemoryRouter>
     </ThemeProvider>,
   );

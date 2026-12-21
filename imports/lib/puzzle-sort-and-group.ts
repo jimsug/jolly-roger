@@ -1,15 +1,17 @@
+import {
+  type PuzzleSortExtras,
+  puzzleSinkScore,
+  sortSynonyms,
+} from "./fork/puzzleSortExtras";
 import { groupedBy, indexedById } from "./listUtils";
 import type { PuzzleType } from "./models/Puzzles";
 import type { TagType } from "./models/Tags";
 import { computeSolvedness } from "./solvedness";
 import {
-  canonicalTagName,
-  GROUP_TAG_PREFIX,
   isGroupTag,
   isMetametaTag,
   isMetaTag,
   META_FOR_TAG_PREFIX,
-  TAG_SYNONYMS,
   type TagSynonymRule,
   tagKind,
   tagPrefixValue,
@@ -32,43 +34,19 @@ interface InternalPuzzleGroup {
   interestingness: number;
 }
 
-// Puzzles that can only be worked on in person, which sink to the bottom of
-// their group for people hunting remotely (by canonical name, so
-// loc:campus counts too).
-const ONSITE_ONLY_TAGS = new Set(["where:campus", "where:mit"]);
-
 function puzzleInterestingness(
   puzzle: PuzzleType,
   indexedTags: Map<string, TagType>,
   groupNames: string[],
-  isOffsite: boolean,
-  synonyms: readonly TagSynonymRule[] = TAG_SYNONYMS,
+  extras?: PuzzleSortExtras,
 ): number {
+  const synonyms = sortSynonyms(extras);
   // If a shared tag for this group is group:<something>, then groupNames includes '<something>',
   // and we wish to sort a puzzle tagged 'meta-for:<something>' at the top.
-  const desiredTagNames = new Set(
-    groupNames.map((name) => `${META_FOR_TAG_PREFIX}${name}`),
-  );
+  const desiredTagNames = new Set(groupNames.map((name) => `meta-for:${name}`));
   let isAdministrivia = false;
   let isGroup = false;
-  let minScore = 0;
-
-  // Puzzles nobody should be looking at right now sink below the rest of the
-  // group, unless something below promotes them (metas still float).
-  puzzle.tags.forEach((tagId) => {
-    const tag = indexedTags.get(tagId);
-    if (!tag) {
-      return;
-    }
-    if (
-      isOffsite &&
-      ONSITE_ONLY_TAGS.has(canonicalTagName(tag.name, synonyms))
-    ) {
-      minScore = Math.max(2, minScore);
-    } else if (tag.name === "priority:low") {
-      minScore = Math.max(1, minScore);
-    }
-  });
+  let minScore = puzzleSinkScore(puzzle, indexedTags, extras);
 
   puzzle.tags.forEach((tagId) => {
     const tag = indexedTags.get(tagId);
@@ -246,8 +224,9 @@ function dedupedGroup(g: InternalPuzzleGroup): PuzzleGroup {
 function puzzleGroupsByRelevance(
   allPuzzles: PuzzleType[],
   allTags: TagType[],
-  synonyms: readonly TagSynonymRule[] = TAG_SYNONYMS,
+  extras?: PuzzleSortExtras,
 ): PuzzleGroup[] {
+  const synonyms = sortSynonyms(extras);
   // Maps tag id to list of puzzles holding that tag.
   const groupsMap: Map<string, PuzzleType[]> = new Map();
   // For collecting puzzles that are not included in any group.
@@ -407,28 +386,15 @@ function sortPuzzlesByRelevanceWithinPuzzleGroup(
   puzzles: PuzzleType[],
   sharedTags: TagType[],
   indexedTags: Map<string, TagType>,
-  isOffsite: boolean,
-  synonyms: readonly TagSynonymRule[] = TAG_SYNONYMS,
+  extras?: PuzzleSortExtras,
 ) {
   const groupNames = sharedTags
-    .filter((tag) => isGroupTag(tag.name, synonyms))
-    .map((tag) => tag.name.slice(GROUP_TAG_PREFIX.length));
+    .filter((tag) => isGroupTag(tag.name, sortSynonyms(extras)))
+    .map((tag) => tag.name.slice("group:".length));
   const sortedPuzzles = puzzles.slice(0);
   sortedPuzzles.sort((a, b) => {
-    const ia = puzzleInterestingness(
-      a,
-      indexedTags,
-      groupNames,
-      isOffsite,
-      synonyms,
-    );
-    const ib = puzzleInterestingness(
-      b,
-      indexedTags,
-      groupNames,
-      isOffsite,
-      synonyms,
-    );
+    const ia = puzzleInterestingness(a, indexedTags, groupNames, extras);
+    const ib = puzzleInterestingness(b, indexedTags, groupNames, extras);
     if (ia !== ib) {
       return ia - ib;
     } else {

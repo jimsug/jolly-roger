@@ -1,7 +1,6 @@
 import React from "react";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import type { TagType } from "../../lib/models/Tags";
-import type { PuzzleViewers } from "../../lib/puzzleViewers";
 import Puzzle from "./Puzzle";
 
 const PuzzleList = React.memo(
@@ -12,8 +11,6 @@ const PuzzleList = React.memo(
     canUpdate,
     canDestroy,
     suppressTags,
-    showViewers,
-    viewers,
   }: {
     // The puzzles to show in this list
     puzzles: PuzzleType[];
@@ -23,9 +20,6 @@ const PuzzleList = React.memo(
     canUpdate: boolean;
     canDestroy: boolean;
     suppressTags?: string[];
-    // Whether to show who is on each puzzle, and who that is (by puzzle id)
-    showViewers?: boolean;
-    viewers?: Record<string, PuzzleViewers>;
   }) => {
     // This component just renders the puzzles provided, in order.
     // Adjusting order based on tags, tag groups, etc. is to be done at
@@ -42,8 +36,6 @@ const PuzzleList = React.memo(
               canUpdate={canUpdate}
               canDestroy={canDestroy}
               suppressTags={suppressTags}
-              showViewers={showViewers}
-              viewers={viewers?.[puzzle._id]}
             />
           );
         })}

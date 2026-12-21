@@ -28,7 +28,9 @@
   },
   "puzzleList": {
     "deletedPuzzlesGroup": {
-      "admin": "已删除的谜题（仅管理员可见）"
+      "hunt_owner": "已删除的谜题（仅管理员可见）",
+      "operator": "已删除的谜题（仅管理员可见）",
+      "member": "已删除的谜题（仅管理员可见）"
     }
   },
   "huntEdit": {

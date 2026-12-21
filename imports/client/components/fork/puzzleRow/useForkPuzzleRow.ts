@@ -1,4 +1,5 @@
 import { useTracker } from "meteor/react-meteor-data";
+import { useContext } from "react";
 import { indexedById } from "../../../../lib/listUtils";
 import Hunts from "../../../../lib/models/Hunts";
 import type { PuzzleType } from "../../../../lib/models/Puzzles";
@@ -10,6 +11,7 @@ import {
   tagPrefixValue,
 } from "../../../../lib/tagNames";
 import useTagSynonyms from "../../../hooks/useTagSynonyms";
+import { ViewersShownContext } from "../puzzleList/context";
 
 // What the fork's parts of a puzzle list row need to know about it: whether
 // it shows as locked, what its tags say about it, and which tag chips to
@@ -26,6 +28,10 @@ export default function useForkPuzzleRow(
     [puzzle.hunt],
   );
   const renderAsLocked = (puzzle.locked ?? false) && allowUnlockablePuzzles;
+  // With viewers hidden, a locked puzzle's summary takes the activity
+  // column's place (see ViewersOrLockedColumn)
+  const viewersShown = useContext(ViewersShownContext);
+  const activityHidden = renderAsLocked && !viewersShown;
 
   const tagSynonyms = useTagSynonyms();
   const tagIndex = indexedById(allTags);
@@ -60,6 +66,7 @@ export default function useForkPuzzleRow(
 
   return {
     renderAsLocked,
+    activityHidden,
     status,
     filterTags,
     // Spread onto the row: the stripes in forkPuzzleRowCss key off this

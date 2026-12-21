@@ -31,8 +31,7 @@ const RelatedPuzzleTable = React.memo(
       relatedPuzzles,
       sharedTag ? [sharedTag] : [],
       tagIndex,
-      isOffsite,
-      tagSynonyms,
+      { isOffsite, synonyms: tagSynonyms },
     );
     return (
       <PuzzleTable puzzles={sortedPuzzles} segmentAnswers={segmentAnswers} />

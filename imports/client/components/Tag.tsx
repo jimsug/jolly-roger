@@ -313,8 +313,7 @@ const Tag = (props: TagProps) => {
       getRelatedPuzzles(),
       sharedTag ? [sharedTag] : [],
       tagIndex,
-      isOffsite,
-      tagSynonyms,
+      { isOffsite, synonyms: tagSynonyms },
     );
     const clipboardData = relatedPuzzles
       .map((puzzle) => {

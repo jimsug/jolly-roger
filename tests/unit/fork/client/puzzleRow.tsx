@@ -2,6 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { assert } from "chai";
 import { MemoryRouter } from "react-router";
 import { ThemeProvider } from "styled-components";
+import { ViewersShownContext } from "../../../../imports/client/components/fork/puzzleList/context";
 import Puzzle from "../../../../imports/client/components/Puzzle";
 import { lightTheme } from "../../../../imports/client/theme";
 import Hunts from "../../../../imports/lib/models/Hunts";
@@ -62,15 +63,16 @@ const renderRow = (
   const { container } = render(
     <ThemeProvider theme={lightTheme}>
       <MemoryRouter>
-        <Puzzle
-          puzzle={shown}
-          bookmarked={false}
-          allTags={huntTags}
-          canUpdate
-          canDestroy={false}
-          suppressTags={suppressTags}
-          showViewers={showViewers}
-        />
+        <ViewersShownContext value={showViewers ?? false}>
+          <Puzzle
+            puzzle={shown}
+            bookmarked={false}
+            allTags={huntTags}
+            canUpdate
+            canDestroy={false}
+            suppressTags={suppressTags}
+          />
+        </ViewersShownContext>
       </MemoryRouter>
     </ThemeProvider>,
   );

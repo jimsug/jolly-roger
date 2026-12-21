@@ -1,15 +1,18 @@
 import { faEye } from "@fortawesome/free-regular-svg-icons/faEye";
 import { faPhone } from "@fortawesome/free-solid-svg-icons/faPhone";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useId } from "react";
+import { useContext, useId } from "react";
 import OverlayTrigger from "react-bootstrap/OverlayTrigger";
 import Tooltip from "react-bootstrap/Tooltip";
 import styled, { css } from "styled-components";
 import type { PuzzleType } from "../../../../lib/models/Puzzles";
-import type { PuzzleViewers } from "../../../../lib/puzzleViewers";
 import { computeSolvedness } from "../../../../lib/solvedness";
 import usePuzzleViewerUsers from "../../../hooks/usePuzzleViewerUsers";
 import AvatarStack from "../../AvatarStack";
+import {
+  PuzzleViewersContext,
+  ViewersShownContext,
+} from "../puzzleList/context";
 import { PuzzleColumn, wholeRowWhenNarrow } from "./styles";
 
 // Stands in for the viewers column while the puzzle is locked (or for the
@@ -64,15 +67,14 @@ const ViewerTooltipLine = styled.div<{ $passive?: boolean }>`
 const ViewersOrLockedColumn = ({
   puzzle,
   locked,
-  showViewers,
-  viewers,
 }: {
   puzzle: PuzzleType;
   locked: boolean;
-  showViewers: boolean;
-  viewers: PuzzleViewers | undefined;
 }) => {
   const tooltipId = useId();
+  // From the list page (see withForkPuzzleList); elsewhere rows have none
+  const showViewers = useContext(ViewersShownContext);
+  const viewers = useContext(PuzzleViewersContext).byPuzzle?.[puzzle._id];
 
   // Display names and avatars come from the list page's subscriptions
   const { callers: callerUsers, viewers: viewerUsers } = usePuzzleViewerUsers(

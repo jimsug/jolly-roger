@@ -18,7 +18,6 @@ import styled, { css, useTheme } from "styled-components";
 import { difference, indexedById } from "../../lib/listUtils";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import type { TagType } from "../../lib/models/Tags";
-import type { PuzzleViewers } from "../../lib/puzzleViewers";
 import type { Solvedness } from "../../lib/solvedness";
 import { computeSolvedness } from "../../lib/solvedness";
 import updatePuzzle from "../../methods/updatePuzzle";
@@ -146,8 +145,6 @@ const Puzzle = React.memo(
     canUpdate,
     canDestroy,
     suppressTags,
-    showViewers = false,
-    viewers,
   }: {
     puzzle: PuzzleType;
     bookmarked: boolean;
@@ -156,9 +153,6 @@ const Puzzle = React.memo(
     canUpdate: boolean;
     canDestroy: boolean;
     suppressTags?: string[];
-    // Whether to show who is on the puzzle, and who that is
-    showViewers?: boolean;
-    viewers?: PuzzleViewers;
   }) => {
     const [operatorActionsHidden] = useOperatorActionsHiddenForHunt(
       puzzle.hunt,
@@ -299,10 +293,8 @@ const Puzzle = React.memo(
         <ViewersOrLockedColumn
           puzzle={puzzle}
           locked={forkRow.renderAsLocked}
-          showViewers={showViewers}
-          viewers={viewers}
         />
-        <PuzzleActivityColumn hidden={forkRow.renderAsLocked && !showViewers}>
+        <PuzzleActivityColumn hidden={forkRow.activityHidden}>
           {solvedness === "unsolved" && !forkRow.renderAsLocked && (
             <PuzzleActivity
               huntId={puzzle.hunt}

@@ -77,108 +77,35 @@ function makePuzzle(
 
 describe("puzzleInterestingness", function () {
   const topLevelAdminPuz = makePuzzle("Administrivia", ["administrivia"]);
-  assert.equal(
-    puzzleInterestingness(topLevelAdminPuz, allTagsById, [], false),
-    -5,
-  );
+  assert.equal(puzzleInterestingness(topLevelAdminPuz, allTagsById, []), -5);
 
   const adminInGroupPuz = makePuzzle("Administrivia", [
     "administrivia",
     "group:test-group",
   ]);
-  assert.equal(
-    puzzleInterestingness(adminInGroupPuz, allTagsById, [], false),
-    -4,
-  );
+  assert.equal(puzzleInterestingness(adminInGroupPuz, allTagsById, []), -4);
 
   const metaPuz = makePuzzle("Meta", [
     "meta-for:test-group",
     "group:test-group",
   ]);
+  assert.equal(puzzleInterestingness(metaPuz, allTagsById, ["test-group"]), -3);
   assert.equal(
-    puzzleInterestingness(metaPuz, allTagsById, ["test-group"], false),
-    -3,
-  );
-  assert.equal(
-    puzzleInterestingness(metaPuz, allTagsById, ["other-group"], false),
+    puzzleInterestingness(metaPuz, allTagsById, ["other-group"]),
     -1,
   );
 
   const metametaPuz = makePuzzle("Metameta", ["is:metameta"]);
   assert.equal(
-    puzzleInterestingness(metametaPuz, allTagsById, ["test-group"], false),
+    puzzleInterestingness(metametaPuz, allTagsById, ["test-group"]),
     -2,
   );
 
   const regularPuz = makePuzzle("Regular", []);
   assert.equal(
-    puzzleInterestingness(regularPuz, allTagsById, ["test-group"], false),
+    puzzleInterestingness(regularPuz, allTagsById, ["test-group"]),
     0,
   );
-
-  describe("demotions", function () {
-    it("sinks priority:low puzzles for everyone", function () {
-      const lowPuz = makePuzzle("Low", ["priority:low"]);
-      assert.equal(puzzleInterestingness(lowPuz, allTagsById, [], false), 1);
-      assert.equal(puzzleInterestingness(lowPuz, allTagsById, [], true), 1);
-    });
-
-    it("sinks on-site-only puzzles below priority:low for offsite solvers only", function () {
-      const campusPuz = makePuzzle("Campus", ["where:campus"]);
-      const mitPuz = makePuzzle("MIT", ["where:mit", "priority:low"]);
-      const elsewherePuz = makePuzzle("Elsewhere", ["where:sydney"]);
-      assert.equal(puzzleInterestingness(campusPuz, allTagsById, [], false), 0);
-      assert.equal(puzzleInterestingness(campusPuz, allTagsById, [], true), 2);
-      assert.equal(puzzleInterestingness(mitPuz, allTagsById, [], false), 1);
-      assert.equal(puzzleInterestingness(mitPuz, allTagsById, [], true), 2);
-      assert.equal(
-        puzzleInterestingness(elsewherePuz, allTagsById, [], true),
-        0,
-      );
-    });
-
-    it("never demotes metas or administrivia", function () {
-      const lowMeta = makePuzzle("Low meta", ["is:meta", "priority:low"]);
-      const campusAdmin = makePuzzle("Campus admin", [
-        "administrivia",
-        "where:campus",
-      ]);
-      assert.equal(puzzleInterestingness(lowMeta, allTagsById, [], true), -1);
-      assert.equal(
-        puzzleInterestingness(campusAdmin, allTagsById, [], true),
-        -5,
-      );
-    });
-  });
-});
-
-describe("sortPuzzlesByRelevanceWithinPuzzleGroup", function () {
-  it("orders by interestingness, then by creation time", function () {
-    const low = makePuzzle("Low", ["group:sorted", "priority:low"]);
-    const campus = makePuzzle("Campus", ["group:sorted", "where:campus"]);
-    const regular = makePuzzle("Regular", ["group:sorted"]);
-    const meta = makePuzzle("Meta", ["group:sorted", "meta-for:sorted"]);
-    const sharedTags = [allTagsByName.get("group:sorted")!];
-
-    assert.deepEqual(
-      sortPuzzlesByRelevanceWithinPuzzleGroup(
-        [low, campus, regular, meta],
-        sharedTags,
-        allTagsById,
-        false,
-      ),
-      [meta, campus, regular, low],
-    );
-    assert.deepEqual(
-      sortPuzzlesByRelevanceWithinPuzzleGroup(
-        [low, campus, regular, meta],
-        sharedTags,
-        allTagsById,
-        true,
-      ),
-      [meta, regular, low, campus],
-    );
-  });
 });
 
 describe("puzzleGroupsByRelevance", function () {
@@ -475,7 +402,6 @@ describe("puzzleGroupsByRelevance", function () {
           [puzX, puzMeta],
           [x, y],
           allTagsById,
-          false,
         ),
         [puzMeta, puzX],
       );
