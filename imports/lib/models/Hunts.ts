@@ -13,10 +13,6 @@ export const SavedDiscordObjectFields = z.strictObject({
 
 export type SavedDiscordObjectType = z.infer<typeof SavedDiscordObjectFields>;
 
-// Roles a hunt may grant to every member by default (Hunts.defaultRoles).
-export const HUNT_DEFAULT_ROLES = ["operator"] as const;
-export type HuntDefaultRole = (typeof HUNT_DEFAULT_ROLES)[number];
-
 const BaseHunt = z.strictObject({
   name: nonEmptyString,
   // Everyone that joins the hunt will be added to these mailing lists
@@ -32,9 +28,6 @@ const BaseHunt = z.strictObject({
   // If this is false, users enter answers directly without the guess step, and
   // the operateGuessQueue permission is ignored.
   hasGuessQueue: z.boolean(),
-  // Every member of this hunt is treated as having these roles without the
-  // roles being written to their accounts.
-  defaultRoles: z.enum(HUNT_DEFAULT_ROLES).array().default([]),
   // If this is true, puzzles in this hunt may be created in a locked state,
   // with members voting on which to unlock.
   allowUnlockablePuzzles: z.boolean().default(false),

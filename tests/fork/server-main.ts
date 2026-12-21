@@ -1,5 +1,6 @@
 // The fork's tests, imported once from ../server-main.ts so that file
 // stays as upstream has it.
+import "../unit/fork/lib/permissions";
 import "../unit/imports/lib/chatMessagePath";
 import "../unit/imports/lib/chatMessagePlainText";
 import "../unit/imports/lib/correctedAnswer";
@@ -25,6 +26,7 @@ import "../unit/imports/lib/tagNames";
 import "../unit/imports/lib/unlinkedServices";
 import "../unit/imports/Logger";
 
+import "../unit/fork/server/defaultRolesToCustomPermissions";
 import "../unit/fork/server/splitSharedNumbering";
 import "../unit/imports/server/accountForGoogleInvitation";
 import "../unit/imports/server/answersUpdatedAt";

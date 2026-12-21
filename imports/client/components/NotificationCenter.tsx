@@ -34,6 +34,7 @@ import chatMessagePlainText, {
 } from "../../lib/chatMessagePlainText";
 import correctedAnswer from "../../lib/correctedAnswer";
 import { SUPPRESS_ALL_DINGWORDS } from "../../lib/dingwordLogic";
+import { notifiesOfGuessesByDefault } from "../../lib/fork/permissions";
 import isAdmin from "../../lib/isAdmin";
 import isWhiteboardPuzzle from "../../lib/isWhiteboardPuzzle";
 import { indexedById } from "../../lib/listUtils";
@@ -53,7 +54,7 @@ import PuzzleNotifications from "../../lib/models/PuzzleNotifications";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
 import {
-  listAssignedRolesForHunt,
+  listAllRolesForHunt,
   userHasPermissionForAction,
 } from "../../lib/permission_stubs";
 import bookmarkNotificationsForSelf from "../../lib/publications/bookmarkNotificationsForSelf";
@@ -1580,9 +1581,7 @@ const NotificationCenter = () => {
         (hunt) =>
           !operatorActionsHidden[hunt._id] &&
           (guessQueueNotifications[hunt._id] ??
-            userHasPermissionForAction(user, hunt, "operateGuessQueue", {
-              includeDefaultRoles: false,
-            })),
+            notifiesOfGuessesByDefault(user, hunt)),
       )
       .map((hunt) => hunt._id);
     return Guesses.find(
@@ -1651,10 +1650,7 @@ const NotificationCenter = () => {
     const hunts = new Set(chatNotifications.map((cn) => cn.hunt));
     const roles = new Map(
       [...hunts].map((huntId) => {
-        return [
-          huntId,
-          listAssignedRolesForHunt(Meteor.user(), { _id: huntId }),
-        ];
+        return [huntId, listAllRolesForHunt(Meteor.user(), { _id: huntId })];
       }),
     );
     return roles;

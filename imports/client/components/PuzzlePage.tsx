@@ -67,6 +67,10 @@ import styled, { css, keyframes } from "styled-components";
 import Flags from "../../Flags";
 import chatMessagePlainText from "../../lib/chatMessagePlainText";
 import { messageDingsUser } from "../../lib/dingwordLogic";
+import {
+  notifiesOfGuessesByDefault,
+  userMayWritePuzzlesForHunt,
+} from "../../lib/fork/permissions";
 import isReaction from "../../lib/isReaction";
 import isWhiteboardPuzzle from "../../lib/isWhiteboardPuzzle";
 import { indexedById, sortedBy } from "../../lib/listUtils";
@@ -87,9 +91,8 @@ import Settings from "../../lib/models/Settings";
 import type { TagType } from "../../lib/models/Tags";
 import Tags from "../../lib/models/Tags";
 import {
-  listAssignedRolesForHunt,
+  listAllRolesForHunt,
   userHasPermissionForAction,
-  userMayWritePuzzlesForHunt,
 } from "../../lib/permission_stubs";
 import chatMessagesForPuzzle from "../../lib/publications/chatMessagesForPuzzle";
 import puzzleForPuzzlePage from "../../lib/publications/puzzleForPuzzlePage";
@@ -1642,11 +1645,8 @@ const ChatSection = React.memo(
       }
     });
 
-    // Assigned roles only, on purpose: an @operator mention only notifies
-    // assigned operators (queryOperatorsForHunt), so the hunt's default roles
-    // don't highlight it either
     const roles = useMemo(
-      () => listAssignedRolesForHunt(selfUser, { _id: huntId }),
+      () => listAllRolesForHunt(selfUser, { _id: huntId }),
       [selfUser, huntId],
     );
 
@@ -2454,10 +2454,7 @@ const PuzzleGuessModal = ({
     const hunt = Hunts.findOne(puzzle.hunt);
     return (
       userHasPermissionForAction(user, hunt, "operateGuessQueue") &&
-      (followsGuessQueue ??
-        userHasPermissionForAction(user, hunt, "operateGuessQueue", {
-          includeDefaultRoles: false,
-        }))
+      (followsGuessQueue ?? notifiesOfGuessesByDefault(user, hunt))
     );
   }, [puzzle.hunt, followsGuessQueue]);
   // Only an explicit switch to Solver view hides the toasts (see

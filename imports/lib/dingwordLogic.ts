@@ -1,13 +1,9 @@
 import type { Meteor } from "meteor/meteor";
 import type { ChatMessageType } from "./models/ChatMessages";
-import type { HuntType } from "./models/Hunts";
 import nodeIsMention from "./nodeIsMention";
 import nodeIsRoleMention from "./nodeIsRoleMention";
 import nodeIsText from "./nodeIsText";
-import {
-  listAllRolesForHunt,
-  listAssignedRolesForHunt,
-} from "./permission_stubs";
+import { listAllRolesForHunt } from "./permission_stubs";
 
 type NeededChatFields = "content" | "sender" | "hunt";
 type PartialChatMessageType = Pick<ChatMessageType, NeededChatFields>;
@@ -197,14 +193,8 @@ export function dingedByMentions(
 export function dingedByRoleMentions(
   chatMessage: PartialChatMessageType,
   user: Meteor.User,
-  // Pass the hunt document to honour its default roles. Without it only
-  // assigned roles count, on purpose: an @operator mention only notifies
-  // assigned operators (queryOperatorsForHunt).
-  hunt?: Pick<HuntType, "_id" | "defaultRoles">,
 ): boolean {
-  const roles = hunt
-    ? listAllRolesForHunt(user, hunt)
-    : listAssignedRolesForHunt(user, { _id: chatMessage.hunt });
+  const roles = listAllRolesForHunt(user, { _id: chatMessage.hunt });
   return (chatMessage.content?.children ?? []).some((child) => {
     if (nodeIsRoleMention(child)) {
       return roles.includes(child.roleId);

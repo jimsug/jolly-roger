@@ -2,7 +2,7 @@ import { useTracker } from "meteor/react-meteor-data";
 import { faInfo } from "@fortawesome/free-solid-svg-icons/faInfo";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type React from "react";
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
 import ButtonGroup from "react-bootstrap/ButtonGroup";
@@ -22,17 +22,14 @@ import ToggleButton from "react-bootstrap/ToggleButton";
 import { createPortal } from "react-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
-import type { MultiValue } from "react-select";
-import Select from "react-select";
-import { css, styled, useTheme } from "styled-components";
+import { css, styled } from "styled-components";
 import { DEFAULT_HUNT_TAGS, parseInitialTags } from "../../lib/defaultHuntTags";
 import DiscordCache from "../../lib/models/DiscordCache";
 import type {
   EditableHuntType,
-  HuntDefaultRole,
   SavedDiscordObjectType,
 } from "../../lib/models/Hunts";
-import Hunts, { HUNT_DEFAULT_ROLES } from "../../lib/models/Hunts";
+import Hunts from "../../lib/models/Hunts";
 import Settings from "../../lib/models/Settings";
 import { DEFAULT_PERMISSION_LEVELS } from "../../lib/permission_stubs";
 import {
@@ -58,8 +55,6 @@ enum SubmitState {
   SUCCESS = "success",
   FAILED = "failed",
 }
-
-type RoleSelectOption = { value: HuntDefaultRole; label: string };
 
 const splitLists = function (lists: string): string[] {
   const strippedLists = lists.trim();
@@ -540,7 +535,6 @@ const HuntEditPage = () => {
   );
 
   const { t } = useTranslation();
-  const theme = useTheme();
 
   useBreadcrumb({
     title: huntId
@@ -580,9 +574,6 @@ const HuntEditPage = () => {
   );
   const [signupMessage, setSignupMessage] = useState(hunt?.signupMessage ?? "");
   const [moreInfo, setMoreInfo] = useState(hunt?.moreInfo ?? "");
-  const [defaultRoles, setDefaultRoles] = useState<HuntDefaultRole[]>(
-    hunt?.defaultRoles ?? [],
-  );
   const [hasGuessQueue, setHasGuessQueue] = useState(
     hunt?.hasGuessQueue ?? true,
   );
@@ -677,13 +668,6 @@ const HuntEditPage = () => {
   >((e) => {
     setMoreInfo(e.currentTarget.value);
   }, []);
-
-  const onDefaultRolesChanged = useCallback(
-    (value: MultiValue<RoleSelectOption>) => {
-      setDefaultRoles(value.map((v) => v.value));
-    },
-    [],
-  );
 
   const onHasGuessQueueChanged = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -825,7 +809,6 @@ const HuntEditPage = () => {
         signupMessage: emptyToUndefined(signupMessage),
         moreInfo: emptyToUndefined(moreInfo),
         hasGuessQueue,
-        defaultRoles,
         allowUnlockablePuzzles,
         allowVoiceDingwords,
         termsOfUse: emptyToUndefined(termsOfUse),
@@ -867,7 +850,6 @@ const HuntEditPage = () => {
       signupMessage,
       moreInfo,
       hasGuessQueue,
-      defaultRoles,
       allowUnlockablePuzzles,
       allowVoiceDingwords,
       termsOfUse,
@@ -914,19 +896,6 @@ const HuntEditPage = () => {
   );
 
   const idPrefix = useId();
-
-  const roleOptions = useMemo(() => {
-    const labels: Record<HuntDefaultRole, string> = {
-      operator: t("hunterList.operator", "Operator"),
-    };
-    return HUNT_DEFAULT_ROLES.map(
-      (role): RoleSelectOption => ({ value: role, label: labels[role] }),
-    );
-  }, [t]);
-  const selectedRoleOptions = useMemo(
-    () => roleOptions.filter((option) => defaultRoles.includes(option.value)),
-    [roleOptions, defaultRoles],
-  );
 
   return (
     <Container>
@@ -1032,36 +1001,6 @@ const HuntEditPage = () => {
                 on the hunt's More page. It's a good place for links to
                 resources and other static information. Anyone signed in to
                 Jolly Roger can read it, so don't put anything private here.`,
-              )}
-            </FormText>
-          </Col>
-        </FormGroup>
-
-        <FormGroup
-          as={Row}
-          className="mb-3"
-          controlId={`${idPrefix}-hunt-form-default-roles`}
-        >
-          <FormLabel column xs={3}>
-            {t("huntEdit.defaultRoles.field", "Default roles")}
-          </FormLabel>
-          <Col xs={9}>
-            <Select
-              inputId={`${idPrefix}-hunt-form-default-roles`}
-              isMulti
-              isDisabled={disableForm}
-              options={roleOptions}
-              value={selectedRoleOptions}
-              onChange={onDefaultRolesChanged}
-              theme={theme.reactSelectTheme}
-            />
-            <FormText>
-              {t(
-                "huntEdit.defaultRoles.help",
-                `Every member of this hunt gets these roles' permissions
-                without the roles being assigned to their accounts, but not
-                operator notifications (guesses to check, @operator mentions)
-                or the right to promote and demote operators.`,
               )}
             </FormText>
           </Col>

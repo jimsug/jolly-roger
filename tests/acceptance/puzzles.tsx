@@ -42,7 +42,6 @@ if (Meteor.isClient) {
     name: "Test Hunt",
     mailingLists: [],
     hasGuessQueue: true,
-    defaultRoles: [],
     allowUnlockablePuzzles: true,
     isArchived: false,
     customLinkEmbed: false,

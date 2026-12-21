@@ -22,7 +22,6 @@ describe("hunt folder warnings", function () {
     name: "Folderless hunt",
     mailingLists: [],
     hasGuessQueue: true,
-    defaultRoles: [],
     allowUnlockablePuzzles: false,
     isArchived: false,
     customLinkEmbed: false,

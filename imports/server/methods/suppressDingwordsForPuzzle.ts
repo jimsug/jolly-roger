@@ -21,11 +21,7 @@ defineMethod(suppressDingwordsForPuzzle, {
     }
     const wordToSuppress = word ?? SUPPRESS_ALL_DINGWORDS;
 
-    const { user, hunt: huntDoc } = await checkHuntPuzzleMembership(
-      this.userId,
-      hunt,
-      puzzle,
-    );
+    const { user } = await checkHuntPuzzleMembership(this.userId, hunt, puzzle);
 
     await MeteorUsers.updateAsync(this.userId, {
       $addToSet: { [`suppressedDingwords.${hunt}.${puzzle}`]: wordToSuppress },
@@ -53,7 +49,7 @@ defineMethod(suppressDingwordsForPuzzle, {
       // role mention case (who counted as an active operator at the time).
       const mentioned =
         cn.mentioned ??
-        (dingedByMentions(cn, user) || dingedByRoleMentions(cn, user, huntDoc));
+        (dingedByMentions(cn, user) || dingedByRoleMentions(cn, user));
       if (mentioned) {
         return false;
       }

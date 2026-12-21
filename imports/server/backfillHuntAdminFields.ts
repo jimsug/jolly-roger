@@ -1,6 +1,6 @@
 import Hunts from "../lib/models/Hunts";
 
-// Hunts from before the hunt-admin fields existed lack the four new required
+// Hunts from before the hunt-admin fields existed lack the three new required
 // fields, and hunts written by the Palindrome fork may still carry two fields
 // the schema no longer declares. The schema validator is already attached by
 // the time migrations run, so each document is fixed in a single update that
@@ -12,7 +12,6 @@ export default async function backfillHuntAdminFields() {
   await Hunts.collection.rawCollection().updateMany(
     {
       $or: [
-        { defaultRoles: { $exists: false } },
         { isArchived: { $exists: false } },
         { customLinkEmbed: { $exists: false } },
         { allowUnlockablePuzzles: { $exists: false } },
@@ -23,7 +22,6 @@ export default async function backfillHuntAdminFields() {
     [
       {
         $set: {
-          defaultRoles: { $ifNull: ["$defaultRoles", []] },
           isArchived: { $ifNull: ["$isArchived", false] },
           customLinkEmbed: { $ifNull: ["$customLinkEmbed", false] },
           allowUnlockablePuzzles: {

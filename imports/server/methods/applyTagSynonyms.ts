@@ -1,10 +1,10 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import Logger from "../../Logger";
+import { userMayConfigureTagSynonyms } from "../../lib/fork/permissions";
 import applyTagSynonymsJob from "../../lib/jobs/applyTagSynonyms";
 import Jobs from "../../lib/models/Jobs";
 import MeteorUsers from "../../lib/models/MeteorUsers";
-import { userMayConfigureTagSynonyms } from "../../lib/permission_stubs";
 import applyTagSynonyms from "../../methods/applyTagSynonyms";
 import enqueueJob from "../jobs/framework/enqueueJob";
 import withLock from "../withLock";

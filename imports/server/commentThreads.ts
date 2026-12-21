@@ -1,8 +1,8 @@
 import { Meteor } from "meteor/meteor";
+import { userMayWritePuzzlesForHunt } from "../lib/fork/permissions";
 import isReaction from "../lib/isReaction";
 import ChatMessages from "../lib/models/ChatMessages";
 import ChatNotifications from "../lib/models/ChatNotifications";
-import { userMayWritePuzzlesForHunt } from "../lib/permission_stubs";
 import assertMayCommentInChat from "./boardChatAccess";
 import withLock from "./withLock";
 

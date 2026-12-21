@@ -14,7 +14,10 @@ import Hunts from "../../../../imports/lib/models/Hunts";
 import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
 import Puzzles from "../../../../imports/lib/models/Puzzles";
 import Settings from "../../../../imports/lib/models/Settings";
-import { addUserToRole } from "../../../../imports/lib/permission_stubs";
+import {
+  addUserToRole,
+  DEFAULT_PERMISSION_LEVELS,
+} from "../../../../imports/lib/permission_stubs";
 import boardToken from "../../../../imports/methods/boardToken";
 import deleteBoard from "../../../../imports/methods/deleteBoard";
 import destroyPuzzle from "../../../../imports/methods/destroyPuzzle";
@@ -503,8 +506,15 @@ describe("boards", function () {
       assert.equal(claims.name, "operator@example.com");
     });
 
-    it("counts an operator by default role as an operator but not an assigned one", async function () {
-      await Hunts.updateAsync(huntId, { $set: { defaultRoles: ["operator"] } });
+    it("counts a member the hunt lets edit puzzles as an operator but not an assigned one", async function () {
+      await Hunts.updateAsync(huntId, {
+        $set: {
+          customPermissions: {
+            ...DEFAULT_PERMISSION_LEVELS,
+            editPuzzles: "member",
+          },
+        },
+      });
       const claims = verifyToken(await token(member), SECRET);
       assert.isTrue(claims.operator);
       assert.isFalse(claims.assignedOperator);

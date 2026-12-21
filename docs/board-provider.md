@@ -93,7 +93,7 @@ completion never show it.
 **Methods**, all in `imports/server/board.ts` behind thin method files:
 
 - `Hunts.methods.ensureBoard({ huntId, puzzleId? })`: operators and admins
-  (`userMayWritePuzzlesForHunt`), not on an archived hunt. Calls
+  (`userMayWritePuzzlesForHunt` (imports/lib/fork/permissions.ts)), not on an archived hunt. Calls
   `POST <url>/boards` with `Authorization: Bearer <secret>` and
   `{ scope: { hunt, puzzle? } }`, and stores the answer's `{ id, url }` as
   the scope's board document. Idempotent: an existing document is returned
@@ -129,12 +129,12 @@ board documents to members along with the fact that a service is set up
 id. `mayEdit` is true for a member of a hunt that isn't archived (the
 service applies its own edit policy on top and can only narrow it).
 `operator` is `userMayWritePuzzlesForHunt`: whoever the hunt's
-`editPuzzles` permission lets edit puzzles (by default operators, assigned
-or by the hunt's default roles, hunt owners and admins), the same notion
+`editPuzzles` permission lets edit puzzles (by default operators, hunt
+owners and admins; every member where the hunt allows it), the same notion
 the whiteboard's "operators only" policy uses. `assignedOperator` is
 `userMayMakeOperatorForHunt`: whoever the hunt's `manageOperators`
-permission lets manage operators, counting assigned roles only (by default
-assigned operators, hunt owners and admins), which is who may change the
+permission lets manage operators (by default operators, hunt owners and
+admins; never plain members), which is who may change the
 edit policy and lock the layout, as the fork's whiteboard gated them. `exp` is five minutes out, in milliseconds.
 The token is `base64url(JSON claims) + "." + base64url(HMAC-SHA256(that,
 secret))`, which is exactly what the service's `server/token.ts` verifies;

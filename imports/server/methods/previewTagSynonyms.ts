@@ -1,8 +1,8 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
+import { userMayConfigureTagSynonyms } from "../../lib/fork/permissions";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
-import { userMayConfigureTagSynonyms } from "../../lib/permission_stubs";
 import previewTagSynonyms, {
   type TagSynonymPreview,
 } from "../../methods/previewTagSynonyms";

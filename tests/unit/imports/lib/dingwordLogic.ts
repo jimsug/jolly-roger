@@ -269,17 +269,7 @@ describe("dingwordLogic", function () {
       assert.isTrue(dingedByRoleMentions(message(mention), operator));
       assert.isFalse(dingedByRoleMentions(message(mention), user([])));
       const member = user([], { hunts: [HUNT] });
-      assert.isTrue(
-        dingedByRoleMentions(message(mention), member, {
-          _id: HUNT,
-          defaultRoles: ["operator"],
-        }),
-        "Default roles count for members when the hunt is passed",
-      );
-      assert.isFalse(
-        dingedByRoleMentions(message(mention), member),
-        "Without the hunt document, default roles are unknown",
-      );
+      assert.isFalse(dingedByRoleMentions(message(mention), member));
     });
   });
 

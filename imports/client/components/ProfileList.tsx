@@ -35,7 +35,6 @@ import { formatDiscordName } from "../../lib/discord";
 import isAdmin from "../../lib/isAdmin";
 import type { HuntType } from "../../lib/models/Hunts";
 import {
-  huntGrantsRoleByDefault,
   huntRoleForUser,
   huntRolesUserMayAssign,
 } from "../../lib/permission_stubs";
@@ -258,26 +257,13 @@ const HuntRoleControl = ({
   user: Meteor.User;
   hunt: HuntType;
 }) => {
-  const { role, assignableRoles, userIsAdmin, operatorByDefault } =
-    useTracker(() => {
-      return {
-        role: huntRoleForUser(user, hunt._id),
-        assignableRoles: huntRolesUserMayAssign(Meteor.user(), hunt, user),
-        userIsAdmin: isAdmin(user),
-        operatorByDefault: huntGrantsRoleByDefault(hunt, "operator"),
-      };
-    }, [user, hunt]);
-
-  // When the hunt makes every member an operator there is no operator to
-  // promote or demote: everyone shows as one, and only hunt owner can be
-  // given or taken away.
-  const shownRole: ConfiguredPermissionLevel =
-    operatorByDefault && role === "member" ? "operator" : role;
-  const shownRoles: ConfiguredPermissionLevel[] = operatorByDefault
-    ? assignableRoles.includes("hunt_owner")
-      ? ["hunt_owner", "operator"]
-      : []
-    : assignableRoles;
+  const { role, assignableRoles, userIsAdmin } = useTracker(() => {
+    return {
+      role: huntRoleForUser(user, hunt._id),
+      assignableRoles: huntRolesUserMayAssign(Meteor.user(), hunt, user),
+      userIsAdmin: isAdmin(user),
+    };
+  }, [user, hunt]);
 
   // The confirmation modal is mounted (and shown) the first time a new role is
   // picked, and then reshown for later picks.
@@ -286,13 +272,13 @@ const HuntRoleControl = ({
   const onSelect = useCallback(
     (eventKey: string | null) => {
       const parsed = ConfiguredPermissionLevelEnum.safeParse(eventKey);
-      if (!parsed.success || parsed.data === shownRole) {
+      if (!parsed.success || parsed.data === role) {
         return;
       }
       setPendingRole(parsed.data);
       modalRef.current?.show();
     },
-    [shownRole],
+    [role],
   );
 
   const preventPropagation = useCallback((e: MouseEvent) => {
@@ -308,28 +294,23 @@ const HuntRoleControl = ({
   };
 
   let roleDisplay;
-  if (shownRoles.length > 0) {
+  if (assignableRoles.length > 0) {
     roleDisplay = (
       <Dropdown onSelect={onSelect}>
         <Dropdown.Toggle size="sm" variant="outline-secondary">
-          {roleLabels[shownRole]}
+          {roleLabels[role]}
         </Dropdown.Toggle>
         <Dropdown.Menu>
-          {shownRoles.map((r) => (
-            <Dropdown.Item
-              key={r}
-              as="button"
-              eventKey={r}
-              active={r === shownRole}
-            >
+          {assignableRoles.map((r) => (
+            <Dropdown.Item key={r} as="button" eventKey={r} active={r === role}>
               {roleLabels[r]}
             </Dropdown.Item>
           ))}
         </Dropdown.Menu>
       </Dropdown>
     );
-  } else if (shownRole !== "member") {
-    roleDisplay = <Badge bg="primary">{roleLabels[shownRole]}</Badge>;
+  } else if (role !== "member") {
+    roleDisplay = <Badge bg="primary">{roleLabels[role]}</Badge>;
   }
 
   return (

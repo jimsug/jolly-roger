@@ -1,9 +1,9 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import Logger from "../../Logger";
+import { userMayConfigureTagSynonyms } from "../../lib/fork/permissions";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Settings from "../../lib/models/Settings";
-import { userMayConfigureTagSynonyms } from "../../lib/permission_stubs";
 import {
   cleanTagSynonymRules,
   type TagSynonymProblem,

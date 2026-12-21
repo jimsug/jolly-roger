@@ -5,7 +5,6 @@ import { Meteor } from "meteor/meteor";
 import type { Mongo } from "meteor/mongo";
 import Logger from "../Logger";
 import { GLOBAL_SCOPE } from "../lib/isAdmin";
-import Hunts from "../lib/models/Hunts";
 import MeteorUsers from "../lib/models/MeteorUsers";
 import type { ProfileFields } from "../lib/models/User";
 import { userHasEffectiveRoleForHunt } from "../lib/permission_stubs";
@@ -288,16 +287,10 @@ Meteor.publish("profile", async function (userId: unknown) {
 Meteor.publish("huntRoles", async function (huntId: unknown) {
   check(huntId, String);
 
-  await republishOnUserChange(this, ["hunts", "roles"], async (u) => {
+  await republishOnUserChange(this, ["hunts", "roles"], (u) => {
     // Publish roles to all hunt members, so everyone can see who the
     // operators and hunt owners are.
-    if (
-      !userHasEffectiveRoleForHunt(
-        u,
-        await Hunts.findOneAsync(huntId),
-        "member",
-      )
-    ) {
+    if (!userHasEffectiveRoleForHunt(u, huntId, "member")) {
       return undefined;
     }
 

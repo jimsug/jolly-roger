@@ -26,6 +26,7 @@ import Tooltip from "react-bootstrap/Tooltip";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import styled, { css } from "styled-components";
+import { notifiesOfGuessesByDefault } from "../../lib/fork/permissions";
 import type { GuessQueueFilterableState } from "../../lib/guessShownInQueue";
 import guessShownInQueue, {
   GUESS_QUEUE_FILTERABLE_STATES,
@@ -417,13 +418,10 @@ const GuessQueuePage = () => {
     () => userHasPermissionForAction(Meteor.user(), hunt, "operateGuessQueue"),
     [hunt],
   );
-  // Matches the notification center's default: an assigned role, not the
-  // hunt's default roles, turns notifications on until you choose.
+  // Matches the notification center's default (see
+  // notifiesOfGuessesByDefault)
   const notifyByDefault = useTracker(
-    () =>
-      userHasPermissionForAction(Meteor.user(), hunt, "operateGuessQueue", {
-        includeDefaultRoles: false,
-      }),
+    () => notifiesOfGuessesByDefault(Meteor.user(), hunt),
     [hunt],
   );
   const showNotifications = explicitShowNotifications ?? notifyByDefault;

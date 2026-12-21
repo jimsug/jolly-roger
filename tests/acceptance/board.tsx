@@ -94,7 +94,6 @@ if (Meteor.isClient) {
     name: "Board Hunt",
     mailingLists: [],
     hasGuessQueue: true,
-    defaultRoles: [],
     allowUnlockablePuzzles: false,
     isArchived: false,
     customLinkEmbed: false,

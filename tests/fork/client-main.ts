@@ -1,5 +1,6 @@
 // The fork's tests, imported once from ../client-main.ts so that file
 // stays as upstream has it.
+import "../unit/fork/lib/permissions";
 import "../unit/imports/lib/chatMessagePath";
 import "../unit/imports/lib/chatMessagePlainText";
 import "../unit/imports/lib/correctedAnswer";

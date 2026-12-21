@@ -4,7 +4,7 @@ import type { SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useEventListener, useLocalStorage } from "usehooks-ts";
 import isAdmin from "../../lib/isAdmin";
-import { listAssignedRolesForHunt } from "../../lib/permission_stubs";
+import { listAllRolesForHunt } from "../../lib/permission_stubs";
 
 export type AppThemeState = "dark" | "light" | "auto";
 export const useAppThemeState = () => {
@@ -37,14 +37,14 @@ export const useOperatorActionsHidden = () => {
 export const useOperatorActionsHiddenForHunt = (huntId: string) => {
   const [operatorActionsHidden, setOperatorActionsHidden] =
     useOperatorActionsHidden();
-  // Until they pick a mode, people who are operators only because the hunt
-  // makes every member one start in Solver mode (#308). Assigned operators
-  // and admins start in Deputy mode, as before.
+  // Until they pick a mode, people who may operate only because the hunt lets
+  // every member start in Solver mode (#308). Assigned operators and admins
+  // start in Deputy mode, as before.
   const hiddenByDefault = useTracker(() => {
     const user = Meteor.user();
     return (
       !isAdmin(user) &&
-      !listAssignedRolesForHunt(user, { _id: huntId }).includes("operator")
+      !listAllRolesForHunt(user, { _id: huntId }).includes("operator")
     );
   }, [huntId]);
   return [

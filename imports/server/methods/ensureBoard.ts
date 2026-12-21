@@ -1,11 +1,11 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import i18n from "i18next";
+import { userMayWritePuzzlesForHunt } from "../../lib/fork/permissions";
 import { contentFromMessage } from "../../lib/models/ChatMessages";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
-import { userMayWritePuzzlesForHunt } from "../../lib/permission_stubs";
 import ensureBoardMethod from "../../methods/ensureBoard";
 import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import { boardScope, ensureBoard, findBoard } from "../board";

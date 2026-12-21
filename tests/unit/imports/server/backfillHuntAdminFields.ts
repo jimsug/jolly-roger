@@ -45,7 +45,6 @@ describe("backfillHuntAdminFields migration", function () {
     await backfillHuntAdminFields();
 
     const hunt = await Hunts.findOneAsync(huntId);
-    assert.deepEqual(hunt?.defaultRoles, []);
     assert.isFalse(hunt?.isArchived);
     assert.isFalse(hunt?.customLinkEmbed);
     assert.isFalse(hunt?.allowUnlockablePuzzles);
@@ -67,7 +66,6 @@ describe("backfillHuntAdminFields migration", function () {
 
     const hunt = await Hunts.findOneDeletedAsync(huntId);
     assert.isTrue(hunt?.isArchived);
-    assert.deepEqual(hunt?.defaultRoles, []);
     assert.notProperty(hunt ?? {}, "allowPuzzleEmbed");
     assert.notProperty(hunt ?? {}, "originalHuntUrlRegex");
 

@@ -26,7 +26,6 @@ if (Meteor.isClient) {
     name: "Nav Hunt",
     mailingLists: [],
     hasGuessQueue: true,
-    defaultRoles: [],
     allowUnlockablePuzzles: false,
     isArchived: false,
     customLinkEmbed: false,

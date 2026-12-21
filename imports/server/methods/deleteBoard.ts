@@ -1,8 +1,8 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
+import { userMayWritePuzzlesForHunt } from "../../lib/fork/permissions";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
-import { userMayWritePuzzlesForHunt } from "../../lib/permission_stubs";
 import deleteBoard from "../../methods/deleteBoard";
 import { removeBoard } from "../board";
 import defineMethod from "./defineMethod";
