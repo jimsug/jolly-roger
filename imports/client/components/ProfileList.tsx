@@ -5,7 +5,7 @@ import { faEraser } from "@fortawesome/free-solid-svg-icons/faEraser";
 import { faPlus } from "@fortawesome/free-solid-svg-icons/faPlus";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type React from "react";
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent } from "react";
 import {
   useCallback,
   useId,
@@ -40,7 +40,7 @@ import {
 } from "../../lib/permission_stubs";
 import type { ConfiguredPermissionLevel } from "../../lib/permissions";
 import { ConfiguredPermissionLevelEnum } from "../../lib/permissions";
-import type { UserStatusSummary } from "../../lib/summarizeUserStatuses";
+import sortUsersByDisplayName from "../../lib/sortUsersByDisplayName";
 import clearHuntInvitationCode from "../../methods/clearHuntInvitationCode";
 import generateHuntInvitationCode from "../../methods/generateHuntInvitationCode";
 import setHuntRole from "../../methods/setHuntRole";
@@ -48,7 +48,10 @@ import syncHuntDiscordRole from "../../methods/syncHuntDiscordRole";
 import useFocusRefOnFindHotkey from "../hooks/useFocusRefOnFindHotkey";
 import Avatar from "./Avatar";
 import CopyToClipboardButton from "./CopyToClipboardButton";
-import UserStatusBadge from "./UserStatusBadge";
+import {
+  type ProfileListExtras,
+  ProfileNameLink,
+} from "./fork/profiles/ProfileListExtras";
 
 const ProfilesSummary = styled.div`
   text-align: right;
@@ -71,10 +74,6 @@ const ImageBlock = styled.div`
   flex-direction: column;
   align-items: center;
   justify-content: center;
-`;
-
-const StatusBlock = styled.div`
-  margin-left: 0.5rem;
 `;
 
 const OperatorBox = styled.div`
@@ -433,8 +432,7 @@ const ProfileList = ({
   users,
   roles,
   invitationCode,
-  title,
-  presence,
+  fork,
 }: {
   hunt?: HuntType;
   canInvite?: boolean;
@@ -443,17 +441,7 @@ const ProfileList = ({
   users: Meteor.User[];
   roles?: Record<string, string[]>;
   invitationCode?: string;
-  // Replaces the default heading, "List of hunters"
-  title?: ReactNode;
-  // Presence per user, the titles of the puzzles it refers to and the clock
-  // the badges age against (hunt lists only)
-  presence?: {
-    userStatuses: Record<string, UserStatusSummary>;
-    puzzleTitles: Map<string, string>;
-    // The hunt's whiteboard (its hidden puzzle), which links to the board
-    whiteboardPuzzle: string | undefined;
-    now: Date;
-  };
+  fork?: ProfileListExtras;
 }) => {
   const [searchString, setSearchString] = useState("");
 
@@ -715,11 +703,11 @@ const ProfileList = ({
 
   const searchId = useId();
 
-  const matching = users.filter(matcher);
+  const matching = sortUsersByDisplayName(users).filter(matcher);
 
   return (
     <div>
-      <h1>{title ?? t("hunterList.title", "List of hunters")}</h1>
+      <h1>{fork?.title ?? t("hunterList.title", "List of hunters")}</h1>
       <ProfilesSummary>
         {t("hunterList.totalHunters", "Total hunters")}: {users.length}
       </ProfilesSummary>
@@ -759,26 +747,8 @@ const ProfileList = ({
                 <ImageBlock>
                   <Avatar {...user} size={40} />
                 </ImageBlock>
-                <Link
-                  to={
-                    hunt
-                      ? `/hunts/${hunt._id}/hunters/${user._id}`
-                      : `/users/${user._id}`
-                  }
-                >
-                  {name}
-                </Link>
-                {hunt && presence && (
-                  <StatusBlock>
-                    <UserStatusBadge
-                      summary={presence.userStatuses[user._id]}
-                      huntId={hunt._id}
-                      puzzleTitles={presence.puzzleTitles}
-                      whiteboardPuzzle={presence.whiteboardPuzzle}
-                      now={presence.now}
-                    />
-                  </StatusBlock>
-                )}
+                <ProfileNameLink hunt={hunt} user={user} name={name} />
+                {hunt && fork?.renderUserExtras?.(user)}
                 {hunt && <HuntRoleControl hunt={hunt} user={user} />}
               </ListItemContainer>
             </ListGroupItem>
