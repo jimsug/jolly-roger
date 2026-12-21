@@ -4,6 +4,7 @@ files:
   - imports/client/components/CallSection.tsx
   - imports/client/components/ChatPeople.tsx
   - imports/client/components/PersonActions.tsx
+  - imports/client/components/fork/call/PeerExtras.tsx
   - imports/client/components/PuzzleDocuments.tsx
   - imports/client/components/PuzzlePage.tsx
   - imports/client/components/puzzleSides.ts
@@ -13,7 +14,7 @@ files:
   - imports/server/methods/ensureBoard.ts
   - imports/server/methods/undestroyPuzzle.ts
   - imports/server/subscribers.ts
-updated: 2026-12-21T06:50:00Z
+updated: 2026-12-21T06:54:00Z
 ---
 
 # Puzzle boards

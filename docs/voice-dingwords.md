@@ -40,9 +40,10 @@ files:
   - imports/client/voice/useDeviceCheck.ts
   - imports/client/components/VoiceDeviceStatus.tsx
   - imports/client/components/VoiceTranscriptionBadge.tsx
+  - imports/client/components/fork/call/SelfVoiceExtras.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-21T06:50:00Z
+updated: 2026-12-21T06:54:00Z
 ---
 
 # Voice dingwords (plan)
