@@ -41,7 +41,7 @@ files:
   - imports/client/components/VoiceTranscriptionBadge.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-21T06:18:00Z
+updated: 2026-12-21T06:43:00Z
 ---
 
 # Voice dingwords (plan)
