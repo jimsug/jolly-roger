@@ -1203,6 +1203,7 @@ const ChatInput = React.memo(
         return;
       }
       uploadImageFile(file);
+      e.target.value = "";
     }
 
     const enabledChatImage = useChatImagesEnabled();
