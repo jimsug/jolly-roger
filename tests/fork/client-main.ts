@@ -1,8 +1,8 @@
 // The fork's tests, imported once from ../client-main.ts so that file
 // stays as upstream has it.
 import "../unit/fork/lib/permissions";
-import "../unit/imports/lib/chatMessagePath";
-import "../unit/imports/lib/chatMessagePlainText";
+import "../unit/fork/lib/chatMessagePath";
+import "../unit/fork/lib/chatMessagePlainText";
 import "../unit/imports/lib/correctedAnswer";
 import "../unit/imports/lib/defaultHuntTags";
 import "../unit/fork/lib/dingwordMatch";
@@ -38,10 +38,10 @@ import "../unit/fork/client/useChatScrollExtras";
 import "../unit/fork/client/useForkPuzzleForm";
 import "../unit/imports/client/bookmarkButton";
 import "../unit/imports/client/browserCall";
-import "../unit/imports/client/chatEditorContent";
+import "../unit/fork/client/chatEditorContent";
 import "../unit/imports/client/DocumentDisplay";
 import "../unit/fork/client/guessLevels";
-import "../unit/imports/client/HighlightsPanel";
+import "../unit/fork/client/HighlightsPanel";
 import "../unit/imports/client/InsertImage";
 import "../unit/imports/client/LinkAccountsNudge";
 import "../unit/imports/client/micCapture";
@@ -63,7 +63,7 @@ import "../unit/imports/client/transcriber";
 import "../unit/imports/client/transcriberProtocol";
 import "../unit/imports/client/transcriptionTest";
 import "../unit/imports/client/typedSubscribe";
-import "../unit/imports/client/uploadChatImage";
+import "../unit/fork/client/uploadChatImage";
 import "../unit/imports/client/useCallState";
 import "../unit/imports/client/useMediaSessionMute";
 import "../unit/imports/client/usePushToTalk";
