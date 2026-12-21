@@ -76,6 +76,9 @@ function asFlatString(
   puzzles: Map<string, PuzzleType>,
   t: TFunction,
 ): string {
+  if (!chatMessage.content) {
+    return t("chat.deleted", "(message deleted)");
+  }
   return firehosePlainText(chatMessage.content, displayNames, puzzles, t);
 }
 
@@ -113,14 +116,14 @@ const Message = React.memo(
           {displayName}
           {": "}
         </span>
-        {msg.deletedAt ? (
+        {!msg.content ? (
           <DeletedSpan>{t("chat.deleted", "Message deleted")}</DeletedSpan>
         ) : hasNewline ? (
           <PreWrapSpan>{messageText}</PreWrapSpan>
         ) : (
           <span>{messageText}</span>
         )}
-        {msg.editedAt && !msg.deletedAt && (
+        {msg.editedAt && msg.content && (
           <>
             {" "}
             <EditedMark editedAt={msg.editedAt} />

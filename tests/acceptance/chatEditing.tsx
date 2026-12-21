@@ -181,6 +181,7 @@ if (Meteor.isClient) {
         type: "message",
         children: [{ text: "Original message (fixed)" }],
       });
+      assert.isTrue(saved?.edited);
       assert.instanceOf(saved?.editedAt, Date);
       assert.exists(
         within(rowOf("Original message (fixed)")).getByText("(edited)"),
@@ -205,8 +206,8 @@ if (Meteor.isClient) {
       });
       assert.exists(rowOf("A reply from Other"));
       const deleted = await ChatMessages.findOneAsync(mineId);
-      assert.instanceOf(deleted?.deletedAt, Date);
-      assert.deepEqual(deleted?.content.children, []);
+      assert.exists(deleted);
+      assert.isUndefined(deleted?.content);
       const reply = await ChatMessages.findOneAsync({ parentId: mineId });
       assert.exists(reply, "the reply still points at it");
     });

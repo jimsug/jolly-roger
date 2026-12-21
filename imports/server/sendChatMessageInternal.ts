@@ -56,7 +56,7 @@ export default async function sendChatMessageInternal({
   let thread: string | undefined;
   if (parentId !== undefined) {
     const parent = await ChatMessages.findOneAsync(parentId, {
-      projection: { puzzle: 1, comment: 1, thread: 1, deletedAt: 1 },
+      projection: { puzzle: 1, comment: 1, thread: 1, content: 1 },
     });
     if (parent?.puzzle !== puzzleId) {
       throw new Meteor.Error(
@@ -66,7 +66,7 @@ export default async function sendChatMessageInternal({
     }
     // A deleted message can still be replied to, but its reactions went with
     // its content and none are shown on it
-    if (parent.deletedAt && isReaction({ content, parentId })) {
+    if (!parent.content && isReaction({ content, parentId })) {
       throw new Meteor.Error(400, "That message has been deleted");
     }
     thread = parent.comment ? parent._id : parent.thread;
@@ -117,13 +117,13 @@ export default async function sendChatMessageInternal({
     if (!reaction.isNew) {
       return reaction.id;
     }
-    // A delete that set deletedAt after the check above may have looked for
-    // reactions before this one was inserted, so it is taken back here
+    // A delete that emptied the parent after the check above may have looked
+    // for reactions before this one was inserted, so it is taken back here
     // instead
     const parentNow = await ChatMessages.findOneAsync(parentId, {
-      projection: { deletedAt: 1 },
+      projection: { content: 1 },
     });
-    if (parentNow?.deletedAt) {
+    if (parentNow && !parentNow.content) {
       await ChatMessages.removeAsync(reaction.id);
       throw new Meteor.Error(400, "That message has been deleted");
     }

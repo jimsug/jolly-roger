@@ -202,8 +202,8 @@ is there); this server judges the rest. A pin on a card carries the card's
 puzzle (`comment.puzzle`), which is how `boardCommentAudience` finds the
 people to tell. Chat here answers a service board's comments
 (`boardChatAccess.ts`): anyone in the hunt until it's archived. Deleting a
-comment from chat takes its thread with it, by the same rules as on the
-board (`commentThreads.ts`). "Show on board" in that chat posts `{ t: "focus", comment }`
+comment from chat (`deleteChatComment`; chat's own delete refuses one) takes
+its thread with it, by the same rules as on the board (`commentThreads.ts`). "Show on board" in that chat posts `{ t: "focus", comment }`
 to the board's iframe (`boardFrame.ts`), which pans to it without
 reloading; a face in a puzzle's chat can post `{ t: "follow", user }`.
 Messages wait until the board posts `{ t: "ready" }`, since one sent while

@@ -19,6 +19,14 @@ import { MentionSpan, PuzzleSpan } from "./FancyEditor";
 // This file implements standalone rendering for the MessageElement format
 // defined by FancyEditor, for use in the chat pane.
 
+const EditedIndicator = styled.span`
+  font-size: 11px;
+  color: #888;
+  font-style: italic;
+  margin-left: 4px;
+  user-select: none;
+`;
+
 const ResponsiveImage = ({
   src,
   onLoadCB,
@@ -111,34 +119,22 @@ const PuzzleMention = ({ puzzleId }: { puzzleId: string }) => {
   );
 };
 
-const DeletedMessage = styled.div`
-  color: ${({ theme }) => theme.colors.textSecondary};
-  font-style: italic;
-`;
-
 const ChatMessage = ({
   message,
   displayNames,
   selfUserId,
   roles,
+  isEdited,
   imageOnLoad,
-  deleted = false,
 }: {
   message: ChatMessageContentType;
   displayNames: Map<string, string>;
   selfUserId: string;
   roles: string[];
+  isEdited?: boolean;
   imageOnLoad?: () => void;
-  // Its sender deleted it, which leaves this in its place
-  deleted?: boolean;
 }) => {
   const { t } = useTranslation();
-  if (deleted) {
-    return (
-      <DeletedMessage>{t("chat.deleted", "Message deleted")}</DeletedMessage>
-    );
-  }
-
   const children = message.children.map((child, i) => {
     if (nodeIsMention(child)) {
       const displayName = displayNames.get(child.userId);
@@ -163,7 +159,14 @@ const ChatMessage = ({
     }
   });
 
-  return <div>{children}</div>;
+  return (
+    <div>
+      {children}
+      {isEdited && (
+        <EditedIndicator>{t("chat.edited", "(edited)")}</EditedIndicator>
+      )}
+    </div>
+  );
 };
 
 export default ChatMessage;

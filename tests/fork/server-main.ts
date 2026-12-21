@@ -25,6 +25,7 @@ import "../unit/imports/lib/tagNames";
 import "../unit/imports/lib/unlinkedServices";
 import "../unit/imports/Logger";
 
+import "../unit/fork/server/convertChatEditsToUpstream";
 import "../unit/fork/server/splitSharedNumbering";
 import "../unit/imports/server/accountForGoogleInvitation";
 import "../unit/imports/server/answersUpdatedAt";

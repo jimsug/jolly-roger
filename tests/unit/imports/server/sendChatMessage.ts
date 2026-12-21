@@ -191,7 +191,7 @@ describe("sendChatMessage", function () {
   it("keeps the text of an ordinary message as sent", async function () {
     await send(memberId, text("  /pinned to the wall "));
     const [message] = await messagesOn(puzzleId);
-    const child = message!.content.children[0]!;
+    const child = message!.content!.children[0]!;
     assert.isTrue(nodeIsText(child));
     assert.equal(nodeIsText(child) ? child.text : "", "  /pinned to the wall ");
     assert.notProperty(message, "pinTs");

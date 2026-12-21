@@ -24,12 +24,15 @@ const ChatNotificationHooks: Hookset = {
     // Dingwords can be disabled (they're comparatively expensive, since they do big-O(users) work),
     // but @-mentions cannot (they're cheap, doing big-O(message components) work).
 
-    const chatMessage = (await ChatMessages.findOneAsync(chatMessageId))!;
+    const chatMessage = await ChatMessages.findOneAsync(chatMessageId);
+    if (!chatMessage?.content) {
+      return;
+    }
     // A reaction is an emoji on someone else's message, not something said.
     if (isReaction(chatMessage)) {
       return;
     }
-    const { sender } = chatMessage;
+    const { sender, content } = chatMessage;
 
     // Collect users to notify, recording why (a mention, the dingwords that
     // matched, or both; a whiteboard thread they're in; a comment on the
@@ -61,7 +64,7 @@ const ChatNotificationHooks: Hookset = {
 
     // Notify for @-mentions in message.
     await Promise.all(
-      chatMessage.content.children.map(async (child) => {
+      content.children.map(async (child) => {
         if (nodeIsMention(child)) {
           const mentionedUserId = child.userId;
           // Don't have messages notify yourself.
@@ -153,9 +156,7 @@ const ChatNotificationHooks: Hookset = {
     const thread = commentThreadOf(chatMessage);
     const mentionedPuzzles = [
       ...new Set(
-        chatMessage.content.children
-          .filter(nodeIsPuzzle)
-          .map((child) => child.puzzleId),
+        content.children.filter(nodeIsPuzzle).map((child) => child.puzzleId),
       ),
     ];
     await Promise.all(
@@ -166,7 +167,7 @@ const ChatNotificationHooks: Hookset = {
             sender,
             puzzle: chatMessage.puzzle,
             hunt: chatMessage.hunt,
-            content: chatMessage.content,
+            content,
             timestamp: chatMessage.timestamp,
             message: chatMessage._id,
             // Recorded so the toast can offer to mute the words that dinged,

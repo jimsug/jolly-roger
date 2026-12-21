@@ -44,6 +44,7 @@ import "./unit/imports/server/mergeUsers";
 
 import "./acceptance/attentionReporting";
 import "./acceptance/authentication";
+import "./acceptance/chatActions";
 import "./acceptance/chatHooks";
 import "./acceptance/emails";
 import "./acceptance/huntMembershipChecks";

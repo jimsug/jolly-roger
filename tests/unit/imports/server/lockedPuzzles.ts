@@ -104,7 +104,7 @@ describe("locked puzzles", function () {
     const messages = await ChatMessages.find({ puzzle: puzzleId }).fetchAsync();
     assert.lengthOf(messages, 1);
     assert.isTrue(
-      messages[0]!.content.children.some(
+      messages[0]!.content!.children.some(
         (child) =>
           "type" in child &&
           child.type === "mention" &&

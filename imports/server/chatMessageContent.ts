@@ -1,6 +1,8 @@
-import { check, Match } from "meteor/check";
 import { Meteor } from "meteor/meteor";
-import type { ChatMessageContentType } from "../lib/models/ChatMessages";
+import {
+  type ChatMessageContentType,
+  checkChatMessageContent,
+} from "../lib/models/ChatMessages";
 import Puzzles from "../lib/models/Puzzles";
 import nodeIsImage from "../lib/nodeIsImage";
 import nodeIsPuzzle from "../lib/nodeIsPuzzle";
@@ -12,32 +14,7 @@ export function parseChatMessageContent(
   content: string,
 ): ChatMessageContentType {
   const contentObj: unknown = JSON.parse(content);
-  check(contentObj, {
-    type: "message" as const,
-    children: [
-      Match.OneOf(
-        {
-          type: "mention" as const,
-          userId: String,
-        },
-        {
-          type: "role-mention" as const,
-          roleId: "operator" as const,
-        },
-        {
-          type: "image" as const,
-          url: String,
-        },
-        {
-          type: "puzzle" as const,
-          puzzleId: String,
-        },
-        {
-          text: String,
-        },
-      ),
-    ],
-  });
+  checkChatMessageContent(contentObj);
   return contentObj;
 }
 

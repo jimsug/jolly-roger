@@ -160,6 +160,7 @@ import DocumentDisplay, {
 import EditedMark from "./EditedMark";
 import type { FancyEditorHandle } from "./FancyEditor";
 import FancyEditor from "./FancyEditor";
+import DeletedChatMessage from "./fork/chat/DeletedChatMessage";
 import GuessState from "./GuessState";
 import {
   GUESS_CONFIDENCE_LEVELS,
@@ -211,8 +212,8 @@ type FilteredChatFields =
   | "parentId"
   | "comment"
   | "thread"
-  | "editedAt"
-  | "deletedAt";
+  | "edited"
+  | "editedAt";
 type FilteredChatMessageType = Pick<ChatMessageType, FilteredChatFields>;
 // Shared by every message without reactions, so their memoised props hold
 const NO_REACTIONS: FilteredChatMessageType[] = [];
@@ -767,7 +768,7 @@ export const ChatHistoryMessage = React.memo(
     const reply = useCallback(() => onReply(messageId), [onReply, messageId]);
 
     // Its sender deleted it: it stays only to keep replies in context
-    const isDeleted = !!message.deletedAt;
+    const isDeleted = !message.content;
     const canEdit =
       !!onEdit && message.sender !== undefined && message.sender === selfUserId;
     const edit = useCallback(() => onEdit?.(messageId), [onEdit, messageId]);
@@ -873,8 +874,13 @@ export const ChatHistoryMessage = React.memo(
             <strong>{senderDisplayName}</strong>
           </ChatMessageSender>
         )}
-        {isEditing && !isDeleted ? (
-          <InlineChatEditor message={message} onDone={stopEditing} />
+        {!message.content ? (
+          <DeletedChatMessage />
+        ) : isEditing ? (
+          <InlineChatEditor
+            message={{ ...message, content: message.content }}
+            onDone={stopEditing}
+          />
         ) : (
           <ChatMessage
             message={message.content}
@@ -882,7 +888,6 @@ export const ChatHistoryMessage = React.memo(
             selfUserId={selfUserId}
             roles={roles}
             imageOnLoad={imageOnLoad}
-            deleted={isDeleted}
           />
         )}
         {boardFocus && message.comment && (
@@ -1250,7 +1255,7 @@ const ChatHistory = React.memo(
                 imageOnLoad={scrollChat}
                 canDelete={
                   msg.sender === selfUser._id &&
-                  !msg.deletedAt &&
+                  !!msg.content &&
                   !(msg.comment && commentsWithOthersReplies.has(msg._id))
                 }
                 isEditing={editingId === msg._id}
@@ -1674,7 +1679,7 @@ const ChatSection = React.memo(
       chatMessages.forEach((message) => {
         if (
           message.pinTs &&
-          !message.deletedAt &&
+          message.content &&
           !isReaction(message) &&
           (!newest?.pinTs || message.pinTs > newest.pinTs)
         ) {
@@ -3542,7 +3547,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
       if (
         message.sender === undefined ||
         message.timestamp.getTime() <= lastSeen ||
-        message.deletedAt ||
+        !message.content ||
         isReaction(message)
       ) {
         continue;

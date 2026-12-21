@@ -109,7 +109,7 @@ describe("pinned chat messages", function () {
       children: [{ text: "/pin " }, { type: "mention", userId: otherMemberId }],
     });
     const [message] = await messagesOn(puzzleId);
-    assert.deepEqual(message!.content.children, [
+    assert.deepEqual(message!.content!.children, [
       { type: "mention", userId: otherMemberId },
     ]);
     assert.instanceOf(message!.pinTs, Date);

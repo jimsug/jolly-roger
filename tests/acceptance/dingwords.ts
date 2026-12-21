@@ -669,7 +669,7 @@ if (Meteor.isClient) {
           ).fetchAsync()
         )
           .filter((message) => !message.sender)
-          .map((message) => message.content.children[0])
+          .map((message) => message.content?.children[0])
           .map((child) => (child && nodeIsText(child) ? child.text : ""));
         return lines.find((line) => line.includes("was marked"));
       };

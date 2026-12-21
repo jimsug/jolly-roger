@@ -30,3 +30,4 @@ import "../methods/voiceDingwordReceivers";
 import "../methods/voiceModelLocation";
 import "../methods/voiceSamplePassage";
 import "../methods/withdrawPuzzleInterest";
+import "./methods/deleteChatComment";

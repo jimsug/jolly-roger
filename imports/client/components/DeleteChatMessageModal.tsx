@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import type { ChatMessageType } from "../../lib/models/ChatMessages";
 import deleteChatMessage from "../../methods/deleteChatMessage";
+import deleteChatComment from "../../methods/fork/deleteChatComment";
 import ChatMessage from "./ChatMessage";
 
 const Preview = styled.div`
@@ -70,8 +71,12 @@ const DeleteChatMessageModal = ({
         onHide();
       }
     };
-    deleteChatMessage.call({ messageId }, done);
-  }, [messageId, onHide]);
+    if (isComment) {
+      deleteChatComment.call({ chatMessageId: messageId }, done);
+    } else {
+      deleteChatMessage.call({ chatMessageId: messageId }, done);
+    }
+  }, [messageId, isComment, onHide]);
 
   return (
     <Modal show={!!message} onHide={onHide}>
@@ -92,7 +97,7 @@ const DeleteChatMessageModal = ({
               "chat.deleteModal.confirm",
               'Delete this message? Everyone will see "Message deleted" in its place, and replies to it stay. This can\'t be undone.',
             )}
-        {shown && (
+        {shown?.content && (
           <Preview>
             <ChatMessage
               message={shown.content}
