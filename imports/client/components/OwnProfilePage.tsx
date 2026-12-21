@@ -6,13 +6,11 @@ import { faBookmark } from "@fortawesome/free-solid-svg-icons/faBookmark";
 import { faPencil } from "@fortawesome/free-solid-svg-icons/faPencil";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons/faSpinner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import type React from "react";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Badge from "react-bootstrap/Badge";
 import Button from "react-bootstrap/Button";
 import Container from "react-bootstrap/Container";
-import FormCheck from "react-bootstrap/FormCheck";
 import type { FormControlProps } from "react-bootstrap/FormControl";
 import FormControl from "react-bootstrap/FormControl";
 import FormGroup from "react-bootstrap/FormGroup";
@@ -20,7 +18,7 @@ import FormLabel from "react-bootstrap/FormLabel";
 import FormText from "react-bootstrap/FormText";
 import ListGroup from "react-bootstrap/ListGroup";
 import ListGroupItem from "react-bootstrap/ListGroupItem";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import Flags from "../../Flags";
 import { formatDiscordName } from "../../lib/discord";
@@ -35,7 +33,6 @@ import makeUserEmailPrimary from "../../methods/makeUserEmailPrimary";
 import removeCustomAvatar from "../../methods/removeCustomAvatar";
 import removeUserAccountEmail from "../../methods/removeUserAccountEmail";
 import sendUserVerificationEmail from "../../methods/sendUserVerificationEmail";
-import setProfilePreferences from "../../methods/setProfilePreferences";
 import unlinkUserDiscordAccount from "../../methods/unlinkUserDiscordAccount";
 import updateProfile from "../../methods/updateProfile";
 import uploadCustomAvatar from "../../methods/uploadCustomAvatar";
@@ -44,14 +41,14 @@ import { requestDiscordCredential } from "../discord";
 import useS3ImageBucketConfigured from "../hooks/useS3ImageBucketConfigured";
 import useTeamName from "../hooks/useTeamName";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
+import ActionButtonRow from "./ActionButtonRow";
 import APIKeysTable from "./APIKeysTable";
 import AudioConfig from "./AudioConfig";
 import Avatar from "./Avatar";
+import LinkAccountsNudges from "./fork/profile/LinkAccountsNudges";
+import ProfilePreferences from "./fork/profile/ProfilePreferences";
+import useProfileAutosave from "./fork/profile/useProfileAutosave";
 import GoogleLinkBlock from "./GoogleLinkBlock";
-import LabelledRadioGroup from "./LabelledRadioGroup";
-import { useUnlinkedServices } from "./LinkAccountsNudge";
-import SaveStatus, { LabelRow, useSaveStatus } from "./SaveStatus";
-import VoiceDingsReceiveSettings from "./VoiceDingsReceiveSettings";
 import VoiceTranscriptionSettings from "./VoiceTranscriptionSettings";
 
 enum DiscordLinkBlockLinkState {
@@ -340,6 +337,13 @@ const EmailSection = ({ user }: { user: Meteor.User }) => {
   );
 };
 
+enum OwnProfilePageSubmitState {
+  IDLE = "idle",
+  SUBMITTING = "submitting",
+  SUCCESS = "success",
+  ERROR = "error",
+}
+
 const APIKeysSection = ({ apiKeys }: { apiKeys?: APIKeyType[] }) => {
   const [createState, setCreateState] = useState<
     "idle" | "requesting" | "success" | "error"
@@ -616,21 +620,10 @@ const OwnProfilePage = ({
   const [dingwordsFlat, setDingwordsFlat] = useState(
     initialUser.dingwords ? initialUser.dingwords.join(",") : "",
   );
-  const [dingwordsOpenMatch, setDingwordsOpenMatch] = useState(
-    initialUser.dingwordsOpenMatch ?? false,
+  const [submitState, setSubmitState] = useState(
+    OwnProfilePageSubmitState.IDLE,
   );
-  const [isOffsite, setIsOffsite] = useState(initialUser.isOffsite ?? false);
-  const [boardCommentNotifications, setBoardCommentNotifications] = useState(
-    initialUser.boardCommentNotifications ?? true,
-  );
-  // Each field saves on its own: text when it loses focus (or on Enter),
-  // the rest as it changes
-  const [displayNameStatus, trackDisplayName] = useSaveStatus();
-  const [phoneNumberStatus, trackPhoneNumber] = useSaveStatus();
-  const [dingwordsStatus, trackDingwords] = useSaveStatus();
-  const [dingwordsModeStatus, trackDingwordsMode] = useSaveStatus();
-  const [boardCommentsStatus, trackBoardComments] = useSaveStatus();
-  const [offsiteStatus, trackOffsite] = useSaveStatus();
+  const [submitError, setSubmitError] = useState("");
 
   const handleDisplayNameFieldChange: NonNullable<
     FormControlProps["onChange"]
@@ -649,157 +642,89 @@ const OwnProfilePage = ({
       setDingwordsFlat(e.currentTarget.value);
     }, []);
 
-  // updateProfile takes all three text fields at once, so each save sends
-  // what was last saved for the other two
-  const saved = useRef({
-    displayName: initialUser.displayName ?? "",
-    phoneNumber: initialUser.phoneNumber ?? "",
-    dingwords: initialUser.dingwords ?? [],
-  });
-  const saveProfileField = useCallback(
-    (
-      field: "displayName" | "phoneNumber" | "dingwords",
-      track: ReturnType<typeof useSaveStatus>[1],
-    ) => {
-      const next = {
-        ...saved.current,
-        displayName:
-          field === "displayName"
-            ? displayName.trim()
-            : saved.current.displayName,
-        phoneNumber:
-          field === "phoneNumber"
-            ? phoneNumber.trim()
-            : saved.current.phoneNumber,
-        dingwords:
-          field === "dingwords"
-            ? dingwordsFlat
-                .split(",")
-                .map((x) => x.trim().toLowerCase())
-                .filter((x) => x.length > 0)
-            : saved.current.dingwords,
-      };
-      if (JSON.stringify(next) === JSON.stringify(saved.current)) return;
-      if (next.displayName === "") return;
-      track((done) => {
-        updateProfile.call(
-          {
-            displayName: next.displayName,
-            phoneNumber: next.phoneNumber !== "" ? next.phoneNumber : undefined,
-            dingwords: next.dingwords,
-          },
-          (error) => {
-            if (!error) saved.current = next;
-            done(error);
-          },
-        );
-      });
-    },
-    [displayName, phoneNumber, dingwordsFlat],
-  );
-  const saveOnEnter = useCallback(
-    (save: () => void) => (e: React.KeyboardEvent) => {
-      if (e.key === "Enter") save();
-    },
-    [],
-  );
-  const saveDisplayName = useCallback(
-    () => saveProfileField("displayName", trackDisplayName),
-    [saveProfileField, trackDisplayName],
-  );
-  const savePhoneNumber = useCallback(
-    () => saveProfileField("phoneNumber", trackPhoneNumber),
-    [saveProfileField, trackPhoneNumber],
-  );
-  const saveDingwords = useCallback(
-    () => saveProfileField("dingwords", trackDingwords),
-    [saveProfileField, trackDingwords],
+  const autosave = useProfileAutosave(
+    initialUser,
+    displayName,
+    phoneNumber,
+    dingwordsFlat,
   );
 
-  const handleDingwordsModeChange = useCallback(
-    (mode: string) => {
-      setDingwordsOpenMatch(mode === "prefix");
-      trackDingwordsMode((done) =>
-        setProfilePreferences.call(
-          { dingwordsOpenMatch: mode === "prefix" },
-          done,
-        ),
-      );
-    },
-    [trackDingwordsMode],
-  );
+  const handleSaveForm = useCallback(() => {
+    const trimmedDisplayName = displayName.trim();
+    if (trimmedDisplayName === "") {
+      setSubmitError("Display name must not be empty");
+      setSubmitState(OwnProfilePageSubmitState.ERROR);
+      return;
+    }
 
-  const handleBoardCommentNotificationsChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const on = e.currentTarget.checked;
-      setBoardCommentNotifications(on);
-      trackBoardComments((done) =>
-        setProfilePreferences.call({ boardCommentNotifications: on }, done),
-      );
-    },
-    [trackBoardComments],
-  );
+    setSubmitState(OwnProfilePageSubmitState.SUBMITTING);
+    const dingwords = dingwordsFlat
+      .split(",")
+      .map((x) => {
+        return x.trim().toLowerCase();
+      })
+      .filter((x) => x.length > 0);
+    const newProfile = {
+      displayName: trimmedDisplayName,
+      phoneNumber: phoneNumber !== "" ? phoneNumber : undefined,
+      dingwords,
+    };
+    updateProfile.call(newProfile, (error) => {
+      if (error) {
+        setSubmitError(error.message);
+        setSubmitState(OwnProfilePageSubmitState.ERROR);
+      } else {
+        setSubmitState(OwnProfilePageSubmitState.SUCCESS);
+      }
+    });
+  }, [dingwordsFlat, displayName, phoneNumber]);
 
-  const handleIsOffsiteChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const on = e.currentTarget.checked;
-      setIsOffsite(on);
-      trackOffsite((done) =>
-        setProfilePreferences.call({ isOffsite: on }, done),
-      );
-    },
-    [trackOffsite],
-  );
+  const dismissAlert = useCallback(() => {
+    setSubmitState(OwnProfilePageSubmitState.IDLE);
+  }, []);
+
+  const shouldDisableForm =
+    submitState === OwnProfilePageSubmitState.SUBMITTING;
 
   const idPrefix = useId();
 
   const { t } = useTranslation();
-  const unlinked = useUnlinkedServices();
 
   return (
     <Container>
-      {unlinked.includes("google") ? (
-        <Alert variant="danger">
-          {t(
-            "profile.linkGoogleNudge",
-            "Please link your Google account below for full functionality.",
-          )}
-        </Alert>
-      ) : null}
-      {unlinked.includes("discord") ? (
-        <Alert variant="danger">
-          {t(
-            "profile.linkDiscordNudge",
-            "Please link your Discord account below for full functionality.",
-          )}
-        </Alert>
-      ) : null}
+      <LinkAccountsNudges />
       <h1>{t("profile.ownProfileTitle", "Account information")}</h1>
       <AvatarSection initialUser={initialUser} />
       <EmailSection user={initialUser} />
+      {submitState === OwnProfilePageSubmitState.SUBMITTING ? (
+        <Alert variant="info">{t("common.saving", "Saving")}...</Alert>
+      ) : null}
+      {submitState === OwnProfilePageSubmitState.SUCCESS ? (
+        <Alert variant="success" dismissible onClose={dismissAlert}>
+          {t("common.saveSuccess", "Saved changes.")}
+        </Alert>
+      ) : null}
+      {submitState === OwnProfilePageSubmitState.ERROR ? (
+        <Alert variant="danger" dismissible onClose={dismissAlert}>
+          {t("common.saveFailed", "Saving failed")}: {submitError}
+        </Alert>
+      ) : null}
 
       <GoogleLinkBlock user={initialUser} />
 
       <DiscordLinkBlock user={initialUser} />
 
       <FormGroup className="mb-3" controlId={`${idPrefix}-display-name`}>
-        <LabelRow>
-          <FormLabel>
-            {t("profile.displayName.label", "Display name")}
-          </FormLabel>
-          <SaveStatus state={displayNameStatus} />
-        </LabelRow>
+        <FormLabel>{t("profile.displayName.label", "Display name")}</FormLabel>
+        {autosave.displayName.status}
         <FormControl
           type="text"
           value={displayName}
-          isInvalid={displayName.trim() === ""}
+          disabled={shouldDisableForm}
           onChange={handleDisplayNameFieldChange}
-          onBlur={saveDisplayName}
-          onKeyDown={saveOnEnter(saveDisplayName)}
+          {...autosave.displayName.inputProps}
         />
-        <FormControl.Feedback type="invalid">
-          {t("profile.displayName.empty", "Display name must not be empty")}
-        </FormControl.Feedback>
+        {autosave.displayName.feedback}
         <FormText>
           {t(
             "profile.displayName.help",
@@ -809,18 +734,16 @@ const OwnProfilePage = ({
       </FormGroup>
 
       <FormGroup className="mb-3" controlId={`${idPrefix}-phone`}>
-        <LabelRow>
-          <FormLabel>
-            {t("profile.phoneNumber.label", "Phone number (optional)")}
-          </FormLabel>
-          <SaveStatus state={phoneNumberStatus} />
-        </LabelRow>
+        <FormLabel>
+          {t("profile.phoneNumber.label", "Phone number (optional)")}
+        </FormLabel>
+        {autosave.phoneNumber.status}
         <FormControl
           type="text"
           value={phoneNumber}
+          disabled={shouldDisableForm}
           onChange={handlePhoneNumberFieldChange}
-          onBlur={savePhoneNumber}
-          onKeyDown={saveOnEnter(savePhoneNumber)}
+          {...autosave.phoneNumber.inputProps}
         />
         <FormText>
           {t(
@@ -831,126 +754,43 @@ const OwnProfilePage = ({
       </FormGroup>
 
       <FormGroup className="mb-3" controlId={`${idPrefix}-dingwords`}>
-        <LabelRow>
-          <FormLabel>
-            {t("profile.dingwords.listLabel", "Dingwords (comma-separated)")}
-          </FormLabel>
-          <SaveStatus state={dingwordsStatus} />
-        </LabelRow>
+        <FormLabel>
+          {t("profile.dingwords.label", "Dingwords (experimental)")}
+        </FormLabel>
+        {autosave.dingwords.status}
         <FormControl
           type="text"
           value={dingwordsFlat}
+          disabled={shouldDisableForm}
           onChange={handleDingwordsChange}
-          onBlur={saveDingwords}
-          onKeyDown={saveOnEnter(saveDingwords)}
-          placeholder={t(
-            "profile.dingwords.placeholder",
-            "e.g. cryptic, akari, REO Speedwagon lyrics",
-          )}
+          placeholder="cryptic,biology,chemistry"
+          {...autosave.dingwords.inputProps}
         />
         <FormText>
           {t(
-            "profile.dingwords.matchingHelp",
-            "If anyone sends a chat message, or adds a tag, that contains one of your dingwords, you'll get a notification. Separate dingwords by commas; spaces are allowed. Matching ignores case and only matches whole words or phrases, unless you pick “Match word starts” below.",
+            "profile.dingwords.help",
+            `Get an in-app notification if anyone sends a chat message
+            containing one of your comma-separated, case-insensitive dingwords
+            as a substring. This feature is experimental and may be disabled
+            without notice.`,
           )}
         </FormText>
       </FormGroup>
+      <ProfilePreferences user={initialUser} />
 
-      <fieldset className="mb-3">
-        <LabelRow>
-          <legend className="form-label fs-6">
-            {t("profile.dingwordsMode.label", "Dingwords matching mode")}
-          </legend>
-          <SaveStatus state={dingwordsModeStatus} />
-        </LabelRow>
-        <LabelledRadioGroup
-          header=""
-          options={[
-            {
-              value: "word",
-              label: (
-                <Trans
-                  i18nKey="profile.dingwordsMode.word"
-                  t={t}
-                  defaults="<strong>Match whole words:</strong> dingwords must match whole words or phrases (case doesn't matter)."
-                  components={{ strong: <strong /> }}
-                />
-              ),
-            },
-            {
-              value: "prefix",
-              label: (
-                <Trans
-                  i18nKey="profile.dingwordsMode.prefix"
-                  t={t}
-                  defaults="<strong>Match word starts:</strong> dingwords only need to match the <em>start</em> of a word or phrase. For example, the dingword <code>logic</code> would match “logic”, “logician”, and “logical”, but not “illogical”."
-                  components={{
-                    strong: <strong />,
-                    em: <em />,
-                    code: <code />,
-                  }}
-                />
-              ),
-            },
-          ]}
-          initialValue={dingwordsOpenMatch ? "prefix" : "word"}
-          help=""
-          onChange={handleDingwordsModeChange}
-        />
-      </fieldset>
-
-      <VoiceDingsReceiveSettings />
-
-      <FormGroup className="mb-3">
-        <LabelRow>
-          <div className="form-label">
-            {t("profile.boardComments.label", "Whiteboard comments")}
-          </div>
-          <SaveStatus state={boardCommentsStatus} />
-        </LabelRow>
-        <FormCheck
-          id={`${idPrefix}-board-comments`}
-          type="checkbox"
-          checked={boardCommentNotifications}
-          onChange={handleBoardCommentNotificationsChange}
-          label={t(
-            "profile.boardComments.checkbox",
-            "Tell me about board comments on puzzles I'm on",
-          )}
-          aria-describedby={`${idPrefix}-board-comments-help`}
-        />
-        <FormText id={`${idPrefix}-board-comments-help`}>
-          {t(
-            "profile.boardComments.help",
-            "When someone pins a new comment to a puzzle's card on the whiteboard, you'll get a notification if you've had that puzzle open in the last few minutes, are in its call, or have bookmarked it.",
-          )}
-        </FormText>
-      </FormGroup>
-
-      <FormGroup className="mb-3">
-        <LabelRow>
-          <div className="form-label">
-            {t("profile.offsite.label", "Are you hunting remotely?")}
-          </div>
-          <SaveStatus state={offsiteStatus} />
-        </LabelRow>
-        <FormCheck
-          id={`${idPrefix}-is-offsite`}
-          type="checkbox"
-          checked={isOffsite}
-          onChange={handleIsOffsiteChange}
-          label={t("profile.offsite.checkbox", "I'm hunting remotely")}
-          aria-describedby={`${idPrefix}-is-offsite-help`}
-        />
-        <FormText id={`${idPrefix}-is-offsite-help`}>
-          <Trans
-            i18nKey="profile.offsite.help"
-            t={t}
-            defaults="Puzzles tagged <code>where:campus</code> or <code>where:mit</code> sort below the rest of their group for you."
-            components={{ code: <code /> }}
-          />
-        </FormText>
-      </FormGroup>
+      {/* Each field saves as it changes (fork/profile) */}
+      <ActionButtonRow hidden>
+        <FormGroup className="mb-3">
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={shouldDisableForm}
+            onClick={handleSaveForm}
+          >
+            {t("common.save", "Save")}
+          </Button>
+        </FormGroup>
+      </ActionButtonRow>
 
       <AudioConfig>
         <VoiceTranscriptionSettings />

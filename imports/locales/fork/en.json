@@ -35,6 +35,10 @@
     "voice": {
       "fixesKept_one": "{{count}} fix kept",
       "fixesKept_other": "{{count}} fixes kept"
+    },
+    "dingwords": {
+      "label": "Dingwords (comma-separated)",
+      "help": "If anyone sends a chat message, or adds a tag, that contains one of your dingwords, you'll get a notification. Separate dingwords by commas; spaces are allowed. Matching ignores case and only matches whole words or phrases, unless you pick “Match word starts” below."
     }
   },
   "serverSetup": {

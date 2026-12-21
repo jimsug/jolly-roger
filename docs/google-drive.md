@@ -5,6 +5,7 @@ files:
   - imports/client/components/HuntListPage.tsx
   - imports/client/components/InsertImage.tsx
   - imports/client/components/fork/huntList/DocumentCachePurgeButton.tsx
+  - imports/client/components/fork/profile/LinkAccountsNudges.tsx
   - imports/client/components/LinkAccountsNudge.tsx
   - imports/client/components/NotificationCenter.tsx
   - imports/client/GoogleScriptInfo.ts
@@ -114,7 +115,8 @@ address, which Meteor won't let two accounts share.
 
 Until a hunter links Google, and Discord when the server has it set up, the
 navbar shows a red count by their name and a dot by "My profile", and the
-profile page asks them to link each one (`LinkAccountsNudge.tsx`). Drive
+profile page asks them to link each one (`LinkAccountsNudge.tsx`, and
+`fork/profile/LinkAccountsNudges.tsx` on the profile). Drive
 activity feeds presence and the document cache, so an unlinked Google account
 leaves both incomplete.
 
