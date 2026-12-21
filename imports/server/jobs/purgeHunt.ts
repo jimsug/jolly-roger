@@ -51,6 +51,11 @@ import Settings from "../../lib/models/Settings";
 import Tags from "../../lib/models/Tags";
 import type Model from "../../lib/typedModel/Model";
 import { AllModels } from "../../lib/typedModel/Model";
+import {
+  FORK_COLLECTIONS_PURGED_SEPARATELY,
+  FORK_PURGE_STEPS,
+  runForkPurgeSteps,
+} from "../fork/purgeHunt";
 import { deleteDocument } from "../gdrive";
 import AttentionReducerCheckpoints from "../models/AttentionReducerCheckpoints";
 import AttentionStates from "../models/AttentionStates";
@@ -94,6 +99,9 @@ const COLLECTIONS_TO_PURGE = [
 // that have a hunt foreignKey, but that involves a lot of walking zod schema
 // objects and we're likely to have to rewrite any such code
 const COLLECTIONS_EXPLICITLY_LEFT_UNTOUCHED = [
+  // The fork's, purged by runForkPurgeSteps
+  ...FORK_COLLECTIONS_PURGED_SEPARATELY,
+
   // References hunt and should be left alone
   InvitationCodes,
 
@@ -183,7 +191,7 @@ defineJob(purgeHunt, {
       return;
     }
 
-    const itemsTotal = 3 + COLLECTIONS_TO_PURGE.length;
+    const itemsTotal = 3 + FORK_PURGE_STEPS + COLLECTIONS_TO_PURGE.length;
     let itemsCompleted = 0;
     await setResult({ itemsTotal, itemsCompleted });
 
@@ -204,6 +212,7 @@ defineJob(purgeHunt, {
     } else {
       const docs = await Documents.findAllowingDeleted({
         hunt: args.huntId,
+        provider: "google",
       }).fetchAsync();
       const currentItemTotal = docs.length;
       let currentItemCompleted = 0;
@@ -298,5 +307,15 @@ defineJob(purgeHunt, {
         itemsCompleted,
       });
     }
+
+    await runForkPurgeSteps(args.huntId, signal, async (stepDone, current) => {
+      if (stepDone) itemsCompleted += 1;
+      await setResult({
+        itemsTotal,
+        itemsCompleted,
+        currentItemTotal: current?.total,
+        currentItemCompleted: current?.completed,
+      });
+    });
   },
 });
