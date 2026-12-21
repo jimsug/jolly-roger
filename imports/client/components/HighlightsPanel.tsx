@@ -2,7 +2,6 @@ import React, {
   useCallback,
   useContext,
   useId,
-  useLayoutEffect,
   useMemo,
   useState,
 } from "react";
@@ -188,14 +187,12 @@ const HighlightsPanel = React.memo(
     selfUserId,
     roles,
     scrollToMessage,
-    onHeightChange,
   }: {
     chatMessages: HighlightMessage[];
     displayNames: Map<string, string>;
     selfUserId: string;
     roles: string[];
     scrollToMessage: (messageId: string) => void;
-    onHeightChange: () => void;
   }) => {
     const { t } = useTranslation();
     const boardFocus = useContext(BoardFocusContext);
@@ -265,13 +262,6 @@ const HighlightsPanel = React.memo(
       return all.filter((tab) => tab.messages.length > 0);
     }, [chatMessages, selfUserId, boardFocus, t]);
     const total = tabs.reduce((sum, tab) => sum + tab.messages.length, 0);
-
-    // The row takes its height from the history, so it says when it comes and
-    // goes, as ChatPeople does
-    const hasHighlights = total > 0;
-    useLayoutEffect(() => {
-      onHeightChange();
-    }, [onHeightChange, hasHighlights]);
 
     const pick = useCallback(
       (messageId: string) => {

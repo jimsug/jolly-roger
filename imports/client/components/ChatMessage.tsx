@@ -27,13 +27,7 @@ const EditedIndicator = styled.span`
   user-select: none;
 `;
 
-const ResponsiveImage = ({
-  src,
-  onLoadCB,
-}: {
-  src: string;
-  onLoadCB?: () => void;
-}) => {
+const ResponsiveImage = ({ src }: { src: string }) => {
   const [isLarge, setIsLarge] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -44,8 +38,7 @@ const ResponsiveImage = ({
       const containerWidth = containerRef.current.offsetWidth;
       setIsLarge(imgWidth > containerWidth);
     }
-    onLoadCB?.();
-  }, [onLoadCB]);
+  }, []);
 
   // update on container resize
   useEffect(() => {
@@ -125,14 +118,12 @@ const ChatMessage = ({
   selfUserId,
   roles,
   isEdited,
-  imageOnLoad,
 }: {
   message: ChatMessageContentType;
   displayNames: Map<string, string>;
   selfUserId: string;
   roles: string[];
   isEdited?: boolean;
-  imageOnLoad?: () => void;
 }) => {
   const { t } = useTranslation();
   const children = message.children.map((child, i) => {
@@ -153,7 +144,7 @@ const ChatMessage = ({
     } else if (nodeIsPuzzle(child)) {
       return <PuzzleMention key={i} puzzleId={child.puzzleId} />;
     } else if (nodeIsImage(child)) {
-      return <ResponsiveImage key={i} src={child.url} onLoadCB={imageOnLoad} />;
+      return <ResponsiveImage key={i} src={child.url} />;
     } else {
       return <ChatMarkdown key={i} text={child.text} />;
     }

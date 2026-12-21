@@ -56,7 +56,6 @@ const renderMessage = (
         roles={[]}
         scrollToMessage={sinon.fake()}
         onReply={sinon.fake()}
-        imageOnLoad={sinon.fake()}
         canDelete={shown.sender === SELF && !!shown.content}
         onEdit={sinon.fake()}
         onEditDone={sinon.fake()}
