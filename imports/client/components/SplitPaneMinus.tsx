@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 import styled, { css } from "styled-components";
+import useCommitOnDragEnd from "../hooks/fork/useCommitOnDragEnd";
 
 const SplitPaneMinusDiv = styled.div<{ $split: "horizontal" | "vertical" }>`
   display: flex;
@@ -212,8 +213,7 @@ const SplitPaneMinus = ({
     position: undefined,
     resized: false,
   });
-  // The size the drag in progress last reported, for the release to commit
-  const dragSize = useRef<number | undefined>(undefined);
+  useCommitOnDragEnd(dragState.active, size, onCommitted);
   const ref = useRef<HTMLDivElement | null>(null);
   const pane1ref = useRef<HTMLDivElement | null>(null);
   const pane2ref = useRef<HTMLDivElement | null>(null);
@@ -226,7 +226,6 @@ const SplitPaneMinus = ({
       e.currentTarget.setPointerCapture(e.pointerId);
       unfocus(window);
       const position = split === "vertical" ? e.clientX : e.clientY;
-      dragSize.current = undefined;
       setDragState({
         active: true,
         position,
@@ -318,7 +317,6 @@ const SplitPaneMinus = ({
           }
 
           if (onChanged) onChanged(clampedSize);
-          dragSize.current = clampedSize;
         }
       }
     },
@@ -344,13 +342,9 @@ const SplitPaneMinus = ({
             active: false,
           };
         });
-        if (dragSize.current !== undefined) {
-          if (onCommitted) onCommitted(dragSize.current);
-          dragSize.current = undefined;
-        }
       }
     },
-    [dragState.active, onCommitted],
+    [dragState.active],
   );
 
   const onPointerCancel: PointerEventHandler<HTMLSpanElement> = useCallback(

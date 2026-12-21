@@ -11,8 +11,6 @@ import computePuzzleViewers, {
 import { Subscribers } from "../subscribers";
 import useDocumentVisible from "./useDocumentVisible";
 import useNow from "./useNow";
-import useSubscribeAvatars from "./useSubscribeAvatars";
-import useSubscribeDisplayNames from "./useSubscribeDisplayNames";
 import useTypedSubscribe from "./useTypedSubscribe";
 
 // Who is on each puzzle in a hunt, keyed by puzzle id, from the hunt-wide
@@ -34,8 +32,10 @@ export default function usePuzzleViewers(
     huntId,
   );
   useTypedSubscribe(enabled ? userStatusesForHunt : undefined, { huntId });
-  useSubscribeDisplayNames(enabled ? huntId : undefined);
-  useSubscribeAvatars(enabled ? huntId : undefined);
+  // What useSubscribeDisplayNames and useSubscribeAvatars subscribe, but
+  // only while enabled
+  useSubscribe(enabled ? "displayNames" : undefined, huntId);
+  useSubscribe(enabled ? "avatars" : undefined, huntId);
 
   // Presence ages out, so recompute every minute even without new data,
   // while enabled and the tab is visible

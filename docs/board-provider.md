@@ -3,6 +3,7 @@ files:
   - imports/client/boardFrame.ts
   - imports/client/components/BoardPage.tsx
   - imports/client/components/DocumentDisplay.tsx
+  - imports/client/components/fork/board/BoardDocumentDisplay.tsx
   - imports/client/components/HuntNav.tsx
   - imports/client/components/fork/huntNav/useForkHuntNav.tsx
   - imports/client/whiteboardPath.ts
@@ -44,7 +45,7 @@ files:
   - imports/server/publications/settingsAll.ts
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
-updated: 2026-12-21T06:44:00Z
+updated: 2026-12-21T07:00:00Z
 ---
 
 # The board as a document provider
@@ -113,8 +114,9 @@ completion never show it.
   (`destroyPuzzle`), and comes back with it (`undestroyPuzzle`).
 
 **The page.** `/hunts/:huntId/board` (`BoardPage`, lazy) renders the hunt
-board through `DocumentDisplay`, whose `board` case puts the board's page in
-the same iframe the Google embed uses (with its iOS sizing workaround). The
+board through `DocumentDisplay`, which hands board documents to the fork's
+`fork/board/BoardDocumentDisplay.tsx`. That puts the board's page in the
+same iframe the Google embed uses (with its iOS sizing workaround). The
 nav (the fork's bar in `fork/huntNav/useForkHuntNav.tsx`, which `HuntNav`
 shows in place of its own) shows "Board" to members once a board exists, and
 to operators as soon as a service is configured, so they can create one. Operators also get a
@@ -146,10 +148,10 @@ secret))`, which is exactly what the service's `server/token.ts` verifies;
 the service also refuses an `exp` more than five minutes ahead.
 
 The iframe opens at `<value.url>?token=<token>`. Links into the board page
-can carry `?comment=`, `?puzzle=`, `?node=` and `?v=`, and `DocumentDisplay`
+can carry `?comment=`, `?puzzle=`, `?node=` and `?v=`, and the board display
 passes those four through to the iframe URL untouched. A minute before the
 token runs out the board asks the page framing it for a fresh one with
-`postMessage({ t: "token" })`. `DocumentDisplay` answers only messages whose
+`postMessage({ t: "token" })`. The board display answers only messages whose
 origin is the board URL's origin, mints a new token, and replies
 `{ t: "token", token }` to the asking window at that origin. The iframe's
 `src` isn't changed on renewal, so the board never reloads.
