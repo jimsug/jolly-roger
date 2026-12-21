@@ -5,7 +5,7 @@ import Tooltip from "react-bootstrap/Tooltip";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import type { DiscordAccountType } from "../../lib/models/DiscordAccount";
-import Avatar from "./Avatar";
+import RoundAvatar from "./fork/avatar/RoundAvatar";
 
 export interface AvatarStackUser {
   _id: string;
@@ -157,12 +157,11 @@ const AvatarStack = ({
               }
             : {})}
         >
-          <Avatar
+          <RoundAvatar
             size={size}
             _id={user._id}
             displayName={user.displayName}
             discordAccount={user.discordAccount}
-            rounded
           />
         </AvatarItem>
       ))}
