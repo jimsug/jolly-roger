@@ -1,5 +1,6 @@
 {
   "chat": {
+    "deleted": "Message deleted",
     "newMessages_one": "{{shown}} new message",
     "newMessages_other": "{{shown}} new messages",
     "ticker": {

@@ -63,6 +63,7 @@ export default function useChatScrollExtras({
   messageCount,
   initialMessageId,
   onInitialMessageShown,
+  messageElements,
 }: {
   scrollRef: React.RefObject<HTMLDivElement | null>;
   scrollToBottom: () => void;
@@ -71,6 +72,8 @@ export default function useChatScrollExtras({
   // A message to land on when the history mounts, rather than the bottom
   initialMessageId: string | undefined;
   onInitialMessageShown: () => void;
+  // Where the rows register their elements, when it isn't the hook's own
+  messageElements?: Map<string, HTMLDivElement>;
 }) {
   const { t } = useTranslation();
 
@@ -120,7 +123,8 @@ export default function useChatScrollExtras({
 
   // The rendered element of each message, so replies, pins and links can
   // scroll to it
-  const messageRefs = useRef(new Map<string, HTMLDivElement>());
+  const ownElements = useRef(new Map<string, HTMLDivElement>());
+  const messageRefs = useRef(messageElements ?? ownElements.current);
   const registerMessageRef = useCallback(
     (messageId: string, el: HTMLDivElement | null) => {
       if (el) {
