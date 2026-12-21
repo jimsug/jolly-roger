@@ -11,6 +11,7 @@ import FormCheck from "react-bootstrap/FormCheck";
 import Modal from "react-bootstrap/Modal";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { isGoogleSpreadsheet } from "../../lib/fork/documents";
 import Documents from "../../lib/models/Documents";
 import Peers from "../../lib/models/mediasoup/Peers";
 import type { PuzzleType } from "../../lib/models/Puzzles";
@@ -108,10 +109,7 @@ const PuzzleDeleteModal = ({
   });
 
   const thisPuzzleHasSheets = documents.some(
-    (d) =>
-      d.puzzle === puzzle._id &&
-      d.provider === "google" &&
-      d.value.type === "spreadsheet",
+    (d) => d.puzzle === puzzle._id && isGoogleSpreadsheet(d),
   );
 
   const [replacementId, setReplacementId] = useState<PuzzleSelectOption | null>(
@@ -125,10 +123,7 @@ const PuzzleDeleteModal = ({
         setReplacementHasSheets(
           v != null &&
             documents.some(
-              (d) =>
-                d.puzzle === v?.value &&
-                d.provider === "google" &&
-                d.value.type === "spreadsheet",
+              (d) => d.puzzle === v?.value && isGoogleSpreadsheet(d),
             ),
         );
       }
