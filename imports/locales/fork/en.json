@@ -11,7 +11,14 @@
     "unsolvedInGroup_one": "{{unsolved}} of {{count}} puzzle unsolved",
     "unsolvedInGroup_other": "{{unsolved}} of {{count}} puzzles unsolved",
     "moreUsers_one": "{{count}} more user",
-    "moreUsers_other": "{{count}} more users"
+    "moreUsers_other": "{{count}} more users",
+    "privilegedActions": "View",
+    "byUnlock": "When added",
+    "deletedPuzzlesGroup": {
+      "hunt_owner": "Deleted puzzles (admin only)",
+      "operator": "Deleted puzzles (admin only)",
+      "member": "Deleted puzzles (admin only)"
+    }
   },
   "history": {
     "detail": {
@@ -46,5 +53,9 @@
         "body_other": "This removes the saved table and its {{count}} rules, and goes back to the rules Jolly Roger comes with. It can't be undone."
       }
     }
+  },
+  "common": {
+    "hidden": "Hide",
+    "shown": "Show"
   }
 }

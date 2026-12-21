@@ -1,21 +1,12 @@
-import { faClock } from "@fortawesome/free-regular-svg-icons/faClock";
-import { faEye } from "@fortawesome/free-regular-svg-icons/faEye";
-import { faEyeSlash } from "@fortawesome/free-regular-svg-icons/faEyeSlash";
-import { faFolderOpen } from "@fortawesome/free-regular-svg-icons/faFolderOpen";
 import { faEraser } from "@fortawesome/free-solid-svg-icons/faEraser";
-import { faPencilAlt } from "@fortawesome/free-solid-svg-icons/faPencilAlt";
 import { faPlus } from "@fortawesome/free-solid-svg-icons/faPlus";
-import { faStar } from "@fortawesome/free-solid-svg-icons/faStar";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   type ComponentPropsWithRef,
   type FC,
-  type RefObject,
   useCallback,
-  useEffect,
   useId,
   useRef,
-  useState,
 } from "react";
 import Button from "react-bootstrap/Button";
 import ButtonToolbar from "react-bootstrap/ButtonToolbar";
@@ -24,32 +15,33 @@ import FormControl from "react-bootstrap/FormControl";
 import FormGroup from "react-bootstrap/FormGroup";
 import FormLabel from "react-bootstrap/FormLabel";
 import InputGroup from "react-bootstrap/InputGroup";
-import Overlay from "react-bootstrap/Overlay";
 import ToggleButton from "react-bootstrap/ToggleButton";
-import Tooltip from "react-bootstrap/Tooltip";
+import ToggleButtonGroup from "react-bootstrap/ToggleButtonGroup";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import styled, { css } from "styled-components";
-import type { PuzzleType } from "../../lib/models/Puzzles";
 import type { TagType } from "../../lib/models/Tags";
 import createPuzzle from "../../methods/createPuzzle";
-import type {
-  LockedDisplayMode,
-  PuzzleListState,
-} from "../hooks/persisted-state";
+import type { PuzzleListState } from "../hooks/persisted-state";
 import useFocusRefOnFindHotkey from "../hooks/useFocusRefOnFindHotkey";
-import PressEnterHint from "./PressEnterHint";
+import {
+  forkSearchColumnCss,
+  forkViewControlsCss,
+  PuzzleListToggles,
+  ToggleIcon,
+  usePuzzleListControlsExtras,
+  ViewModeLabel,
+} from "./fork/puzzleList/controls";
 import type {
   PuzzleModalFormHandle,
   PuzzleModalFormSubmitPayload,
 } from "./PuzzleModalForm";
 import PuzzleModalForm from "./PuzzleModalForm";
-import ResponsiveToggleButtonGroup from "./styling/ResponsiveToggleButtonGroup";
 import { mediaBreakpointDown } from "./styling/responsive";
 
-const ViewControls = styled.div<{ $canUpdate?: boolean; $toggles: number }>`
+const ViewControls = styled.div<{ $canUpdate?: boolean }>`
   display: grid;
-  grid-template-columns: ${(props) => "auto ".repeat(props.$toggles)}1fr;
+  grid-template-columns: auto auto auto 1fr;
+  ${forkViewControlsCss}
   align-items: end;
   gap: 1em;
   margin-bottom: 1em;
@@ -74,8 +66,9 @@ const ViewControls = styled.div<{ $canUpdate?: boolean; $toggles: number }>`
   }
 `;
 
-const SearchFormGroup = styled(FormGroup)<{ $column: number }>`
-  grid-column: ${(props) => props.$column} / -1;
+const SearchFormGroup = styled(FormGroup)<{ $canUpdate?: boolean }>`
+  grid-column: ${(props) => (props.$canUpdate ? 1 : 3)} / -1;
+  ${forkSearchColumnCss}
   ${mediaBreakpointDown(
     "sm",
     css`
@@ -118,6 +111,12 @@ const AddPuzzleFormGroup = styled(FormGroup)`
   }
 `;
 
+const StyledToggleButtonGroup = styled(ToggleButtonGroup)`
+  @media (width < 360px) {
+    width: 100%;
+  }
+`;
+
 const StyledButton: FC<ComponentPropsWithRef<typeof Button>> = styled(Button)`
   @media (width < 360px) {
     width: 100%;
@@ -128,65 +127,39 @@ const PuzzleListControls = ({
   huntId,
   tags,
   canUpdate,
-  addModalRef,
   canDestroy,
   displayMode,
   onDisplayModeChange,
   showSolved,
   onShowSolvedChange,
-  allowUnlockablePuzzles,
-  lockedDisplayMode,
-  onLockedDisplayModeChange,
-  viewersShown,
-  onViewersShownChange,
   operatorActionsHidden,
   onOperatorActionsHiddenChange,
   searchString,
   onSearchStringChange,
-  singleMatch,
 }: {
   huntId: string;
   tags: TagType[];
   canUpdate: boolean;
-  // The page opens the add form too, from a group or for the bookmarklet
-  addModalRef: RefObject<PuzzleModalFormHandle | null>;
   canDestroy: boolean;
   displayMode: PuzzleListState["displayMode"];
   onDisplayModeChange: (mode: PuzzleListState["displayMode"]) => void;
   showSolved: boolean;
   onShowSolvedChange: (show: boolean) => void;
-  // The locked filter only shows in hunts that allow locked puzzles
-  allowUnlockablePuzzles: boolean;
-  lockedDisplayMode: LockedDisplayMode;
-  onLockedDisplayModeChange: (mode: LockedDisplayMode) => void;
-  viewersShown: boolean;
-  onViewersShownChange: (shown: boolean) => void;
   operatorActionsHidden: boolean;
   onOperatorActionsHiddenChange: (hidden: boolean) => void;
   searchString: string;
   onSearchStringChange: (value: string) => void;
-  // With the filter narrowed down to one puzzle, Enter opens it
-  singleMatch: PuzzleType | undefined;
 }) => {
+  const addModalRef = useRef<PuzzleModalFormHandle>(null);
   const searchBarRef = useRef<HTMLInputElement>(null);
-  const [searchFocused, setSearchFocused] = useState(false);
 
   useFocusRefOnFindHotkey(searchBarRef);
-
-  // Clicking a tag chip changes the search string, so put the cursor in the
-  // filter box ready to refine it. Skipped on mount so loading the page
-  // doesn't steal focus.
-  const lastSearchString = useRef(searchString);
-  useEffect(() => {
-    if (searchString === lastSearchString.current) {
-      return;
-    }
-    lastSearchString.current = searchString;
-    const input = searchBarRef.current;
-    if (input && document.activeElement !== input) {
-      input.focus();
-    }
-  }, [searchString]);
+  const fork = usePuzzleListControlsExtras({
+    huntId,
+    searchString,
+    searchBarRef,
+    addModalRef,
+  });
 
   const setOperatorActionsHiddenString = useCallback(
     (value: string) => {
@@ -215,7 +188,7 @@ const PuzzleListControls = ({
 
       createPuzzle.call({ docType, ...rest }, onAddComplete);
     },
-    [addModalRef],
+    [],
   );
 
   const onSearchInputChange: NonNullable<FormControlProps["onChange"]> =
@@ -237,31 +210,10 @@ const PuzzleListControls = ({
     [onShowSolvedChange],
   );
 
-  const setViewersShownString = useCallback(
-    (value: string) => {
-      onViewersShownChange(value === "show");
-    },
-    [onViewersShownChange],
-  );
-
   const showAddModal = useCallback(() => {
     if (addModalRef.current) {
       addModalRef.current.show();
     }
-  }, [addModalRef]);
-
-  const navigate = useNavigate();
-  const onSearchKeyDown: NonNullable<FormControlProps["onKeyDown"]> = (e) => {
-    if (e.key === "Enter" && singleMatch) {
-      e.preventDefault();
-      void navigate(`/hunts/${huntId}/puzzles/${singleMatch._id}`);
-    }
-  };
-  const onSearchFocus = useCallback(() => {
-    setSearchFocused(true);
-  }, []);
-  const onSearchBlur = useCallback(() => {
-    setSearchFocused(false);
   }, []);
 
   const { t } = useTranslation();
@@ -278,9 +230,11 @@ const PuzzleListControls = ({
         onSubmit={onAdd}
       />
       <OperatorActionsFormGroup>
-        <FormLabel>{t("puzzleList.viewMode.label", "View")}</FormLabel>
+        <FormLabel>
+          {t("puzzleList.privilegedActions", "Puzzle management UI")}
+        </FormLabel>
         <ButtonToolbar>
-          <ResponsiveToggleButtonGroup
+          <StyledToggleButtonGroup
             type="radio"
             name="operator-actions"
             defaultValue="show"
@@ -292,18 +246,16 @@ const PuzzleListControls = ({
               variant="outline-info"
               value="hide"
             >
-              <FontAwesomeIcon icon={faPencilAlt} />{" "}
-              {t("puzzleList.viewMode.solver", "Solver")}
+              <ViewModeLabel mode="solver" />
             </ToggleButton>
             <ToggleButton
               id={`${idPrefix}-operator-actions-show-button`}
               variant="outline-info"
               value="show"
             >
-              <FontAwesomeIcon icon={faStar} />{" "}
-              {t("puzzleList.viewMode.deputy", "Deputy")}
+              <ViewModeLabel mode="deputy" />
             </ToggleButton>
-          </ResponsiveToggleButtonGroup>
+          </StyledToggleButtonGroup>
         </ButtonToolbar>
       </OperatorActionsFormGroup>
       {!operatorActionsHidden && canUpdate ? (
@@ -317,15 +269,12 @@ const PuzzleListControls = ({
     </>
   );
 
-  // Toggle groups before the operator controls and the search box
-  const toggleCount = allowUnlockablePuzzles ? 4 : 3;
-
   return (
-    <ViewControls $canUpdate={canManagePuzzles} $toggles={toggleCount + 1}>
+    <ViewControls $canUpdate={canManagePuzzles} {...fork.gridProps}>
       <FormGroup>
         <FormLabel>{t("puzzleList.organizeBy", "Organize by")}</FormLabel>
         <ButtonToolbar>
-          <ResponsiveToggleButtonGroup
+          <StyledToggleButtonGroup
             type="radio"
             name="puzzle-view"
             defaultValue="group"
@@ -337,7 +286,7 @@ const PuzzleListControls = ({
               variant="outline-info"
               value="group"
             >
-              <FontAwesomeIcon icon={faFolderOpen} />{" "}
+              <ToggleIcon of="group" />
               {t("puzzleList.byGroup", "Group")}
             </ToggleButton>
             <ToggleButton
@@ -345,18 +294,16 @@ const PuzzleListControls = ({
               variant="outline-info"
               value="unlock"
             >
-              <FontAwesomeIcon icon={faClock} />{" "}
-              {t("puzzleList.byUnlock", "When added")}
+              <ToggleIcon of="unlock" />
+              {t("puzzleList.byUnlock", "Unlock")}
             </ToggleButton>
-          </ResponsiveToggleButtonGroup>
+          </StyledToggleButtonGroup>
         </ButtonToolbar>
       </FormGroup>
       <FormGroup>
-        <FormLabel>
-          {t("puzzleList.solvedPuzzles.label", "Solved puzzles")}
-        </FormLabel>
+        <FormLabel>{t("puzzleList.solvedPuzzles", "Solved puzzles")}</FormLabel>
         <ButtonToolbar>
-          <ResponsiveToggleButtonGroup
+          <StyledToggleButtonGroup
             type="radio"
             name="show-solved"
             defaultValue="show"
@@ -368,88 +315,23 @@ const PuzzleListControls = ({
               variant="outline-info"
               value="hide"
             >
-              {t("puzzleList.solvedPuzzles.hide", "Hide")}
+              {t("common.hidden", "Hidden")}
             </ToggleButton>
             <ToggleButton
               id={`${idPrefix}-solved-show-button`}
               variant="outline-info"
               value="show"
             >
-              {t("puzzleList.solvedPuzzles.show", "Show")}
+              {t("common.shown", "Shown")}
             </ToggleButton>
-          </ResponsiveToggleButtonGroup>
+          </StyledToggleButtonGroup>
         </ButtonToolbar>
       </FormGroup>
-      {allowUnlockablePuzzles && (
-        <FormGroup>
-          <FormLabel>
-            {t("puzzleList.lockedPuzzles", "Locked puzzles")}
-          </FormLabel>
-          <ButtonToolbar>
-            <ResponsiveToggleButtonGroup
-              type="radio"
-              name="show-locked"
-              defaultValue="all"
-              value={lockedDisplayMode}
-              onChange={onLockedDisplayModeChange}
-            >
-              <ToggleButton
-                id={`${idPrefix}-locked-hide-button`}
-                variant="outline-info"
-                value="unlocked"
-              >
-                {t("puzzleList.lockedFilter.unlocked", "Unlocked")}
-              </ToggleButton>
-              <ToggleButton
-                id={`${idPrefix}-locked-only-button`}
-                variant="outline-info"
-                value="locked"
-              >
-                {t("puzzleList.lockedFilter.locked", "Locked")}
-              </ToggleButton>
-              <ToggleButton
-                id={`${idPrefix}-locked-all-button`}
-                variant="outline-info"
-                value="all"
-              >
-                {t("puzzleList.lockedFilter.all", "All")}
-              </ToggleButton>
-            </ResponsiveToggleButtonGroup>
-          </ButtonToolbar>
-        </FormGroup>
-      )}
-      <FormGroup>
-        <FormLabel>{t("puzzleList.viewers.label", "Viewers")}</FormLabel>
-        <ButtonToolbar>
-          <ResponsiveToggleButtonGroup
-            type="radio"
-            name="show-viewers"
-            defaultValue="show"
-            value={viewersShown ? "show" : "hide"}
-            onChange={setViewersShownString}
-          >
-            <ToggleButton
-              id={`${idPrefix}-viewers-hide-button`}
-              variant="outline-info"
-              value="hide"
-            >
-              <FontAwesomeIcon icon={faEyeSlash} />{" "}
-              {t("puzzleList.viewers.hide", "Hide")}
-            </ToggleButton>
-            <ToggleButton
-              id={`${idPrefix}-viewers-show-button`}
-              variant="outline-info"
-              value="show"
-            >
-              <FontAwesomeIcon icon={faEye} />{" "}
-              {t("puzzleList.viewers.show", "Show")}
-            </ToggleButton>
-          </ResponsiveToggleButtonGroup>
-        </ButtonToolbar>
-      </FormGroup>
+      <PuzzleListToggles />
       {addPuzzleContent}
       <SearchFormGroup
-        $column={canManagePuzzles ? 1 : toggleCount + 1}
+        $canUpdate={canManagePuzzles}
+        {...fork.gridProps}
         controlId={`${idPrefix}-puzzle-search`}
       >
         <SearchFormLabel $canUpdate={canManagePuzzles}>
@@ -460,36 +342,19 @@ const PuzzleListControls = ({
             as="input"
             type="text"
             ref={searchBarRef}
-            placeholder={
-              viewersShown
-                ? t(
-                    "puzzleList.filterByPlaceholderWithViewers",
-                    "Filter by title, answer, tag, or viewer",
-                  )
-                : t(
-                    "puzzleList.filterByPlaceholder",
-                    "Filter by title, answer, or tag",
-                  )
-            }
+            placeholder={t(
+              "puzzleList.filterByPlaceholder",
+              "Filter by title, answer, or tag",
+            )}
             value={searchString}
+            {...fork.searchInputProps}
             onChange={onSearchInputChange}
-            onKeyDown={onSearchKeyDown}
-            onFocus={onSearchFocus}
-            onBlur={onSearchBlur}
           />
           <Button variant="secondary" onClick={clearSearch}>
             <FontAwesomeIcon icon={faEraser} />
           </Button>
         </InputGroup>
-        <Overlay
-          target={searchBarRef.current}
-          show={searchFocused && singleMatch !== undefined}
-          placement="bottom-start"
-        >
-          <Tooltip id={`${idPrefix}-single-match-tooltip`}>
-            <PressEnterHint title={singleMatch?.title ?? ""} />
-          </Tooltip>
-        </Overlay>
+        {fork.searchHint}
       </SearchFormGroup>
     </ViewControls>
   );
