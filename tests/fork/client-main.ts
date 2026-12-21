@@ -26,11 +26,11 @@ import "../unit/imports/lib/tagNames";
 import "../unit/imports/lib/unlinkedServices";
 import "../unit/imports/Logger";
 
+import "../unit/fork/client/navbarCrumbs";
 import "../unit/fork/client/puzzleRow";
 import "../unit/fork/client/useChatScrollExtras";
 import "../unit/fork/client/useForkPuzzleForm";
 import "../unit/imports/client/bookmarkButton";
-import "../unit/imports/client/breadcrumb";
 import "../unit/imports/client/browserCall";
 import "../unit/imports/client/chatEditorContent";
 import "../unit/imports/client/ChatHistoryMessage";
