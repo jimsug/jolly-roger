@@ -58,6 +58,9 @@ import { AllModels } from "../../lib/typedModel/Model";
 import { purgeBoards } from "../board";
 import { purgeDocumentCache } from "../documentCache";
 import { deleteDocument } from "../gdrive";
+import AttentionReducerCheckpoints from "../models/AttentionReducerCheckpoints";
+import AttentionStates from "../models/AttentionStates";
+import AttentionTransitions from "../models/AttentionTransitions";
 import Blobs from "../models/Blobs";
 import CachedDocuments from "../models/CachedDocuments";
 import DriveActivityLatests from "../models/DriveActivityLatests";
@@ -87,6 +90,7 @@ const COLLECTIONS_TO_PURGE = [
   PendingAnnouncements,
   Announcements,
   DocumentActivities,
+  AttentionTransitions,
   Documents,
   Guesses,
   BookmarkNotifications,
@@ -107,8 +111,15 @@ const COLLECTIONS_EXPLICITLY_LEFT_UNTOUCHED = [
   // refill added after that step and leave their files behind.
   CachedDocuments,
 
+  // If a puzzle gets deleted out from under a tab, we don't care that the tab
+  // keeps reporting it until the user navigates away. If they're actively
+  // using the tab, they'll presumably see the error and navigate back to the
+  // hunt.
+  AttentionStates,
+
   // Doesn't reference hunt but it was easier to write this enforcement around
   APIKeys,
+  AttentionReducerCheckpoints,
   BlobMappings,
   Blobs,
   DiscordCache,
@@ -160,6 +171,17 @@ Meteor.startup(() => {
     }
   }
 });
+
+// Keep any context events for the hunt, so we guarantee signals still belong to
+// a session, but erase the purged references so the sessions look like generic
+// site navigation.
+async function purgeAttentionTransitions(huntId: string): Promise<void> {
+  await AttentionTransitions.updateAsync(
+    { hunt: huntId },
+    { $unset: { hunt: "", puzzle: "" } },
+    { multi: true },
+  );
+}
 
 const DAYS_MSEC = 24 * 60 * 60 * 1000;
 
@@ -282,10 +304,14 @@ defineJob(purgeHunt, {
       Logger.info("purgeHunt: removing from collection", {
         collection: collection.name,
       });
-      const castCollection = collection as unknown as Model<
-        z.ZodObject<{ hunt: z.ZodString }>
-      >;
-      await castCollection.removeAsync({ hunt: args.huntId });
+      if (collection === AttentionTransitions) {
+        await purgeAttentionTransitions(args.huntId);
+      } else {
+        const castCollection = collection as unknown as Model<
+          z.ZodObject<{ hunt: z.ZodString }>
+        >;
+        await castCollection.removeAsync({ hunt: args.huntId });
+      }
       itemsCompleted += 1;
       await setResult({
         itemsTotal,

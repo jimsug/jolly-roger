@@ -61,6 +61,9 @@ import { ensureHuntFolderPermission } from "../gdrive";
 import ignoringDuplicateKeyErrors, {
   isDuplicateKeyError,
 } from "../ignoringDuplicateKeyErrors";
+import AttentionReducerCheckpoints from "../models/AttentionReducerCheckpoints";
+import AttentionStates from "../models/AttentionStates";
+import AttentionTransitions from "../models/AttentionTransitions";
 import Blobs from "../models/Blobs";
 import CachedDocuments from "../models/CachedDocuments";
 import DriveActivityLatests from "../models/DriveActivityLatests";
@@ -116,6 +119,7 @@ const MODELS_WITH_COMMON: { collection: { rawCollection(): any } }[] = [
 
 // Models with no user foreign keys (or with non-user FKs we skip).
 const MODELS_EXPLICITLY_SKIPPED = [
+  AttentionReducerCheckpoints,
   BlobMappings,
   Blobs,
   CallHistories,
@@ -317,6 +321,26 @@ const ADDITIONAL_FK_UPDATES = new Map<{ name: string }, FKUpdateFn>([
     async (source, target, signal) => {
       await reassignUniqueFK(
         DiscordRoleGrants.collection,
+        "user",
+        source,
+        target,
+        signal,
+      );
+    },
+  ],
+  [
+    AttentionTransitions,
+    async (source, target) => {
+      await AttentionTransitions.collection
+        .rawCollection()
+        .updateMany({ user: source }, { $set: { user: target } });
+    },
+  ],
+  [
+    AttentionStates,
+    async (source, target, signal) => {
+      await reassignUniqueFK(
+        AttentionStates.collection,
         "user",
         source,
         target,

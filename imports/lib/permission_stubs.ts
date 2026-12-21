@@ -290,13 +290,6 @@ export function queryOperatorsForHunt(
   };
 }
 
-export function userMaySeeUserInfoForHunt(
-  user: UserWithRoles | null | undefined,
-  hunt: HuntWithDefaultRoles | null | undefined,
-): boolean {
-  return userHasEffectiveRoleForHunt(user, hunt, "operator");
-}
-
 // The fork's operator tools (boards, locked puzzles, comment threads) follow
 // whoever may edit the hunt's puzzles.
 export function userMayWritePuzzlesForHunt(

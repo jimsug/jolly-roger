@@ -43,29 +43,45 @@ export const severityFor = (error: unknown) =>
     : "error";
 
 export type TypedMethodOptions = {
+  // Warn before the tab unloads while a call is in flight (default true)
+  warnOnUnload?: boolean;
+  // Leave a Bugsnag breadcrumb for each call (default true)
+  breadcrumbs?: boolean;
   // Arguments that must not be recorded anywhere (Bugsnag breadcrumbs and
   // reports, or the log on failure), such as transcribed speech.
   sensitiveArgs?: boolean;
 };
 
+let pendingWarnOnUnloadCalls = 0;
+
+export const shouldWarnOnUnload = () => pendingWarnOnUnloadCalls > 0;
+
 class TypedMethod<Args extends z.ZodTuple, Return extends z.ZodType> {
   name: string;
   args: Args;
   return: Return;
+  warnOnUnload: boolean;
+  breadcrumbs: boolean;
   sensitiveArgs: boolean;
 
   constructor(
     name: string,
     args: ValidateEJSONableArgs<Args>,
     returnType: ValidateEJSONableReturn<Return>,
-    options: TypedMethodOptions = {},
+    {
+      warnOnUnload = true,
+      breadcrumbs = true,
+      sensitiveArgs = false,
+    }: TypedMethodOptions = {},
   ) {
     check(name, String);
 
     this.name = name;
     this.args = args;
     this.return = returnType;
-    this.sensitiveArgs = options.sensitiveArgs ?? false;
+    this.warnOnUnload = warnOnUnload;
+    this.breadcrumbs = breadcrumbs;
+    this.sensitiveArgs = sensitiveArgs;
   }
 
   // The arguments as they may appear in logs and error reports
@@ -73,8 +89,20 @@ class TypedMethod<Args extends z.ZodTuple, Return extends z.ZodType> {
     return this.sensitiveArgs ? "<redacted>" : stringifyMethodArgs(args);
   }
 
+  private trackPending(): () => void {
+    if (!this.warnOnUnload) {
+      return () => {
+        /* noop */
+      };
+    }
+    pendingWarnOnUnloadCalls += 1;
+    return () => {
+      pendingWarnOnUnloadCalls -= 1;
+    };
+  }
+
   private breadcrumb(args: unknown[]) {
-    if (Bugsnag.isStarted()) {
+    if (this.breadcrumbs && Bugsnag.isStarted()) {
       Bugsnag.leaveBreadcrumb(
         "Meteor method call",
         { method: this.name, arguments: this.argsForLog(args) },
@@ -105,11 +133,13 @@ class TypedMethod<Args extends z.ZodTuple, Return extends z.ZodType> {
 
     this.breadcrumb(args);
 
+    const finished = this.trackPending();
     // oxlint-disable-next-line typescript/no-deprecated -- the sync variant is for client code
     Meteor.call(
       this.name,
       ...args,
       (error: Meteor.Error | undefined, result: z.output<Return>) => {
+        finished();
         if (error) {
           this.logError(error, args);
         }
@@ -123,12 +153,15 @@ class TypedMethod<Args extends z.ZodTuple, Return extends z.ZodType> {
   ): Promise<z.output<Return>> {
     this.breadcrumb(args);
 
+    const finished = this.trackPending();
     try {
       const result = await Meteor.callAsync(this.name, ...args);
       return result as z.output<Return>;
     } catch (error) {
       this.logError(error, args);
       throw error;
+    } finally {
+      finished();
     }
   }
 }

@@ -448,7 +448,6 @@ const ProfileList = ({
   hunt,
   canInvite,
   canSyncDiscord,
-  canMakeOperator,
   canUpdateHuntInvitationCode,
   users,
   roles,
@@ -459,7 +458,6 @@ const ProfileList = ({
   hunt?: HuntType;
   canInvite?: boolean;
   canSyncDiscord?: boolean;
-  canMakeOperator?: boolean;
   canUpdateHuntInvitationCode?: boolean;
   users: Meteor.User[];
   roles?: Record<string, string[]>;
@@ -800,9 +798,7 @@ const ProfileList = ({
                     />
                   </StatusBlock>
                 )}
-                {hunt && canMakeOperator && (
-                  <HuntRoleControl hunt={hunt} user={user} />
-                )}
+                {hunt && <HuntRoleControl hunt={hunt} user={user} />}
               </ListItemContainer>
             </ListGroupItem>
           );

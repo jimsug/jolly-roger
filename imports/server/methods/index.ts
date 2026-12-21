@@ -82,6 +82,7 @@ import "./removePuzzleAnswer";
 import "./removePuzzleTag";
 import "./removeTagAlias";
 import "./renameTag";
+import "./reportAttention";
 import "./reportCallSpeech";
 import "./rotateBoardServiceCredentials";
 import "./sendChatMessage";

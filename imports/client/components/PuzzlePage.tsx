@@ -1,5 +1,4 @@
 import { Meteor } from "meteor/meteor";
-import { Random } from "meteor/random";
 import { useSubscribe, useTracker } from "meteor/react-meteor-data";
 import { faLightbulb as faLightbulbRegular } from "@fortawesome/free-regular-svg-icons/faLightbulb";
 import { faAngleDoubleDown } from "@fortawesome/free-solid-svg-icons/faAngleDoubleDown";
@@ -136,6 +135,7 @@ import useSubscribeDisplayNames from "../hooks/useSubscribeDisplayNames";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
 import { Subscribers } from "../subscribers";
+import tabId from "../tabId";
 import { trace } from "../tracing";
 import type { ChatImageUploadFailure } from "../uploadChatImage";
 import { chatImageFailureReason } from "../uploadChatImage";
@@ -199,8 +199,6 @@ import TagList from "./TagList";
 
 // Shows a state dump as an in-page overlay when enabled.
 const DEBUG_SHOW_CALL_STATE = false;
-
-const tabId = Random.id();
 
 type FilteredChatFields =
   | "_id"

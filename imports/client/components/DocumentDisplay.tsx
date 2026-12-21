@@ -4,7 +4,14 @@ import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramPro
 import { faFileAlt } from "@fortawesome/free-solid-svg-icons/faFileAlt";
 import { faTable } from "@fortawesome/free-solid-svg-icons/faTable";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import styled from "styled-components";
@@ -15,6 +22,7 @@ import type {
 } from "../../lib/models/Documents";
 import boardToken from "../../methods/boardToken";
 import { setBoardFrame } from "../boardFrame";
+import { subscribeWindowFocus, useIframeAttention } from "./AttentionReporter";
 
 // Google Sheets steals focus during initialization. The number of times
 // depends on the browser engine: Chromium does it twice, Firefox once, and
@@ -109,6 +117,28 @@ export const DocumentMessage = styled.span`
   height: 100%;
   background-color: ${({ theme }) => theme.colors.documentMessageBackground};
 `;
+
+// As with the focus guard below, we don't get direct focus or blur events from
+// a cross-origin iframe, so instead we monitor for when the *window* loses
+// focus. If that happens and the iframe is the currently active element, that
+// means that focus went to the iframe.
+//
+// And ignore all of this while we're guarding against Google Sheets stealing
+// focus during initial page load.
+const IframeAttentionReporter = ({
+  iframeRef,
+  focusGuarded,
+}: {
+  iframeRef: React.RefObject<HTMLIFrameElement | null>;
+  focusGuarded: boolean;
+}) => {
+  const iframeFocused = useSyncExternalStore(
+    subscribeWindowFocus,
+    () => !focusGuarded && window.document.activeElement === iframeRef.current,
+  );
+  useIframeAttention(iframeFocused);
+  return null;
+};
 
 const GoogleDocumentDisplay = ({
   document,
@@ -253,6 +283,10 @@ const GoogleDocumentDisplay = ({
               </FocusGuardLabel>
             </FocusGuard>
           )}
+          <IframeAttentionReporter
+            iframeRef={iframeRef}
+            focusGuarded={focusGuarded}
+          />
         </>
       );
     default:

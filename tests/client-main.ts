@@ -86,6 +86,9 @@ import "./unit/imports/client/VoiceScheduler";
 import "./unit/imports/client/webSpeech";
 import "./unit/imports/methods/TypedMethod";
 
+import "./unit/imports/client/useAttentionReport";
+
+import "./acceptance/attentionReporting";
 import "./acceptance/authentication";
 import "./acceptance/board";
 import "./acceptance/callControls";

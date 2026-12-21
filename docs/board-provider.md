@@ -40,7 +40,7 @@ files:
   - imports/server/publications/settingsAll.ts
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
-updated: 2026-12-20T00:00:00Z
+updated: 2026-12-21
 ---
 
 # The board as a document provider

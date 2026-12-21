@@ -90,31 +90,22 @@ const HuntProfileListPage = () => {
   );
 
   const hunt = useTracker(() => Hunts.findOne(huntId), [huntId]);
-  const {
-    canInvite,
-    canSyncDiscord,
-    canMakeOperator,
-    canUpdateHuntInvitationCode,
-  } = useTracker(() => {
-    const user = Meteor.user();
-    return {
-      canInvite: userHasPermissionForAction(user, hunt, "inviteUsers"),
-      canSyncDiscord: userMayUseDiscordBotAPIs(user),
-      canMakeOperator: userHasPermissionForAction(
-        user,
-        hunt,
-        "manageOperators",
-      ),
-      canUpdateHuntInvitationCode: userHasPermissionForAction(
-        user,
-        hunt,
-        "manageInvitationLink",
-      ),
-    };
-  }, [hunt]);
+  const { canInvite, canSyncDiscord, canUpdateHuntInvitationCode } =
+    useTracker(() => {
+      const user = Meteor.user();
+      return {
+        canInvite: userHasPermissionForAction(user, hunt, "inviteUsers"),
+        canSyncDiscord: userMayUseDiscordBotAPIs(user),
+        canUpdateHuntInvitationCode: userHasPermissionForAction(
+          user,
+          hunt,
+          "manageInvitationLink",
+        ),
+      };
+    }, [hunt]);
   const roles = useTracker(
     () =>
-      loading || !canMakeOperator
+      loading
         ? {}
         : Object.fromEntries(
             MeteorUsers.find({ hunts: huntId }).map((u) => [
@@ -122,7 +113,7 @@ const HuntProfileListPage = () => {
               listAllRolesForHunt(u, hunt),
             ]),
           ),
-    [huntId, hunt, loading, canMakeOperator],
+    [huntId, hunt, loading],
   );
   const invitationCode = useTracker(
     () => InvitationCodes.findOne({ hunt: huntId })?.code,
@@ -140,7 +131,6 @@ const HuntProfileListPage = () => {
       hunt={hunt}
       canInvite={canInvite}
       canSyncDiscord={canSyncDiscord}
-      canMakeOperator={canMakeOperator}
       canUpdateHuntInvitationCode={canUpdateHuntInvitationCode}
       invitationCode={invitationCode}
       presence={presence}
