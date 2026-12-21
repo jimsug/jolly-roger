@@ -4,6 +4,7 @@ files:
   - imports/client/components/GoogleLinkBlock.tsx
   - imports/client/components/HuntListPage.tsx
   - imports/client/components/InsertImage.tsx
+  - imports/client/components/fork/huntList/DocumentCachePurgeButton.tsx
   - imports/client/components/LinkAccountsNudge.tsx
   - imports/client/components/NotificationCenter.tsx
   - imports/client/GoogleScriptInfo.ts
@@ -53,7 +54,7 @@ files:
   - imports/server/setup.ts
   - private/google-script/cookie-test.html
   - private/google-script/main.js
-updated: 2026-12-21T06:21:00Z
+updated: 2026-12-21T06:34:00Z
 ---
 
 # Google Drive Integration
@@ -247,7 +248,8 @@ documents (and its boards from the board service, in between). The purge job doe
 lock, so a refill can't land between the files being deleted and the rows
 being removed; with `disable.google` set the rows are removed and the files
 left behind, as for the hunt's documents. Admins can also clear just the
-document cache from the hunt list. The `purgeHuntDocumentCache` method checks
+document cache from the hunt list (the broom,
+`fork/huntList/DocumentCachePurgeButton.tsx`). The `purgeHuntDocumentCache` method checks
 that Drive is available and queues the `hunt.purgeDocumentCache` job
 (`imports/server/jobs/purgeHuntDocumentCache.ts`), which deletes the unclaimed
 cached documents from Drive and removes the rows. While the hunt has had puzzle
