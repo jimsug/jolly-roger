@@ -27,6 +27,7 @@ import "../unit/imports/lib/unlinkedServices";
 import "../unit/imports/Logger";
 
 import "../unit/fork/server/defaultRolesToCustomPermissions";
+import "../unit/fork/server/mergeUsers";
 import "../unit/fork/server/splitSharedNumbering";
 import "../unit/imports/server/accountForGoogleInvitation";
 import "../unit/imports/server/answersUpdatedAt";
