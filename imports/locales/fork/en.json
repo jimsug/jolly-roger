@@ -45,5 +45,12 @@
         "body_other": "This removes the saved table and its {{count}} rules, and goes back to the rules Jolly Roger comes with. It can't be undone."
       }
     }
+  },
+  "notification": {
+    "guessMessage": {
+      "header": "Guess for <puzzleLink />",
+      "additionalNotes_intermediate": "Additional instructions passed on to the solver",
+      "additionalNotes_rejected": "Additional information on why this guess was rejected"
+    }
   }
 }

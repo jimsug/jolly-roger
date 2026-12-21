@@ -3,9 +3,9 @@ import { assert } from "chai";
 import { MemoryRouter } from "react-router";
 import { ThemeProvider } from "styled-components";
 import {
-  BoardCommentNotificationMessage,
-  ChatNotificationMessage,
-} from "../../../../imports/client/components/NotificationCenter";
+  BoardCommentToast,
+  ChatDingToast,
+} from "../../../../imports/client/components/fork/notifications/ChatDingToast";
 import { lightTheme } from "../../../../imports/client/theme";
 import type { ChatNotificationType } from "../../../../imports/lib/models/ChatNotifications";
 import type { HuntType } from "../../../../imports/lib/models/Hunts";
@@ -68,7 +68,7 @@ describe("NotificationCenter", function () {
     render(
       <ThemeProvider theme={lightTheme}>
         <MemoryRouter>
-          <BoardCommentNotificationMessage
+          <BoardCommentToast
             cn={row}
             hunt={hunt}
             puzzle={backing}
@@ -97,7 +97,7 @@ describe("NotificationCenter", function () {
     render(
       <ThemeProvider theme={lightTheme}>
         <MemoryRouter>
-          <BoardCommentNotificationMessage
+          <BoardCommentToast
             cn={row}
             hunt={hunt}
             puzzle={backing}
@@ -122,7 +122,7 @@ describe("NotificationCenter", function () {
     render(
       <ThemeProvider theme={lightTheme}>
         <MemoryRouter>
-          <ChatNotificationMessage
+          <ChatDingToast
             cn={{ ...row, reason: undefined, cardPuzzle: undefined }}
             hunt={hunt}
             puzzle={backing}
@@ -142,7 +142,7 @@ describe("NotificationCenter", function () {
     render(
       <ThemeProvider theme={lightTheme}>
         <MemoryRouter>
-          <ChatNotificationMessage
+          <ChatDingToast
             cn={{
               ...row,
               puzzle: flags._id,

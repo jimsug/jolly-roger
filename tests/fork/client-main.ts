@@ -38,7 +38,7 @@ import "../unit/imports/client/InsertImage";
 import "../unit/imports/client/LinkAccountsNudge";
 import "../unit/imports/client/micCapture";
 import "../unit/imports/client/micTap";
-import "../unit/imports/client/NotificationCenter";
+import "../unit/fork/client/notifications";
 import "../unit/imports/client/operatorModeMenuItem";
 import "../unit/imports/client/OwnProfilePage";
 import "../unit/imports/client/persistedState";

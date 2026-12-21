@@ -38,5 +38,12 @@
     "firehoseChannel": {
       "help": "所有谜题内的聊天消息会自动发送到该频道。谜题改名的消息也会发送到这里。"
     }
+  },
+  "notification": {
+    "guessMessage": {
+      "header": "<puzzleLink /> 的猜测",
+      "additionalNotes_intermediate": "传达给解谜者的额外说明",
+      "additionalNotes_rejected": "该猜测被退回的理由"
+    }
   }
 }

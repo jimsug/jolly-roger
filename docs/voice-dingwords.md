@@ -40,7 +40,7 @@ files:
   - imports/client/components/VoiceTranscriptionBadge.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-21T06:06:00Z
+updated: 2026-12-21T06:30:00Z
 ---
 
 # Voice dingwords (plan)
@@ -222,9 +222,10 @@ behaviour.
 - **Device-preference key.** `PREFERRED_AUDIO_DEVICE_STORAGE_KEY` now
   lives in `getAudioStream.ts`. The file is identical to upstream's
   tailwind branch.
-- **Voice reason.** `"voice"` is on `ChatNotifications.reason`.
-  `NotificationCenter` switches on the reason with an exhaustiveness
-  check, and voice rows render as chat dings until Phase 4. Muting a word
+- **Voice reason.** `"voice"` is on `ChatNotifications.reason`. The
+  fork's chat toast (`fork/notifications/ChatDingToast.tsx`) switches on
+  the reason with an exhaustiveness check, and voice rows render as chat
+  dings until Phase 4. Muting a word
   clears voice rows the same way it clears chat rows; there's a test for
   that.
 
