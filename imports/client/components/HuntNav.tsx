@@ -1,12 +1,9 @@
 import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faBullhorn } from "@fortawesome/free-solid-svg-icons/faBullhorn";
-import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
-import { faDisplay } from "@fortawesome/free-solid-svg-icons/faDisplay";
-import { faEllipsisH } from "@fortawesome/free-solid-svg-icons/faEllipsisH";
-import { faExternalLinkAlt } from "@fortawesome/free-solid-svg-icons/faExternalLinkAlt";
+import { faFaucet } from "@fortawesome/free-solid-svg-icons/faFaucet";
 import { faMap } from "@fortawesome/free-solid-svg-icons/faMap";
-import { faNoteSticky } from "@fortawesome/free-solid-svg-icons/faNoteSticky";
+import { faReceipt } from "@fortawesome/free-solid-svg-icons/faReceipt";
 import { faTags } from "@fortawesome/free-solid-svg-icons/faTags";
 import { faUsers } from "@fortawesome/free-solid-svg-icons/faUsers";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -14,13 +11,9 @@ import Nav from "react-bootstrap/Nav";
 import { useTranslation } from "react-i18next";
 import { NavLink, useParams } from "react-router";
 import styled, { css } from "styled-components";
-import Flags from "../../Flags";
-import Documents from "../../lib/models/Documents";
 import Hunts from "../../lib/models/Hunts";
-import Settings from "../../lib/models/Settings";
 import { userHasPermissionForAction } from "../../lib/permission_stubs";
-import boardForHunt from "../../lib/publications/boardForHunt";
-import useTypedSubscribe from "../hooks/useTypedSubscribe";
+import useForkHuntNav from "./fork/huntNav/useForkHuntNav";
 import { mediaBreakpointDown } from "./styling/responsive";
 
 const JRLinkList = styled(Nav)`
@@ -145,6 +138,15 @@ const MenuIcon = styled(FontAwesomeIcon)`
   )}
 `;
 
+// For the fork's bar (fork/huntNav), which can't import them from here
+const huntNavUi = {
+  JRLinkList,
+  StyledPuzzleListLinkAnchor,
+  HuntLinkAnchor,
+  StyledPuzzleListLinkLabel,
+  MenuIcon,
+};
+
 const HuntNav = () => {
   const huntId = useParams<"huntId">().huntId!;
   const hunt = useTracker(() => Hunts.findOne(huntId)!, [huntId]);
@@ -154,38 +156,17 @@ const HuntNav = () => {
     };
   }, [hunt]);
   const { t } = useTranslation();
-  useTypedSubscribe(boardForHunt, { huntId });
-  // Members see the link once the hunt has a board; operators also see it
-  // before then, so they can create one.
-  const showBoard = useTracker(
-    () =>
-      !Flags.active("disable.board") &&
-      (!!Documents.findOne({
-        hunt: huntId,
-        provider: "board",
-        puzzle: { $exists: false },
-      }) ||
-        (canUpdate && !!Settings.findOne({ name: "board.service" }))),
-    [canUpdate, huntId],
-  );
-  const notesDisabled = useTracker(
-    () => Flags.active("disable.puzzle_notes"),
-    [],
-  );
+  // The fork's bar (fork/huntNav) stands in for the one below
+  const forkNav = useForkHuntNav(huntId, hunt, canUpdate, huntNavUi);
+  if (forkNav) return forkNav;
 
   if (huntId && hunt) {
-    // Once a hunt is archived its site often moves, so prefer the archive URL
-    const huntUrl = hunt.archivedHuntUrl ?? hunt.homepageUrl;
-    const huntLink = huntUrl && (
+    const huntLink = hunt.homepageUrl && (
       <HuntLinkAnchor
-        to={huntUrl}
+        to={hunt.homepageUrl}
         target="_blank"
         rel="noopener noreferrer"
-        title={
-          hunt.archivedHuntUrl
-            ? t("navigation.huntArchiveLinkTitle", "Open the hunt archive")
-            : t("navigation.huntLinkTitle", "Open the hunt homepage")
-        }
+        title={t("navigation.huntLinkTitle", "Open the hunt homepage")}
       >
         <MenuIcon icon={faMap} />
         <StyledPuzzleListLinkLabel>
@@ -193,35 +174,6 @@ const HuntNav = () => {
         </StyledPuzzleListLinkLabel>
       </HuntLinkAnchor>
     );
-    // A hunt can add one link of its own, shown embedded in Jolly Roger or
-    // opened in a new tab.
-    let customLink = null;
-    if (hunt.customLinkName && hunt.customLinkUrl) {
-      customLink = hunt.customLinkEmbed ? (
-        <StyledPuzzleListLinkAnchor
-          to={`/hunts/${huntId}/custom-link`}
-          title={hunt.customLinkName}
-        >
-          <MenuIcon icon={faDisplay} />
-          <StyledPuzzleListLinkLabel>
-            {hunt.customLinkName}
-          </StyledPuzzleListLinkLabel>
-        </StyledPuzzleListLinkAnchor>
-      ) : (
-        <StyledPuzzleListLinkAnchor
-          to={hunt.customLinkUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={hunt.customLinkName}
-        >
-          <MenuIcon icon={faExternalLinkAlt} />
-          <StyledPuzzleListLinkLabel>
-            {hunt.customLinkName}
-          </StyledPuzzleListLinkLabel>
-        </StyledPuzzleListLinkAnchor>
-      );
-    }
-
     return (
       <JRLinkList>
         <StyledPuzzleListLinkAnchor
@@ -233,7 +185,22 @@ const HuntNav = () => {
             {t("announcements.navTitle", "Announcements")}
           </StyledPuzzleListLinkLabel>
         </StyledPuzzleListLinkAnchor>
-        {customLink}
+
+        <StyledPuzzleListLinkAnchor
+          to={`/hunts/${huntId}/guesses`}
+          title={
+            hunt.hasGuessQueue
+              ? t("guessQueue.title.guess", "Guesses")
+              : t("guessQueue.title.answer", "Answers")
+          }
+        >
+          <MenuIcon icon={faReceipt} />
+          <StyledPuzzleListLinkLabel>
+            {hunt.hasGuessQueue
+              ? t("guessQueue.title.guess", "Guesses")
+              : t("guessQueue.title.answer", "Answers")}
+          </StyledPuzzleListLinkLabel>
+        </StyledPuzzleListLinkAnchor>
 
         <StyledPuzzleListLinkAnchor
           to={`/hunts/${huntId}/hunters`}
@@ -245,53 +212,29 @@ const HuntNav = () => {
           </StyledPuzzleListLinkLabel>
         </StyledPuzzleListLinkAnchor>
 
-        {showBoard && (
-          <StyledPuzzleListLinkAnchor
-            to={`/hunts/${huntId}/board`}
-            title={t("board.title", "Board")}
-          >
-            <MenuIcon icon={faDiagramProject} />
-            <StyledPuzzleListLinkLabel>
-              {t("board.title", "Board")}
-            </StyledPuzzleListLinkLabel>
-          </StyledPuzzleListLinkAnchor>
-        )}
+        <StyledPuzzleListLinkAnchor
+          to={`/hunts/${huntId}/tags`}
+          title={t("tags.navTitle", "Tags")}
+        >
+          <MenuIcon icon={faTags} />
+          <StyledPuzzleListLinkLabel>
+            {t("tags.navTitle", "Tags")}
+          </StyledPuzzleListLinkLabel>
+        </StyledPuzzleListLinkAnchor>
 
-        {/* Notes and the tag manager are operator tools. The guess queue and
-            firehose are linked from the More page instead of the bar. */}
-        {canUpdate && !notesDisabled && (
-          <StyledPuzzleListLinkAnchor
-            to={`/hunts/${huntId}/notes`}
-            title={t("notes.navTitle", "Notes")}
-          >
-            <MenuIcon icon={faNoteSticky} />
-            <StyledPuzzleListLinkLabel>
-              {t("notes.navTitle", "Notes")}
-            </StyledPuzzleListLinkLabel>
-          </StyledPuzzleListLinkAnchor>
-        )}
+        {/* Show firehose link only to users that may update puzzles */}
         {canUpdate && (
           <StyledPuzzleListLinkAnchor
-            to={`/hunts/${huntId}/tags`}
-            title={t("tags.navTitle", "Tags")}
+            to={`/hunts/${huntId}/firehose`}
+            title={t("chat.firehose.title", "Firehose")}
           >
-            <MenuIcon icon={faTags} />
+            <MenuIcon icon={faFaucet} />
             <StyledPuzzleListLinkLabel>
-              {t("tags.navTitle", "Tags")}
+              {t("chat.firehose.title", "Firehose")}
             </StyledPuzzleListLinkLabel>
           </StyledPuzzleListLinkAnchor>
         )}
         {huntLink}
-
-        <StyledPuzzleListLinkAnchor
-          to={`/hunts/${huntId}/more`}
-          title={t("more.navTitle", "More")}
-        >
-          <MenuIcon icon={faEllipsisH} />
-          <StyledPuzzleListLinkLabel>
-            {t("more.navTitle", "More")}
-          </StyledPuzzleListLinkLabel>
-        </StyledPuzzleListLinkAnchor>
       </JRLinkList>
     );
   } else {
