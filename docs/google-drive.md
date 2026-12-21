@@ -36,7 +36,7 @@ files:
   - imports/server/setup.ts
   - private/google-script/cookie-test.html
   - private/google-script/main.js
-updated: 2026-12-21T07:01:00Z
+updated: 2026-12-21T07:22:00Z
 ---
 
 # Google Drive Integration

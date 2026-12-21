@@ -20,7 +20,12 @@ files:
   - imports/server/methods/purgeHuntDocumentCache.ts
   - imports/server/methods/updatePuzzle.ts
   - imports/server/models/CachedDocuments.ts
-updated: 2026-12-21T06:44:00Z
+  - imports/server/fork/documentCacheSource.ts
+  - imports/server/fork/gdrive.ts
+  - imports/server/fork/gdriveSeams.ts
+  - imports/server/fork/newPuzzleLock.ts
+  - imports/server/fork/storedImages.ts
+updated: 2026-12-21T07:22:00Z
 ---
 
 # Google Drive: what the fork adds
@@ -68,7 +73,8 @@ Drive-side lookup selects `provider: "google"`: the activity fetcher, the
 purge job, `destroyPuzzle`/`undestroyPuzzle`, `copySheets` and the Drive
 reorganiser all leave board documents alone. If Jolly Roger is configured
 
-Files are named after their puzzle with a `↔️` prefix (`puzzleDocumentName`),
+Files are named after their puzzle with a `↔️` prefix (`forkPuzzleDocumentName`,
+which upstream's `puzzleDocumentName` defers to),
 which keeps them recognisable in Drive's recents list; the same name is applied
 when a puzzle is renamed.
 
@@ -88,14 +94,18 @@ document (so they get the template, the external URL setting and the sharing
 permission) in the hunt's folder, named `[CACHED] SPREADSHEET - DO NOT DELETE`
 and so on.
 
-`ensureDocument` claims the oldest available cached document of the requested
+`ensureDocument` asks the fork's document sources first (`insertSourcedDocument`
+in `imports/server/fork/gdriveSeams.ts`), and the document cache is one
+(`imports/server/fork/documentCacheSource.ts`). It claims the oldest available
+cached document of the requested
 type by deleting its cache row in one atomic operation, then renames the file to
 the puzzle's title and attaches it to the puzzle. The rename doubles as a check
 that the file still exists: if Drive reports it gone (someone deleted it
 despite the name), the puzzle gets a freshly created file instead, since nothing
 would repair a puzzle attached to a dead file later. Only when the document
 cache has nothing of that type does it create a file on the spot. If the puzzle
-then fails to save, `deleteUnusedDocument` takes the file back out of Drive. In
+then fails to save, `deleteUnusedDocument` (`imports/server/fork/gdrive.ts`)
+takes the file back out of Drive. In
 the same spirit, `createDocument` deletes a file whose follow-up calls (the
 Sheets property update or the sharing permission) fail, so a misconfigured
 install doesn't strand a shared file on every attempt.
@@ -167,7 +177,8 @@ The fork's version of a passage in this section:
 `imports/server/gdrive.ts`. When a user is added to a new hunt
 (`addUserToHunt`), links a new Google account (`linkUserGoogleAccount`), or
 opens a puzzle page (`ensurePuzzleDocument`), it goes through
-`queueHuntFolderPermission`, which starts the grant without waiting for it, so
+`queueHuntFolderPermission` (`imports/server/fork/gdrive.ts`), which starts the
+grant without waiting for it, so
 none of those wait on Drive. Grants already under way for the same user and
 folder aren't started again, and a failed one is logged and tried again the
 next time the user opens a puzzle.

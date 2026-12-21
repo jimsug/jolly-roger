@@ -6,7 +6,7 @@ import {
 import Puzzles from "../lib/models/Puzzles";
 import nodeIsImage from "../lib/nodeIsImage";
 import nodeIsPuzzle from "../lib/nodeIsPuzzle";
-import { assertStoredImages } from "./getS3UploadParams";
+import { assertStoredImages } from "./fork/storedImages";
 
 // Message content as a client sends it (a JSON string), checked the same way
 // whether it's a new message or an edit.
