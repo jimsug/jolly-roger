@@ -18,6 +18,9 @@ import "../imports/lib/config/accounts";
 import "../imports/client/main";
 import "../imports/client/close";
 
+// Everything the fork adds
+import "../imports/client/fork";
+
 declare global {
   interface Window {
     loadFacades: () => Promise<void>;

@@ -15,6 +15,7 @@
     "callersContext_0": "no callers",
     "callersContext": "{{count}} caller",
     "callersContext_other": "{{count}} callers",
+
     "caller_one": "caller",
     "caller_other": "callers"
   },
@@ -22,26 +23,15 @@
     "viewersContext_0": "No viewers",
     "viewersContext": "{{count}} viewer",
     "viewersContext_other": "{{count}} viewers",
+
     "viewer_one": "viewer",
-    "viewer_other": "viewers",
-    "newMessages_one": "{{shown}} new message",
-    "newMessages_other": "{{shown}} new messages",
-    "ticker": {
-      "moreMessages_one": "+{{count}} more message",
-      "moreMessages_other": "+{{count}} more messages"
-    }
+    "viewer_other": "viewers"
   },
   "notification": {
     "bookmark": {
       "message_1": "A puzzle you have bookmarked {{describeState}}. The answer is: <puzzleAnswer />",
       "message": "A puzzle you have bookmarked {{describeState}}. The new answer is: <puzzleAnswer />"
     }
-  },
-  "puzzleList": {
-    "unsolvedInGroup_one": "{{unsolved}} of {{count}} puzzle unsolved",
-    "unsolvedInGroup_other": "{{unsolved}} of {{count}} puzzles unsolved",
-    "moreUsers_one": "{{count}} more user",
-    "moreUsers_other": "{{count}} more users"
   },
   "puzzle": {
     "delete": {
@@ -51,39 +41,6 @@
     "answerOrGuess": {
       "Answer_one": "Answer",
       "Answer_other": "Answers"
-    }
-  },
-  "history": {
-    "detail": {
-      "sentMessages_one": "You sent <strong>{{count}} message</strong>",
-      "sentMessages_other": "You sent <strong>{{count}} messages</strong>",
-      "mentionedIn_one": "You were mentioned in <strong>{{count}} message</strong>",
-      "mentionedIn_other": "You were mentioned in <strong>{{count}} messages</strong>",
-      "editedDocument_one": "You edited the sheet <strong>once</strong>",
-      "editedDocument_other": "You edited the sheet <strong>{{count}} times</strong>",
-      "guesses_one": "You submitted <strong>{{count}} guess</strong>",
-      "guesses_other": "You submitted <strong>{{count}} guesses</strong>",
-      "guessesWithCorrect_one": "You submitted <strong>{{count}} guess</strong> (<strong>correct</strong>)",
-      "guessesWithCorrect_other": "You submitted <strong>{{count}} guesses</strong> (<strong>{{correct}} correct</strong>)"
-    },
-    "graph": {
-      "activitySummary_one": "{{day}} {{from}} - {{to}}: {{count}} activity ({{breakdown}})",
-      "activitySummary_other": "{{day}} {{from}} - {{to}}: {{count}} activities ({{breakdown}})"
-    }
-  },
-  "profile": {
-    "voice": {
-      "fixesKept_one": "{{count}} fix kept",
-      "fixesKept_other": "{{count}} fixes kept"
-    }
-  },
-  "serverSetup": {
-    "tagSynonyms": {
-      "resetConfirm": {
-        "body_zero": "This removes the saved table, which has no rules, so synonyms are turned back on with the rules Jolly Roger comes with. It can't be undone.",
-        "body_one": "This removes the saved table and its {{count}} rule, and goes back to the rules Jolly Roger comes with. It can't be undone.",
-        "body_other": "This removes the saved table and its {{count}} rules, and goes back to the rules Jolly Roger comes with. It can't be undone."
-      }
     }
   }
 }
