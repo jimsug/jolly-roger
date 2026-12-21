@@ -10,7 +10,6 @@ import Puzzles from "../../lib/models/Puzzles";
 import { userIsInHunt } from "../../lib/permission_stubs";
 import addPuzzleAnswer from "../../methods/addPuzzleAnswer";
 import { answerify } from "../../model-helpers";
-import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import GlobalHooks from "../GlobalHooks";
 import { serverLanguage } from "../lang";
 import sendChatMessageInternal from "../sendChatMessageInternal";
@@ -19,7 +18,6 @@ import defineMethod from "./defineMethod";
 defineMethod(addPuzzleAnswer, {
   async run({ puzzleId, answer: rawAnswer }) {
     check(this.userId, String);
-    await assertNotWhiteboardPuzzle(puzzleId);
     const user = await MeteorUsers.findOneAsync(this.userId);
     if (!user) {
       throw new Meteor.Error(500, "Logged-in user not found");

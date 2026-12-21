@@ -7,14 +7,12 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import { checkUserHasPermissionForAction } from "../../lib/permission_stubs";
 import undestroyPuzzle from "../../methods/undestroyPuzzle";
-import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import { makeReadWrite } from "../gdrive";
 import defineMethod from "./defineMethod";
 
 defineMethod(undestroyPuzzle, {
   async run({ puzzleId }) {
     check(this.userId, String);
-    await assertNotWhiteboardPuzzle(puzzleId);
 
     const puzzle = await Puzzles.findOneDeletedAsync(puzzleId);
     if (!puzzle) {

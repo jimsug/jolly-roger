@@ -5,6 +5,7 @@ import "../../lib/fork/permissions";
 import "./i18n";
 import "./hooks";
 import "./methods";
+import "./whiteboardGuards";
 import "./publications";
 import "./daemons";
 import "./jobs";
