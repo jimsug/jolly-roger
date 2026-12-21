@@ -7,8 +7,10 @@ files:
   - imports/client/whiteboardPath.ts
   - imports/lib/models/ChatMessages.ts
   - imports/lib/models/Documents.ts
+  - imports/lib/fork/documentProviders.ts
   - imports/lib/models/FeatureFlags.ts
   - imports/lib/models/Settings.ts
+  - imports/lib/fork/settingsVariants.ts
   - imports/lib/models/User.ts
   - imports/lib/publications/boardForHunt.ts
   - imports/methods/boardServiceComment.ts
@@ -35,12 +37,12 @@ files:
   - imports/server/methods/deleteBoard.ts
   - imports/server/methods/ensureBoard.ts
   - imports/server/methods/rotateBoardServiceCredentials.ts
-  - imports/server/migrations/61-drop-in-app-whiteboard.ts
+  - imports/server/fork/migrations/8-drop-in-app-whiteboard.ts
   - imports/server/publications/boardForHunt.ts
   - imports/server/publications/settingsAll.ts
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
-updated: 2026-12-21T06:06:00Z
+updated: 2026-12-21T06:22:00Z
 ---
 
 # The board as a document provider
@@ -53,7 +55,7 @@ embeds the page, and signs short-lived tokens so the service knows who is
 looking. Nothing on the board (nodes, lines, versions) is known to Jolly
 Roger. Its comments are the exception: they're chat messages here, which
 the service reads and writes for the people on the board (see Comments). This page covers the Jolly
-Roger side. It replaced the in-app whiteboard, which is gone (migration 61
+Roger side. It replaced the in-app whiteboard, which is gone (fork migration 8
 drops its collections).
 
 Everything here sits behind the `disable.board` feature flag, and nothing
