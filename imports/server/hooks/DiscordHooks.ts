@@ -280,7 +280,10 @@ const DiscordHooks: Hookset = {
       return;
     }
 
-    const chatMessage = (await ChatMessages.findOneAsync(chatMessageId))!;
+    const chatMessage = await ChatMessages.findOneAsync(chatMessageId);
+    if (!chatMessage?.content) {
+      return;
+    }
     // Reactions are shown on the message they belong to, not mirrored.
     if (isReaction(chatMessage)) {
       return;

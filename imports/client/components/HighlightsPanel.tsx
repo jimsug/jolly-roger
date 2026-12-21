@@ -2,7 +2,6 @@ import React, {
   useCallback,
   useContext,
   useId,
-  useLayoutEffect,
   useMemo,
   useState,
 } from "react";
@@ -15,7 +14,10 @@ import styled, { css } from "styled-components";
 import { shortCalendarTimeFormat } from "../../lib/calendarTimeFormat";
 import isReaction from "../../lib/isReaction";
 import { indexedById } from "../../lib/listUtils";
-import type { ChatMessageType } from "../../lib/models/ChatMessages";
+import type {
+  ChatMessageContentType,
+  ChatMessageType,
+} from "../../lib/models/ChatMessages";
 import nodeIsMention from "../../lib/nodeIsMention";
 import BoardFocusContext from "./board/BoardFocusContext";
 import ChatMessage from "./ChatMessage";
@@ -31,8 +33,11 @@ type HighlightMessage = Pick<
   | "parentId"
   | "comment"
   | "thread"
-  | "deletedAt"
 >;
+// One that hasn't been deleted, which is all a list shows
+type LiveHighlightMessage = HighlightMessage & {
+  content: ChatMessageContentType;
+};
 
 const HighlightsRow = styled.div`
   flex: none;
@@ -114,7 +119,7 @@ const HighlightListItem = ({
   onPick,
   action,
 }: {
-  message: HighlightMessage;
+  message: LiveHighlightMessage;
   displayNames: Map<string, string>;
   selfUserId: string;
   roles: string[];
@@ -182,14 +187,12 @@ const HighlightsPanel = React.memo(
     selfUserId,
     roles,
     scrollToMessage,
-    onHeightChange,
   }: {
     chatMessages: HighlightMessage[];
     displayNames: Map<string, string>;
     selfUserId: string;
     roles: string[];
     scrollToMessage: (messageId: string) => void;
-    onHeightChange: () => void;
   }) => {
     const { t } = useTranslation();
     const boardFocus = useContext(BoardFocusContext);
@@ -205,16 +208,17 @@ const HighlightsPanel = React.memo(
     const tabs = useMemo(() => {
       const messages = chatMessages.filter((m) => !isReaction(m));
       const messagesById = indexedById(messages);
+      const live = messages.filter((m): m is LiveHighlightMessage =>
+        Boolean(m.content),
+      );
       const all = [
         {
           key: "replies",
           title: t("chat.highlights.replies", "Replies"),
           // Someone else's replies to the user, not the user's own follow-ups
-          // or replies their senders have deleted
-          messages: messages.filter(
+          messages: live.filter(
             (m) =>
               m.sender !== selfUserId &&
-              !m.deletedAt &&
               m.parentId &&
               messagesById.get(m.parentId)?.sender === selfUserId,
           ),
@@ -222,7 +226,7 @@ const HighlightsPanel = React.memo(
         {
           key: "mentions",
           title: t("chat.highlights.mentions", "Mentions"),
-          messages: messages.filter((m) =>
+          messages: live.filter((m) =>
             m.content.children.some(
               (node) => nodeIsMention(node) && node.userId === selfUserId,
             ),
@@ -231,12 +235,12 @@ const HighlightsPanel = React.memo(
         {
           key: "pins",
           title: t("chat.highlights.pins", "Pins"),
-          messages: messages.filter((m) => m.pinTs && !m.deletedAt),
+          messages: live.filter((m) => m.pinTs),
         },
         {
           key: "system",
           title: t("chat.highlights.system", "System"),
-          messages: messages.filter((m) => !m.sender),
+          messages: live.filter((m) => !m.sender),
         },
       ];
       if (boardFocus) {
@@ -249,7 +253,7 @@ const HighlightsPanel = React.memo(
         all.push({
           key: "comments",
           title: t("chat.highlights.comments", "Comments"),
-          messages: messages.filter(
+          messages: live.filter(
             (m) =>
               m.comment && (m.sender === selfUserId || repliedIn.has(m._id)),
           ),
@@ -258,13 +262,6 @@ const HighlightsPanel = React.memo(
       return all.filter((tab) => tab.messages.length > 0);
     }, [chatMessages, selfUserId, boardFocus, t]);
     const total = tabs.reduce((sum, tab) => sum + tab.messages.length, 0);
-
-    // The row takes its height from the history, so it says when it comes and
-    // goes, as ChatPeople does
-    const hasHighlights = total > 0;
-    useLayoutEffect(() => {
-      onHeightChange();
-    }, [onHeightChange, hasHighlights]);
 
     const pick = useCallback(
       (messageId: string) => {

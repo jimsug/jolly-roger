@@ -48,7 +48,6 @@ const renderPanel = (
           selfUserId={SELF}
           roles={[]}
           scrollToMessage={sinon.fake()}
-          onHeightChange={sinon.fake()}
         />
       </BoardFocusContext>
     </ThemeProvider>,

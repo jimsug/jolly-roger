@@ -205,7 +205,9 @@ policy (`getS3UploadParams`, chat's included) takes a file of at most 10 MB
 upload is a `no-cors` POST, which can't see the bucket refuse a file, so
 `InsertImage` (like chat's uploads) refuses one over 10 MB, as it would be
 uploaded after any conversion, before posting it: the file field says "Images
-can be at most 10 MB." The object's key keeps only letters, digits, `.`, `_`
+can be at most 10 MB." Upstream's own check (`validateImageSize`, 20 MiB)
+runs before either path, so a file over 20 MiB gets its message instead. The
+object's key keeps only letters, digits, `.`, `_`
 and `-` from the uploaded file's name (anything else becomes `_`), so a name
 can't change the policy or break the image's address. The `InsertImage`
 client-side flow still has fallback logic to upload directly in the event that

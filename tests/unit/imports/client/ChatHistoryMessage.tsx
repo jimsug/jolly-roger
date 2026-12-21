@@ -11,16 +11,22 @@ const OTHER = "historyOther";
 
 const message = (
   sender: string,
-  extra: { editedAt?: Date; deletedAt?: Date } = {},
+  {
+    deleted = false,
+    ...extra
+  }: { edited?: boolean; editedAt?: Date; deleted?: boolean } = {},
 ) => ({
   _id: `${sender}Message`,
   hunt: "hunt",
   puzzle: "puzzle",
   sender,
-  content: {
-    type: "message" as const,
-    children: extra.deletedAt ? [] : [{ text: `from ${sender}` }],
-  },
+  // A deleted message has no content left
+  content: deleted
+    ? undefined
+    : {
+        type: "message" as const,
+        children: [{ text: `from ${sender}` }],
+      },
   timestamp: new Date(),
   ...extra,
 });
@@ -50,8 +56,7 @@ const renderMessage = (
         roles={[]}
         scrollToMessage={sinon.fake()}
         onReply={sinon.fake()}
-        imageOnLoad={sinon.fake()}
-        canDelete={shown.sender === SELF && !shown.deletedAt}
+        canDelete={shown.sender === SELF && !!shown.content}
         onEdit={sinon.fake()}
         onEditDone={sinon.fake()}
         onDelete={sinon.fake()}
@@ -93,7 +98,7 @@ describe("ChatHistoryMessage", function () {
   });
 
   it("shows a deleted message as a placeholder with no actions", function () {
-    renderMessage(message(SELF, { deletedAt: new Date() }));
+    renderMessage(message(SELF, { deleted: true }));
     assert.exists(screen.getByText("Message deleted"));
     assert.exists(screen.getByText("Self"), "who sent it still shows");
     assert.lengthOf(screen.queryAllByRole("button"), 0);
@@ -101,7 +106,7 @@ describe("ChatHistoryMessage", function () {
 
   it("marks an edited message, with when in its title", function () {
     const editedAt = new Date();
-    renderMessage(message(OTHER, { editedAt }));
+    renderMessage(message(OTHER, { edited: true, editedAt }));
     const mark = screen.getByText("(edited)");
     assert.match(mark.title, /^Edited /);
     assert.exists(screen.getByText("from historyOther"));

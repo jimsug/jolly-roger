@@ -193,7 +193,7 @@ describe("board service comments", function () {
 
     await act({ op: "edit", messageId: reply, content: text("Edited") });
     assert.deepEqual(
-      (await ChatMessages.findOneAsync(reply))?.content.children,
+      (await ChatMessages.findOneAsync(reply))?.content?.children,
       [{ text: "Edited" }],
     );
 
@@ -204,7 +204,9 @@ describe("board service comments", function () {
     );
 
     await act({ op: "delete", messageId: reply });
-    assert.isDefined((await ChatMessages.findOneAsync(reply))?.deletedAt);
+    const deletedReply = await ChatMessages.findOneAsync(reply);
+    assert.isDefined(deletedReply);
+    assert.isUndefined(deletedReply?.content);
     await act({ op: "delete", messageId: root });
     assert.equal(await ChatMessages.find({ thread: root }).countAsync(), 0);
     assert.isUndefined(await ChatMessages.findOneAsync(root));

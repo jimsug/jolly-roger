@@ -20,8 +20,10 @@ import {
   parseChatMessageContent,
 } from "./chatMessageContent";
 import { deleteComment, setCommentResolved } from "./commentThreads";
-import deleteChatMessageAs from "./deleteChatMessageAs";
-import editChatMessageAs from "./editChatMessageAs";
+import {
+  deleteChatMessageAs,
+  editChatMessageAs,
+} from "./fork/chat/chatMessageAs";
 import { isDuplicateKeyError } from "./ignoringDuplicateKeyErrors";
 import removeChatReactionAs from "./removeChatReactionAs";
 import sendChatMessageInternal from "./sendChatMessageInternal";

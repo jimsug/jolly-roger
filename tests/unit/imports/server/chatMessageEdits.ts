@@ -3,6 +3,7 @@ import { Random } from "meteor/random";
 import { assert } from "chai";
 import sinon from "sinon";
 import FixtureHunt from "../../../../imports/FixtureHunt";
+import ChatMessageRevisions from "../../../../imports/lib/models/ChatMessageRevisions";
 import type { ChatMessageContentType } from "../../../../imports/lib/models/ChatMessages";
 import ChatMessages, {
   contentFromMessage,
@@ -15,6 +16,7 @@ import Puzzles from "../../../../imports/lib/models/Puzzles";
 import Settings from "../../../../imports/lib/models/Settings";
 import deleteChatMessage from "../../../../imports/methods/deleteChatMessage";
 import editChatMessage from "../../../../imports/methods/editChatMessage";
+import deleteChatComment from "../../../../imports/methods/fork/deleteChatComment";
 import sendChatMessage from "../../../../imports/methods/sendChatMessage";
 import setChatMessagePin from "../../../../imports/methods/setChatMessagePin";
 import GlobalHooks from "../../../../imports/server/GlobalHooks";
@@ -84,6 +86,7 @@ describe("editing and deleting chat messages", function () {
 
   beforeEach(async function () {
     await ChatMessages.collection.rawCollection().deleteMany({});
+    await ChatMessageRevisions.collection.rawCollection().deleteMany({});
     await ChatNotifications.collection.rawCollection().deleteMany({});
     await Hunts.updateAsync(huntId, { $set: { isArchived: false } });
     await MeteorUsers.updateAsync(sender, { $set: { hunts: [huntId] } });
@@ -120,12 +123,18 @@ describe("editing and deleting chat messages", function () {
   ) =>
     asUser(userId, () =>
       editChatMessage.callPromise({
-        messageId,
+        chatMessageId: messageId,
         content: JSON.stringify(content),
       }),
     );
   const remove = (userId: string, messageId: string) =>
-    asUser(userId, () => deleteChatMessage.callPromise({ messageId }));
+    asUser(userId, () =>
+      deleteChatMessage.callPromise({ chatMessageId: messageId }),
+    );
+  const removeComment = (userId: string, messageId: string) =>
+    asUser(userId, () =>
+      deleteChatComment.callPromise({ chatMessageId: messageId }),
+    );
   const reload = async (id: string) =>
     (await ChatMessages.findOneAllowingDeletedAsync(id))!;
   // The board service posts comments; chat's own methods only reply to them
@@ -166,6 +175,7 @@ describe("editing and deleting chat messages", function () {
       assert.equal(edited.parentId, root._id);
       assert.equal(edited.thread, root._id);
       assert.deepEqual(edited.pinTs, pinned.pinTs);
+      assert.isTrue(edited.edited);
       assert.instanceOf(edited.editedAt, Date);
       assert.deepEqual(edited.timestamp, reply.timestamp);
     });
@@ -185,11 +195,11 @@ describe("editing and deleting chat messages", function () {
       const message = await send(sender, "mine");
       await assert.isRejected(
         edit(other, message._id, contentFromMessage("yours")),
-        /Unknown message/,
+        /only edit your own/,
       );
       await assert.isRejected(
         edit(operator, message._id, contentFromMessage("theirs")),
-        /Unknown message/,
+        /only edit your own/,
       );
       assert.deepEqual((await reload(message._id)).content, message.content);
     });
@@ -205,7 +215,7 @@ describe("editing and deleting chat messages", function () {
       const system = (await ChatMessages.findOneAsync({ puzzle: puzzleId }))!;
       await assert.isRejected(
         edit(sender, system._id, contentFromMessage("from me")),
-        /Unknown message/,
+        /only edit your own/,
       );
     });
 
@@ -228,9 +238,9 @@ describe("editing and deleting chat messages", function () {
       await remove(sender, message._id);
       await assert.isRejected(
         edit(sender, message._id, contentFromMessage("back")),
-        /has been deleted/,
+        /Cannot edit a deleted message/,
       );
-      assert.deepEqual((await reload(message._id)).content.children, []);
+      assert.isUndefined((await reload(message._id)).content);
     });
 
     it("refuses content send would refuse, or nothing at all", async function () {
@@ -238,7 +248,7 @@ describe("editing and deleting chat messages", function () {
       await assert.isRejected(
         asUser(sender, () =>
           editChatMessage.callPromise({
-            messageId: message._id,
+            chatMessageId: message._id,
             content: JSON.stringify({ type: "message", children: [{}] }),
           }),
         ),
@@ -390,8 +400,14 @@ describe("editing and deleting chat messages", function () {
       await remove(sender, message._id);
       const deleted = await reload(message._id);
       assert.isFalse(deleted.deleted, "still published");
-      assert.instanceOf(deleted.deletedAt, Date);
-      assert.deepEqual(deleted.content.children, []);
+      assert.isUndefined(deleted.content);
+      assert.deepEqual(
+        await ChatMessageRevisions.find({ chatMessage: message._id }).mapAsync(
+          (revision) => revision.content,
+        ),
+        [message.content],
+        "What it said is kept as a revision, as upstream keeps it",
+      );
       assert.isUndefined(deleted.pinTs);
       assert.equal(deleted.sender, sender);
       assert.deepEqual(deleted.timestamp, message.timestamp);
@@ -444,10 +460,12 @@ describe("editing and deleting chat messages", function () {
 
     it("refuses anyone but the sender", async function () {
       const message = await send(sender, "keep this");
-      await assert.isRejected(remove(other, message._id), /Unknown message/);
-      await assert.isRejected(remove(operator, message._id), /Unknown message/);
+      await assert.isRejected(remove(other, message._id), /only edit your own/);
+      await assert.isRejected(
+        remove(operator, message._id),
+        /only edit your own/,
+      );
       const kept = await reload(message._id);
-      assert.isUndefined(kept.deletedAt);
       assert.deepEqual(kept.content, message.content);
     });
 
@@ -465,7 +483,6 @@ describe("editing and deleting chat messages", function () {
       await leaveHunt();
       await assert.isRejected(remove(sender, message._id), /not a member/);
       const kept = await reload(message._id);
-      assert.isUndefined(kept.deletedAt);
       assert.deepEqual(kept.content, message.content);
     });
 
@@ -473,15 +490,16 @@ describe("editing and deleting chat messages", function () {
       const message = await send(sender, "archived but going");
       await Hunts.updateAsync(huntId, { $set: { isArchived: true } });
       await remove(sender, message._id);
-      assert.instanceOf((await reload(message._id)).deletedAt, Date);
+      assert.isUndefined((await reload(message._id)).content);
     });
 
-    it("does nothing the second time", async function () {
+    it("refuses the second time", async function () {
       const message = await send(sender, "delete me twice");
       await remove(sender, message._id);
-      const first = await reload(message._id);
-      await remove(sender, message._id);
-      assert.deepEqual((await reload(message._id)).deletedAt, first.deletedAt);
+      await assert.isRejected(
+        remove(sender, message._id),
+        /Cannot edit a deleted message/,
+      );
     });
 
     it("takes away notifications written before they named their message", async function () {
@@ -544,22 +562,24 @@ describe("editing and deleting chat messages", function () {
     });
 
     describe("in a comment thread", function () {
-      it("sends a comment to the comment rules", async function () {
+      it("leaves a comment to the comment rules", async function () {
         const root = await comment(sender, "my comment");
+        await assert.isRejected(
+          remove(sender, root._id),
+          /deleted with its thread/,
+        );
         await send(other, "a reply", { puzzle: backingId, parentId: root._id });
         await assert.isRejected(
-          asUser(other, () =>
-            deleteChatMessage.callPromise({ messageId: root._id }),
-          ),
+          removeComment(other, root._id),
           /Only its author/,
         );
         await assert.isRejected(
-          asUser(sender, () =>
-            deleteChatMessage.callPromise({ messageId: root._id }),
-          ),
+          removeComment(sender, root._id),
           /Someone has replied/,
         );
-        assert.isFalse((await reload(root._id)).deleted);
+        const kept = await reload(root._id);
+        assert.isFalse(kept.deleted);
+        assert.deepEqual(kept.content, root.content);
       });
 
       it("refuses a reply that lands while the author is deleting the thread", async function () {
@@ -581,9 +601,7 @@ describe("editing and deleting chat messages", function () {
             return find(...args);
           });
         try {
-          await asUser(sender, () =>
-            deleteChatMessage.callPromise({ messageId: root._id }),
-          );
+          await removeComment(sender, root._id);
         } finally {
           stub.restore();
         }
@@ -598,9 +616,7 @@ describe("editing and deleting chat messages", function () {
 
       it("lets the author remove a thread with no replies", async function () {
         const root = await comment(sender, "a lonely comment");
-        await asUser(sender, () =>
-          deleteChatMessage.callPromise({ messageId: root._id }),
-        );
+        await removeComment(sender, root._id);
         assert.isTrue((await reload(root._id)).deleted);
       });
 
@@ -612,14 +628,12 @@ describe("editing and deleting chat messages", function () {
         });
         await remove(other, reply._id);
         const deleted = await reload(reply._id);
-        assert.instanceOf(deleted.deletedAt, Date);
+        assert.isUndefined(deleted.content);
         assert.equal(deleted.thread, root._id);
 
         // It still stops the author taking the whole thread back
         await assert.isRejected(
-          asUser(sender, () =>
-            deleteChatMessage.callPromise({ messageId: root._id }),
-          ),
+          removeComment(sender, root._id),
           /Someone has replied/,
         );
         assert.isFalse((await reload(root._id)).deleted);
@@ -633,7 +647,7 @@ describe("editing and deleting chat messages", function () {
         });
         await Hunts.updateAsync(huntId, { $set: { isArchived: true } });
         await assert.isRejected(remove(other, reply._id), /archived/);
-        assert.isUndefined((await reload(reply._id)).deletedAt);
+        assert.isDefined((await reload(reply._id)).content);
       });
     });
 

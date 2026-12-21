@@ -26,6 +26,7 @@ import "../unit/imports/lib/tagNames";
 import "../unit/imports/lib/unlinkedServices";
 import "../unit/imports/Logger";
 
+import "../unit/fork/server/convertChatEditsToUpstream";
 import "../unit/fork/server/defaultRolesToCustomPermissions";
 import "../unit/fork/server/mergeUsers";
 import "../unit/fork/server/splitSharedNumbering";

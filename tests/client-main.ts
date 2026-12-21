@@ -7,6 +7,7 @@ chai.use(chaiAsPromised);
 // the app renders under StrictMode
 configure({ reactStrictMode: true });
 
+import "./unit/imports/client/components/InsertImage";
 import "./unit/imports/client/hooks/useObservedFind";
 import "./unit/imports/client/hooks/useSearchString";
 import "./unit/imports/lib/buildPuzzleList";
@@ -24,6 +25,7 @@ import "./unit/imports/client/useAttentionReport";
 
 import "./acceptance/attentionReporting";
 import "./acceptance/authentication";
+import "./acceptance/chatActions";
 import "./acceptance/chatHooks";
 import "./acceptance/emails";
 import "./acceptance/huntMembershipChecks";

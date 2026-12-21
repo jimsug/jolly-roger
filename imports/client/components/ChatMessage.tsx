@@ -19,13 +19,15 @@ import { MentionSpan, PuzzleSpan } from "./FancyEditor";
 // This file implements standalone rendering for the MessageElement format
 // defined by FancyEditor, for use in the chat pane.
 
-const ResponsiveImage = ({
-  src,
-  onLoadCB,
-}: {
-  src: string;
-  onLoadCB?: () => void;
-}) => {
+const EditedIndicator = styled.span`
+  font-size: 11px;
+  color: #888;
+  font-style: italic;
+  margin-left: 4px;
+  user-select: none;
+`;
+
+const ResponsiveImage = ({ src }: { src: string }) => {
   const [isLarge, setIsLarge] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -36,8 +38,7 @@ const ResponsiveImage = ({
       const containerWidth = containerRef.current.offsetWidth;
       setIsLarge(imgWidth > containerWidth);
     }
-    onLoadCB?.();
-  }, [onLoadCB]);
+  }, []);
 
   // update on container resize
   useEffect(() => {
@@ -111,34 +112,20 @@ const PuzzleMention = ({ puzzleId }: { puzzleId: string }) => {
   );
 };
 
-const DeletedMessage = styled.div`
-  color: ${({ theme }) => theme.colors.textSecondary};
-  font-style: italic;
-`;
-
 const ChatMessage = ({
   message,
   displayNames,
   selfUserId,
   roles,
-  imageOnLoad,
-  deleted = false,
+  isEdited,
 }: {
   message: ChatMessageContentType;
   displayNames: Map<string, string>;
   selfUserId: string;
   roles: string[];
-  imageOnLoad?: () => void;
-  // Its sender deleted it, which leaves this in its place
-  deleted?: boolean;
+  isEdited?: boolean;
 }) => {
   const { t } = useTranslation();
-  if (deleted) {
-    return (
-      <DeletedMessage>{t("chat.deleted", "Message deleted")}</DeletedMessage>
-    );
-  }
-
   const children = message.children.map((child, i) => {
     if (nodeIsMention(child)) {
       const displayName = displayNames.get(child.userId);
@@ -157,13 +144,20 @@ const ChatMessage = ({
     } else if (nodeIsPuzzle(child)) {
       return <PuzzleMention key={i} puzzleId={child.puzzleId} />;
     } else if (nodeIsImage(child)) {
-      return <ResponsiveImage key={i} src={child.url} onLoadCB={imageOnLoad} />;
+      return <ResponsiveImage key={i} src={child.url} />;
     } else {
       return <ChatMarkdown key={i} text={child.text} />;
     }
   });
 
-  return <div>{children}</div>;
+  return (
+    <div>
+      {children}
+      {isEdited && (
+        <EditedIndicator>{t("chat.edited", "(edited)")}</EditedIndicator>
+      )}
+    </div>
+  );
 };
 
 export default ChatMessage;

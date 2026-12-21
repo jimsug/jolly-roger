@@ -11,13 +11,14 @@ import type { ChatMessageType } from "../../lib/models/ChatMessages";
 import ChatMessages from "../../lib/models/ChatMessages";
 import ChatMessage from "./ChatMessage";
 import EditedMark from "./EditedMark";
+import DeletedChatMessage from "./fork/chat/DeletedChatMessage";
 
 // How many ancestors the popover shows before offering "More"
 const MAX_REPLY_ANCESTORS = 3;
 
 type ThreadMessage = Pick<
   ChatMessageType,
-  "_id" | "sender" | "content" | "editedAt" | "deletedAt"
+  "_id" | "sender" | "content" | "editedAt"
 >;
 
 const ReplyIconButton = styled.button`
@@ -148,19 +149,22 @@ const ReplyThreadPopover = ({
                       ? (displayNames.get(ancestor.sender) ?? "???")
                       : "jolly-roger"}
                   </strong>
-                  {ancestor.editedAt && !ancestor.deletedAt && (
+                  {ancestor.editedAt && ancestor.content && (
                     <>
                       {" "}
                       <EditedMark editedAt={ancestor.editedAt} />
                     </>
                   )}
-                  <ChatMessage
-                    message={ancestor.content}
-                    displayNames={displayNames}
-                    selfUserId={selfUserId}
-                    roles={roles}
-                    deleted={!!ancestor.deletedAt}
-                  />
+                  {ancestor.content ? (
+                    <ChatMessage
+                      message={ancestor.content}
+                      displayNames={displayNames}
+                      selfUserId={selfUserId}
+                      roles={roles}
+                    />
+                  ) : (
+                    <DeletedChatMessage />
+                  )}
                 </ReplyPopoverMessage>
               ))}
             </ReplyPopoverContent>

@@ -1,3 +1,4 @@
+import { check, Match } from "meteor/check";
 import { z } from "zod";
 import { allowedEmptyString, foreignKey } from "../typedModel/customTypes";
 import type { ModelType } from "../typedModel/Model";
@@ -51,6 +52,39 @@ export const ChatMessageContent = z.object({
 });
 export type ChatMessageContentType = z.infer<typeof ChatMessageContent>;
 
+export const ChatMessagePattern: Match.Pattern = {
+  type: "message",
+  children: [
+    Match.OneOf(
+      {
+        type: "mention",
+        userId: String,
+      },
+      {
+        type: "role-mention",
+        roleId: "operator",
+      },
+      {
+        type: "image",
+        url: String,
+      },
+      {
+        type: "puzzle",
+        puzzleId: String,
+      },
+      {
+        text: String,
+      },
+    ),
+  ],
+};
+
+export function checkChatMessageContent(
+  content: unknown,
+): asserts content is ChatMessageContentType {
+  check(content, ChatMessagePattern);
+}
+
 export function contentFromMessage(msg: string): ChatMessageContentType {
   return {
     type: "message" as const,
@@ -82,12 +116,14 @@ const ChatMessage = withCommon(
     hunt: foreignKey,
     // The puzzle to which this chat was sent.
     puzzle: foreignKey,
-    // The message contents.
-    content: ChatMessageContent,
+    // The message contents. Optional if the message has been deleted.
+    content: ChatMessageContent.optional(),
     // If absent, this message is considered a "system" message
     sender: foreignKey.optional(),
     // The date this message was sent.  Used for ordering chats in the log.
     timestamp: z.date(),
+    // If true, the message has been edited.
+    edited: z.boolean().optional(),
     // When set, the message is pinned to the top of the puzzle's chat.
     pinTs: z.date().optional(),
     // The message this one replies to (or, for a reaction, the message it
@@ -99,13 +135,9 @@ const ChatMessage = withCommon(
     // The comment a reply (at any depth) belongs to. Written only by the
     // server.
     thread: foreignKey.optional(),
-    // When the sender last changed the message's content.
+    // When the sender last changed the message's content, set beside
+    // `edited`.
     editedAt: z.date().optional(),
-    // When the sender deleted the message. The content is emptied and pins
-    // and reactions go, but the message stays (shown as "Message deleted")
-    // so that replies to it keep their place. Unlike `deleted`, which hides a
-    // message from every finder, this one is still published.
-    deletedAt: z.date().optional(),
   }),
 );
 const ChatMessages = new SoftDeletedModel("jr_chatmessages", ChatMessage);

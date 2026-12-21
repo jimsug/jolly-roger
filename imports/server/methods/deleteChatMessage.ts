@@ -1,12 +1,15 @@
 import { check } from "meteor/check";
 import deleteChatMessage from "../../methods/deleteChatMessage";
-import deleteChatMessageAs from "../deleteChatMessageAs";
+import mutateChatMessageInternal from "../mutateChatMessageInternal";
 import defineMethod from "./defineMethod";
 
 defineMethod(deleteChatMessage, {
-  async run({ messageId }) {
+  async run({ chatMessageId }) {
     check(this.userId, String);
 
-    await deleteChatMessageAs(this.userId, messageId);
+    await mutateChatMessageInternal({
+      chatMessageId,
+      userId: this.userId,
+    });
   },
 });
