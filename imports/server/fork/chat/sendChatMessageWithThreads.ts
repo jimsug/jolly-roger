@@ -1,9 +1,7 @@
 import { Meteor } from "meteor/meteor";
+import type { ChatMessageCommentAnchorType } from "../../../lib/fork/chatMessageFields";
 import isReaction, { reactionEmoji } from "../../../lib/isReaction";
-import type {
-  ChatMessageCommentAnchorType,
-  ChatMessageContentType,
-} from "../../../lib/models/ChatMessages";
+import type { ChatMessageContentType } from "../../../lib/models/ChatMessages";
 import ChatMessages from "../../../lib/models/ChatMessages";
 import MeteorUsers from "../../../lib/models/MeteorUsers";
 import Puzzles from "../../../lib/models/Puzzles";

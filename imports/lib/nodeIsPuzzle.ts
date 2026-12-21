@@ -1,7 +1,5 @@
-import type {
-  ChatMessageContentNodeType,
-  ChatMessagePuzzleNodeType,
-} from "./models/ChatMessages";
+import type { ChatMessagePuzzleNodeType } from "./fork/chatMessageFields";
+import type { ChatMessageContentNodeType } from "./models/ChatMessages";
 
 export default function nodeIsPuzzle(
   node: ChatMessageContentNodeType,

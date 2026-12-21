@@ -8,6 +8,7 @@ files:
   - imports/client/components/fork/huntNav/useForkHuntNav.tsx
   - imports/client/whiteboardPath.ts
   - imports/lib/models/ChatMessages.ts
+  - imports/lib/fork/chatMessageFields.ts
   - imports/lib/models/Documents.ts
   - imports/lib/fork/documentProviders.ts
   - imports/lib/models/FeatureFlags.ts
@@ -46,7 +47,7 @@ files:
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
   - imports/server/fork/chat/sendChatMessageWithThreads.ts
-updated: 2026-12-21T07:34:00Z
+updated: 2026-12-21T07:35:00Z
 ---
 
 # The board as a document provider
