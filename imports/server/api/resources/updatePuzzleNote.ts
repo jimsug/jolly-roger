@@ -4,8 +4,8 @@ import bodyParser from "body-parser";
 import express from "express";
 import Flags from "../../../Flags";
 import Logger from "../../../Logger";
+import type { PuzzleNoteContentType } from "../../../lib/fork/puzzleFields";
 import Documents from "../../../lib/models/Documents";
-import type { PuzzleNoteContentType } from "../../../lib/models/Puzzles";
 import Puzzles from "../../../lib/models/Puzzles";
 import expressAsyncWrapper from "../../expressAsyncWrapper";
 

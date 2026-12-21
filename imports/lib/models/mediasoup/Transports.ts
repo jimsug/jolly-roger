@@ -20,7 +20,7 @@ const Transport = withCommon(
     dtlsParameters: nonEmptyString, // JSON-encoded
     turnConfig: z
       .object({
-        urls: nonEmptyString, // JSON-encoded list
+        urls: nonEmptyString,
         username: nonEmptyString,
         credential: nonEmptyString,
       })

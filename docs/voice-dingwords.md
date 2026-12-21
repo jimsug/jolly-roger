@@ -6,6 +6,7 @@ files:
   - imports/client/hooks/useSpeakingPeers.ts
   - imports/lib/fork/dingwordMatch.ts
   - imports/lib/models/ChatNotifications.ts
+  - imports/lib/fork/chatNotificationFields.ts
   - imports/lib/models/mediasoup/Peers.ts
   - imports/server/findDingwordRecipients.ts
   - imports/server/hooks/ChatNotificationHooks.ts
@@ -40,7 +41,7 @@ files:
   - imports/client/components/VoiceTranscriptionBadge.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-21T06:06:00Z
+updated: 2026-12-21T06:18:00Z
 ---
 
 # Voice dingwords (plan)

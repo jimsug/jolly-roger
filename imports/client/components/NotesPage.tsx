@@ -32,11 +32,9 @@ import Tooltip from "react-bootstrap/Tooltip";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import styled, { css } from "styled-components";
+import type { PuzzleNoteContentType } from "../../lib/fork/puzzleFields";
 import { indexedById } from "../../lib/listUtils";
-import type {
-  PuzzleNoteContentType,
-  PuzzleType,
-} from "../../lib/models/Puzzles";
+import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
 import type { TagType } from "../../lib/models/Tags";
 import Tags from "../../lib/models/Tags";

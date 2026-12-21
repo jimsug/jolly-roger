@@ -3,6 +3,7 @@
 // Hooksets, methods and the rest are added after upstream's own.
 import "../../lib/fork/permissions";
 import "./i18n";
+import "./indexes";
 import "./hooks";
 import "./methods";
 import "./whiteboardGuards";
