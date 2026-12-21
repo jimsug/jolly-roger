@@ -1,6 +1,8 @@
 ---
 files:
   - imports/client/components/HuntListPage.tsx
+  - imports/client/components/fork/huntList/DocumentCachePurgeButton.tsx
+  - imports/client/components/fork/profile/LinkAccountsNudges.tsx
   - imports/client/components/LinkAccountsNudge.tsx
   - imports/lib/imageUploads.ts
   - imports/lib/unlinkedServices.ts
@@ -18,7 +20,7 @@ files:
   - imports/server/methods/purgeHuntDocumentCache.ts
   - imports/server/methods/updatePuzzle.ts
   - imports/server/models/CachedDocuments.ts
-updated: 2026-12-21T06:33:00Z
+updated: 2026-12-21T06:44:00Z
 ---
 
 # Google Drive: what the fork adds
@@ -51,7 +53,8 @@ address, which Meteor won't let two accounts share.
 
 Until a hunter links Google, and Discord when the server has it set up, the
 navbar shows a red count by their name and a dot by "My profile", and the
-profile page asks them to link each one (`LinkAccountsNudge.tsx`). Drive
+profile page asks them to link each one (`LinkAccountsNudge.tsx`, and
+`fork/profile/LinkAccountsNudges.tsx` on the profile). Drive
 activity feeds presence and the document cache, so an unlinked Google account
 leaves both incomplete.
 
@@ -134,7 +137,8 @@ documents (and its boards from the board service, in between). The purge job doe
 lock, so a refill can't land between the files being deleted and the rows
 being removed; with `disable.google` set the rows are removed and the files
 left behind, as for the hunt's documents. Admins can also clear just the
-document cache from the hunt list. The `purgeHuntDocumentCache` method checks
+document cache from the hunt list (the broom,
+`fork/huntList/DocumentCachePurgeButton.tsx`). The `purgeHuntDocumentCache` method checks
 that Drive is available and queues the `hunt.purgeDocumentCache` job
 (`imports/server/jobs/purgeHuntDocumentCache.ts`), which deletes the unclaimed
 cached documents from Drive and removes the rows. While the hunt has had puzzle

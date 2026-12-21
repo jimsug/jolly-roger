@@ -4,6 +4,7 @@ files:
   - imports/client/components/BoardPage.tsx
   - imports/client/components/DocumentDisplay.tsx
   - imports/client/components/HuntNav.tsx
+  - imports/client/components/fork/huntNav/useForkHuntNav.tsx
   - imports/client/whiteboardPath.ts
   - imports/lib/models/ChatMessages.ts
   - imports/lib/models/Documents.ts
@@ -43,7 +44,7 @@ files:
   - imports/server/publications/settingsAll.ts
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
-updated: 2026-12-21T06:30:00Z
+updated: 2026-12-21T06:44:00Z
 ---
 
 # The board as a document provider
@@ -114,8 +115,9 @@ completion never show it.
 **The page.** `/hunts/:huntId/board` (`BoardPage`, lazy) renders the hunt
 board through `DocumentDisplay`, whose `board` case puts the board's page in
 the same iframe the Google embed uses (with its iOS sizing workaround). The
-nav shows "Board" to members once a board exists, and to operators as soon
-as a service is configured, so they can create one. Operators also get a
+nav (the fork's bar in `fork/huntNav/useForkHuntNav.tsx`, which `HuntNav`
+shows in place of its own) shows "Board" to members once a board exists, and
+to operators as soon as a service is configured, so they can create one. Operators also get a
 "Remove board" button above the frame. `boardForHunt` publishes the hunt's
 board documents to members along with the fact that a service is set up
 (name and URL only).

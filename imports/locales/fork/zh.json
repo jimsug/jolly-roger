@@ -41,5 +41,11 @@
   },
   "serverSetup": {
     "teamNameHelp2": "in the names of the Google Drive folders Jolly Roger creates for each hunt"
+  },
+  "profile": {
+    "dingwords": {
+      "label": "Dingwords (comma-separated)",
+      "help": "If anyone sends a chat message, or adds a tag, that contains one of your dingwords, you'll get a notification. Separate dingwords by commas; spaces are allowed. Matching ignores case and only matches whole words or phrases, unless you pick “Match word starts” below."
+    }
   }
 }
