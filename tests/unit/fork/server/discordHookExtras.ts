@@ -1,5 +1,5 @@
 import { assert } from "chai";
-import { formatTagForDiscord } from "../../../../imports/server/hooks/DiscordHooks";
+import { formatTagForDiscord } from "../../../../imports/server/fork/discordHookExtras";
 
 describe("DiscordHooks", function () {
   describe("formatTagForDiscord", function () {
