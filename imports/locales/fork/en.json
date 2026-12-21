@@ -58,5 +58,15 @@
     "firehoseChannel": {
       "help": "If this field is specified, all chat messages written in puzzles associated with this hunt will be mirrored to the specified Discord channel. Puzzle renames are posted here too."
     }
+  },
+  "notification": {
+    "guessMessage": {
+      "header": "Guess for <puzzleLink />",
+      "additionalNotes_intermediate": "Additional instructions passed on to the solver",
+      "additionalNotes_rejected": "Additional information on why this guess was rejected"
+    }
+  },
+  "guessQueue": {
+    "returnToQueue": "Re-queue"
   }
 }

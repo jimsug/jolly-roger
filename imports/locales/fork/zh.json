@@ -47,5 +47,12 @@
       "label": "Dingwords (comma-separated)",
       "help": "If anyone sends a chat message, or adds a tag, that contains one of your dingwords, you'll get a notification. Separate dingwords by commas; spaces are allowed. Matching ignores case and only matches whole words or phrases, unless you pick “Match word starts” below."
     }
+  },
+  "notification": {
+    "guessMessage": {
+      "header": "<puzzleLink /> 的猜测",
+      "additionalNotes_intermediate": "传达给解谜者的额外说明",
+      "additionalNotes_rejected": "该猜测被退回的理由"
+    }
   }
 }
