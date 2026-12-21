@@ -54,7 +54,8 @@ import { AllModels } from "../../lib/typedModel/Model";
 import {
   FORK_COLLECTIONS_PURGED_SEPARATELY,
   FORK_PURGE_STEPS,
-  runForkPurgeSteps,
+  runForkPurgeStepsAfterSweep,
+  runForkPurgeStepsBeforeSweep,
 } from "../fork/purgeHunt";
 import { deleteDocument } from "../gdrive";
 import AttentionReducerCheckpoints from "../models/AttentionReducerCheckpoints";
@@ -99,7 +100,7 @@ const COLLECTIONS_TO_PURGE = [
 // that have a hunt foreignKey, but that involves a lot of walking zod schema
 // objects and we're likely to have to rewrite any such code
 const COLLECTIONS_EXPLICITLY_LEFT_UNTOUCHED = [
-  // The fork's, purged by runForkPurgeSteps
+  // The fork's, purged by its own steps (../fork/purgeHunt)
   ...FORK_COLLECTIONS_PURGED_SEPARATELY,
 
   // References hunt and should be left alone
@@ -287,6 +288,20 @@ defineJob(purgeHunt, {
     }
     itemsCompleted += 1;
 
+    const forkReport = async (
+      stepDone: boolean,
+      current?: { completed: number; total: number },
+    ) => {
+      if (stepDone) itemsCompleted += 1;
+      await setResult({
+        itemsTotal,
+        itemsCompleted,
+        currentItemTotal: current?.total,
+        currentItemCompleted: current?.completed,
+      });
+    };
+    await runForkPurgeStepsBeforeSweep(args.huntId, signal, forkReport);
+
     // Purge all collections
     for (const collection of COLLECTIONS_TO_PURGE) {
       signal.throwIfAborted();
@@ -308,14 +323,6 @@ defineJob(purgeHunt, {
       });
     }
 
-    await runForkPurgeSteps(args.huntId, signal, async (stepDone, current) => {
-      if (stepDone) itemsCompleted += 1;
-      await setResult({
-        itemsTotal,
-        itemsCompleted,
-        currentItemTotal: current?.total,
-        currentItemCompleted: current?.completed,
-      });
-    });
+    await runForkPurgeStepsAfterSweep(args.huntId, signal, forkReport);
   },
 });

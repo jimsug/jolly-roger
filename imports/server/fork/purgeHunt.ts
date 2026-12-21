@@ -8,8 +8,8 @@ import { purgeDocumentCache } from "../documentCache";
 import CachedDocuments from "../models/CachedDocuments";
 
 // The fork's part of purging a hunt (../jobs/purgeHunt). Its collections are
-// listed as left untouched by upstream's sweep because runForkPurgeSteps
-// removes their rows itself. The document cache's rows in particular have to
+// listed as left untouched by upstream's sweep because the steps below
+// remove their rows themselves. The document cache's rows in particular have to
 // go after their Drive files, and last, so that a refill can't slip in
 // between and leave files behind.
 export const FORK_COLLECTIONS_PURGED_SEPARATELY = [
@@ -19,7 +19,7 @@ export const FORK_COLLECTIONS_PURGED_SEPARATELY = [
   CachedDocuments,
 ];
 
-// How many progress items runForkPurgeSteps reports
+// How many progress items the two steps below report between them
 export const FORK_PURGE_STEPS = 3;
 
 type Report = (
@@ -27,21 +27,31 @@ type Report = (
   current?: { completed: number; total: number },
 ) => Promise<void>;
 
-export async function runForkPurgeSteps(
+// Before upstream's sweep, which takes the hunt's documents (and so the
+// boards' rows) with it
+export async function runForkPurgeStepsBeforeSweep(
   huntId: string,
   signal: AbortSignal,
   report: Report,
 ) {
+  // Delete the hunt's boards from the board service
+  await purgeBoards(huntId);
+  await report(true);
+
   for (const model of [PuzzleNotifications, PuzzleInterests, UserStatuses]) {
     signal.throwIfAborted();
     await model.removeAsync({ hunt: huntId });
   }
   await report(true);
+}
 
-  // Delete the hunt's boards from the board service
-  await purgeBoards(huntId);
-  await report(true);
-
+// Last of all, so that a refill can't slip in between the cached files being
+// deleted and their rows going
+export async function runForkPurgeStepsAfterSweep(
+  huntId: string,
+  signal: AbortSignal,
+  report: Report,
+) {
   // Delete the hunt's cached documents from Google Drive, then their rows
   if (await Flags.activeAsync("disable.google")) {
     Logger.info(

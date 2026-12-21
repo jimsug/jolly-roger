@@ -160,19 +160,17 @@ describe("user merge: fork fields", function () {
 
     const sourceId = await createUser("source@example.com", "Source");
     const targetId = await createUser("target@example.com", "Target");
-    const messageId = Random.id();
-    await ChatMessages.collection.rawCollection().insertOne(
-      {
-        _id: messageId,
-        comment: { resolvedBy: sourceId },
-      } as any,
-      { bypassDocumentValidation: true },
-    );
+    const messageId = await ChatMessages.insertAsync({
+      hunt: Random.id(),
+      puzzle: Random.id(),
+      content: { type: "message", children: [{ text: "a comment" }] },
+      timestamp: new Date(),
+      comment: { x: 0, y: 0, resolvedAt: new Date(), resolvedBy: sourceId },
+      createdBy: targetId,
+    });
 
     await runMergeJob(sourceId, targetId);
-    const message = await ChatMessages.collection
-      .rawCollection()
-      .findOne({ _id: messageId });
+    const message = await ChatMessages.findOneAsync(messageId);
     assert.equal(message?.comment?.resolvedBy, targetId);
   });
 });
