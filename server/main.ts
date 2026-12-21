@@ -46,12 +46,13 @@ import "../imports/server/site-manifest";
 import "../imports/server/server-render";
 import "../imports/server/setup";
 import "../imports/server/subscribers";
-import "../imports/server/tagSynonyms";
-import "../imports/server/userStatuses";
 import "../imports/server/users";
 import "../imports/server/mediasoup";
 import "../imports/server/mediasoup-api";
 import "../imports/server/i18n";
+
+// Everything the fork adds
+import "../imports/server/fork";
 
 // Imports are necessary to make sure the modules are in the bundle
 import ModelsFacade from "../imports/lib/models/facade";
