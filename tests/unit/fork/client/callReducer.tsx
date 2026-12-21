@@ -1,10 +1,22 @@
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { assert } from "chai";
+import type React from "react";
+import { useCallback, useReducer } from "react";
+import { BrowserCallTab } from "../../../../imports/client/browserCall";
+import {
+  silenceMutedJoin,
+  withForkActions,
+} from "../../../../imports/client/hooks/fork/callReducer";
+import useForkCallState from "../../../../imports/client/hooks/fork/useForkCallState";
+import { BrowserCallTabContext } from "../../../../imports/client/hooks/useBrowserCall";
 import {
   CallJoinState,
   INITIAL_STATE,
-  reducer,
+  reducer as upstreamReducer,
 } from "../../../../imports/client/hooks/useCallState";
 import type { PeerType } from "../../../../imports/lib/models/mediasoup/Peers";
+
+const reducer = withForkActions(upstreamReducer);
 
 const peer = (
   id: string,
@@ -25,29 +37,28 @@ const peer = (
 });
 
 const audioState = { audioContext: undefined, mediaSource: undefined };
-const join = (muted?: boolean) =>
-  reducer(INITIAL_STATE, {
+// As useForkCallState's joinCall does it: the option, then upstream's join
+const join = (muted = false) =>
+  reducer(reducer(INITIAL_STATE, { type: "join-options", muted }), {
     type: "join-call",
     audioState,
-    initialMuted: muted,
   });
 
-describe("useCallState reducer", function () {
+describe("useCallState reducer with the fork's actions", function () {
   describe("join-call", function () {
     it("joins unmuted by default", function () {
       const state = join();
       assert.equal(state.callState, CallJoinState.IN_CALL);
       assert.isFalse(state.audioControls.muted);
-      assert.isFalse(state.initialMuted);
       assert.isTrue(state.allowInitialPeerStateNotification);
     });
 
-    it("starts the call muted when asked and remembers the choice", function () {
+    it("starts the call muted when asked, with no muted-on-join notice", function () {
       const state = join(true);
       assert.equal(state.callState, CallJoinState.IN_CALL);
       assert.isTrue(state.audioControls.muted);
       assert.isFalse(state.audioControls.deafened);
-      assert.isTrue(state.initialMuted);
+      assert.isFalse(state.allowInitialPeerStateNotification);
     });
   });
 
@@ -68,7 +79,7 @@ describe("useCallState reducer", function () {
         otherPeers: [],
       });
       assert.isTrue(state.audioControls.muted);
-      assert.isTrue(state.initialMuted);
+      assert.isFalse(state.allowInitialPeerStateNotification);
     });
 
     it("keeps a mute chosen while joining when the server says active", function () {
@@ -115,14 +126,14 @@ describe("useCallState reducer", function () {
       assert.isTrue(joined.audioControls.deafened);
     });
 
-    it("still honours a server-imposed mute on a normal join", function () {
+    it("still honours a server-imposed mute on a normal join, with its notice", function () {
       const state = reducer(join(), {
         type: "set-peers",
         selfPeer: peer("self", "muted"),
         otherPeers: [],
       });
       assert.isTrue(state.audioControls.muted);
-      assert.isFalse(state.initialMuted);
+      assert.isTrue(state.allowInitialPeerStateNotification);
     });
   });
 
@@ -135,7 +146,7 @@ describe("useCallState reducer", function () {
       });
       const unmuted = reducer(joined, { type: "toggle-mute" });
       assert.isFalse(unmuted.audioControls.muted);
-      assert.isFalse(unmuted.initialMuted);
+      assert.isFalse(unmuted.allowInitialPeerStateNotification);
 
       // A reconnect that hands back an active peer state must not re-mute
       const reconnected = reducer(unmuted, {
@@ -150,7 +161,7 @@ describe("useCallState reducer", function () {
       const unmuted = reducer(join(true), { type: "toggle-mute" });
       const remuted = reducer(unmuted, { type: "toggle-mute" });
       assert.isTrue(remuted.audioControls.muted);
-      assert.isFalse(remuted.initialMuted);
+      assert.isFalse(remuted.allowInitialPeerStateNotification);
     });
   });
 
@@ -159,7 +170,6 @@ describe("useCallState reducer", function () {
       const state = reducer(join(true), { type: "set-muted", muted: false });
       assert.isFalse(state.audioControls.muted);
       assert.isFalse(state.audioControls.deafened);
-      assert.isFalse(state.initialMuted);
       assert.isFalse(state.allowInitialPeerStateNotification);
     });
 
@@ -170,7 +180,7 @@ describe("useCallState reducer", function () {
       });
       const remuted = reducer(unmuted, { type: "set-muted", muted: true });
       assert.isTrue(remuted.audioControls.muted);
-      assert.isFalse(remuted.initialMuted);
+      assert.isFalse(remuted.allowInitialPeerStateNotification);
     });
 
     it("is a no-op when already in the requested state", function () {
@@ -242,7 +252,7 @@ describe("useCallState reducer", function () {
   it("clears the choice on leaving the call", function () {
     const state = reducer(join(true), { type: "leave-call" });
     assert.equal(state.callState, CallJoinState.CHAT_ONLY);
-    assert.isFalse(state.initialMuted);
+    assert.isFalse(state.allowInitialPeerStateNotification);
     assert.isFalse(state.audioControls.muted);
   });
   describe("set-deafened", function () {
@@ -273,5 +283,114 @@ describe("useCallState reducer", function () {
         INITIAL_STATE,
       );
     });
+  });
+});
+
+describe("joining muted", function () {
+  it("only applies to the join that asked", function () {
+    const muted = join(true);
+    assert.isTrue(muted.audioControls.muted);
+    const left = reducer(muted, { type: "leave-call" });
+    assert.strictEqual(left, INITIAL_STATE);
+    const again = reducer(left, { type: "join-call", audioState });
+    assert.isFalse(again.audioControls.muted);
+  });
+
+  it("survives a reset while the capture is pending", function () {
+    const asked = reducer(INITIAL_STATE, { type: "join-options", muted: true });
+    const reset = reducer(asked, { type: "reset" });
+    const joined = reducer(reset, { type: "join-call", audioState });
+    assert.isTrue(joined.audioControls.muted);
+    assert.isFalse(joined.allowInitialPeerStateNotification);
+  });
+
+  it("silences the capture only for a muted join", function () {
+    const track = { enabled: true };
+    const mediaSource = {
+      getAudioTracks: () => [track],
+    } as unknown as MediaStream;
+    silenceMutedJoin({ audioContext: undefined, mediaSource }, false);
+    assert.isTrue(track.enabled);
+    silenceMutedJoin({ audioContext: undefined, mediaSource }, true);
+    assert.isFalse(track.enabled);
+    silenceMutedJoin(undefined, true);
+  });
+});
+
+describe("useForkCallState", function () {
+  let tab: BrowserCallTab;
+
+  beforeEach(function () {
+    tab = new BrowserCallTab({
+      // Alone in the browser: nothing to hear, and posts go nowhere
+      transport: {
+        post: () => undefined,
+        subscribe: () => () => undefined,
+        close: () => undefined,
+      },
+    });
+  });
+
+  afterEach(function () {
+    cleanup();
+    tab.close();
+  });
+
+  // useCallState's own part stood in for by a join that captures at once
+  const renderCall = (track: { enabled: boolean }) => {
+    const mediaSource = {
+      getAudioTracks: () => [track],
+      getTracks: () => [track],
+    } as unknown as MediaStream;
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <BrowserCallTabContext value={tab}>{children}</BrowserCallTabContext>
+    );
+    return renderHook(
+      () => {
+        const [state, dispatch] = useReducer(
+          withForkActions(upstreamReducer),
+          INITIAL_STATE,
+        );
+        const joinCall = useCallback(() => {
+          dispatch({
+            type: "join-call",
+            audioState: { audioContext: undefined, mediaSource },
+          });
+        }, []);
+        const fork = useForkCallState({
+          huntId: "hunt",
+          puzzleId: "puzzle",
+          state,
+          dispatch,
+          joinCall,
+        });
+        return { state, ...fork };
+      },
+      { wrapper },
+    );
+  };
+
+  it("joins muted when asked, with the capture silenced", function () {
+    const track = { enabled: true };
+    const { result } = renderCall(track);
+    act(() => {
+      result.current.joinCall({ muted: true });
+    });
+    assert.equal(result.current.state.callState, CallJoinState.IN_CALL);
+    assert.isTrue(result.current.state.audioControls.muted);
+    assert.isFalse(result.current.state.allowInitialPeerStateNotification);
+    assert.isFalse(track.enabled);
+    assert.isTrue(tab.getSnapshot()?.state.muted);
+  });
+
+  it("joins unmuted otherwise, leaving the capture alone", function () {
+    const track = { enabled: true };
+    const { result } = renderCall(track);
+    act(() => {
+      result.current.joinCall();
+    });
+    assert.isFalse(result.current.state.audioControls.muted);
+    assert.isTrue(track.enabled);
+    assert.isTrue(tab.getSnapshot()?.isOwner);
   });
 });

@@ -9,9 +9,7 @@ import FormGroup from "react-bootstrap/FormGroup";
 import FormLabel from "react-bootstrap/FormLabel";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
-import getAudioStream, {
-  PREFERRED_AUDIO_DEVICE_STORAGE_KEY,
-} from "../getAudioStream";
+import getAudioStream from "../getAudioStream";
 import Spectrum from "./Spectrum";
 
 enum AudioConfigStatus {
@@ -20,6 +18,8 @@ enum AudioConfigStatus {
   STREAM_ERROR = "streamerror",
   STREAMING = "streaming",
 }
+
+export const PREFERRED_AUDIO_DEVICE_STORAGE_KEY = "preferredAudioDevice";
 
 const AudioSelfTest = styled.div`
   display: flex;
@@ -43,8 +43,8 @@ const Spectrogram = styled.div`
   height: 400px;
 `;
 
-// children go just below the input device, for settings about the
-// microphone
+// The fork's microphone settings go just below the input device. Upstream's
+// tailwind branch deletes this file: they go after its AudioDeviceSelector.
 const AudioConfig = ({ children }: { children?: React.ReactNode }) => {
   const [status, setStatus] = useState(AudioConfigStatus.IDLE);
   const [preferredDeviceId, setPreferredDeviceId] = useState<

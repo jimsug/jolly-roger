@@ -1,7 +1,7 @@
 import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
 import { faTable } from "@fortawesome/free-solid-svg-icons/faTable";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useCallback, useContext, useRef, useState } from "react";
 import Button from "react-bootstrap/Button";
 import Overlay from "react-bootstrap/Overlay";
@@ -58,28 +58,38 @@ const FaceButton = styled.button`
   }
 `;
 
+// The same, as a transparent button laid over a face rather than around it
+const FaceOverlayButton = styled.button`
+  all: unset;
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.text};
+    outline-offset: 1px;
+  }
+`;
+
 export interface AudioActions {
   locallyMuted: boolean;
   onToggleLocalMute: () => void;
   // Absent once they're muted for everyone already
-  onMuteForEveryone?: () => void;
+  onMuteForEveryone?: (e: MouseEvent) => void;
 }
 
-// A person's face in the chat, which on a click offers what can be done
-// about them: their audio, if they're in the call with you, then going to
-// where they are, on a puzzle with a board. With nothing to offer it's just
-// the face. The popover closes once something is picked.
-export const PersonActions = ({
+// What can be done about someone: their audio, if they're in the call with
+// you, then going to where they are, on a puzzle with a board. The button
+// that opens it and the popover, which closes once something is picked.
+function usePersonActions({
   user,
   side,
   audio,
-  children,
 }: {
   user: string;
   side: Side | undefined;
   audio?: AudioActions;
-  children: ReactNode;
-}) => {
+}) {
   const { t } = useTranslation();
   const sides = useContext(PuzzleSidesContext);
   const target = useRef<HTMLButtonElement>(null);
@@ -93,79 +103,129 @@ export const PersonActions = ({
     if (sides && goTo && !there) sides.preload(goTo);
   }, [sides, goTo, there]);
 
-  if (!audio && !goTo) return children;
-
-  const pick = (action: () => void) => () => {
+  const pick = (action: (e: MouseEvent) => void) => (e: MouseEvent) => {
     setOpen(false);
-    action();
+    action(e);
   };
 
-  return (
-    <>
-      <FaceButton
-        ref={target}
-        type="button"
-        onClick={toggle}
-        onMouseEnter={preload}
-        aria-haspopup="true"
-        aria-expanded={open}
-      >
-        {children}
-      </FaceButton>
-      <Overlay
-        target={target}
-        show={open}
-        // Beside the face, clear of its tooltip below it
-        placement="right"
-        rootClose
-        onHide={close}
-      >
-        {(props) => (
-          <Popover {...props} id={`person-actions-${user}`}>
-            <Popover.Body className="d-grid gap-1 p-2">
-              {audio && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline-secondary"
-                    onClick={pick(audio.onToggleLocalMute)}
-                  >
-                    {audio.locallyMuted
-                      ? t("audio.peerMuteModal.unmuteForMe", "Unmute for me")
-                      : t("audio.peerMuteModal.muteForMe", "Mute for me")}
-                  </Button>
-                  {audio.onMuteForEveryone && (
-                    <Button
-                      size="sm"
-                      variant="outline-danger"
-                      onClick={pick(audio.onMuteForEveryone)}
-                    >
-                      {t("audio.muteForEveryoneEllipsis", "Mute for everyone…")}
-                    </Button>
-                  )}
-                </>
-              )}
-              {audio && goTo && <hr className="my-1" />}
-              {goTo && sides && (
+  const buttonProps = {
+    ref: target,
+    type: "button",
+    onClick: toggle,
+    onMouseEnter: preload,
+    "aria-haspopup": "true",
+    "aria-expanded": open,
+  } as const;
+  const popover = (
+    <Overlay
+      target={target}
+      show={open}
+      // Beside the face, clear of its tooltip below it
+      placement="right"
+      rootClose
+      onHide={close}
+    >
+      {(props) => (
+        <Popover {...props} id={`person-actions-${user}`}>
+          <Popover.Body className="d-grid gap-1 p-2">
+            {audio && (
+              <>
                 <Button
                   size="sm"
-                  variant="outline-primary"
-                  disabled={there}
-                  onClick={pick(() => sides.goTo(user, goTo))}
+                  variant="outline-secondary"
+                  onClick={pick(audio.onToggleLocalMute)}
                 >
-                  {there
-                    ? goTo === "board"
-                      ? t("chat.bothOnBoard", "You're both on the board")
-                      : t("chat.bothOnSheet", "You're both on the sheet")
-                    : goTo === "board"
-                      ? t("chat.goToBoard", "Go to the board")
-                      : t("chat.goToSheet", "Go to the sheet")}
+                  {audio.locallyMuted
+                    ? t("audio.peerMuteModal.unmuteForMe", "Unmute for me")
+                    : t("audio.peerMuteModal.muteForMe", "Mute for me")}
                 </Button>
-              )}
-            </Popover.Body>
-          </Popover>
-        )}
-      </Overlay>
+                {audio.onMuteForEveryone && (
+                  <Button
+                    size="sm"
+                    variant="outline-danger"
+                    onClick={pick(audio.onMuteForEveryone)}
+                  >
+                    {t("audio.muteForEveryoneEllipsis", "Mute for everyone…")}
+                  </Button>
+                )}
+              </>
+            )}
+            {audio && goTo && <hr className="my-1" />}
+            {goTo && sides && (
+              <Button
+                size="sm"
+                variant="outline-primary"
+                disabled={there}
+                onClick={pick(() => sides.goTo(user, goTo))}
+              >
+                {there
+                  ? goTo === "board"
+                    ? t("chat.bothOnBoard", "You're both on the board")
+                    : t("chat.bothOnSheet", "You're both on the sheet")
+                  : goTo === "board"
+                    ? t("chat.goToBoard", "Go to the board")
+                    : t("chat.goToSheet", "Go to the sheet")}
+              </Button>
+            )}
+          </Popover.Body>
+        </Popover>
+      )}
+    </Overlay>
+  );
+
+  return { hasActions: !!audio || !!goTo, buttonProps, popover };
+}
+
+// A person's face in the chat, which on a click offers what can be done
+// about them. With nothing to offer it's just the face.
+export const PersonActions = ({
+  user,
+  side,
+  audio,
+  children,
+}: {
+  user: string;
+  side: Side | undefined;
+  audio?: AudioActions;
+  children: ReactNode;
+}) => {
+  const { hasActions, buttonProps, popover } = usePersonActions({
+    user,
+    side,
+    audio,
+  });
+  if (!hasActions) return children;
+  return (
+    <>
+      <FaceButton {...buttonProps}>{children}</FaceButton>
+      {popover}
+    </>
+  );
+};
+
+// The same for a face whose markup stays as it is: a button laid over it,
+// labelled with the person's name
+export const PersonActionsOverlay = ({
+  user,
+  label,
+  side,
+  audio,
+}: {
+  user: string;
+  label: string | undefined;
+  side: Side | undefined;
+  audio?: AudioActions;
+}) => {
+  const { hasActions, buttonProps, popover } = usePersonActions({
+    user,
+    side,
+    audio,
+  });
+  if (!hasActions) return null;
+  return (
+    <>
+      <FaceOverlayButton {...buttonProps} aria-label={label} />
+      {popover}
     </>
   );
 };

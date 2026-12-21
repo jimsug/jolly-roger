@@ -10,10 +10,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { useTranslation } from "react-i18next";
 import { logger as defaultLogger } from "../../Logger";
 import { groupedBy } from "../../lib/listUtils";
-import MeteorUsers from "../../lib/models/MeteorUsers";
 import ConnectAcks from "../../lib/models/mediasoup/ConnectAcks";
 import Consumers from "../../lib/models/mediasoup/Consumers";
 import type { PeerType } from "../../lib/models/mediasoup/Peers";
@@ -23,27 +21,23 @@ import type { RouterType } from "../../lib/models/mediasoup/Routers";
 import Routers from "../../lib/models/mediasoup/Routers";
 import type { TransportType } from "../../lib/models/mediasoup/Transports";
 import Transports from "../../lib/models/mediasoup/Transports";
-import Puzzles from "../../lib/models/Puzzles";
 import mediasoupAckConsumer from "../../methods/mediasoupAckConsumer";
 import mediasoupAckPeerRemoteMute from "../../methods/mediasoupAckPeerRemoteMute";
 import mediasoupConnectTransport from "../../methods/mediasoupConnectTransport";
 import mediasoupSetPeerState from "../../methods/mediasoupSetPeerState";
 import mediasoupSetProducerPaused from "../../methods/mediasoupSetProducerPaused";
-import type {
-  BrowserCallCommand,
-  BrowserCallPerson,
-  BrowserCallState,
-} from "../browserCall";
-import { raiseFindMeNotification } from "../browserCall";
 import getAudioStream, {
   PREFERRED_AUDIO_DEVICE_STORAGE_KEY,
 } from "../getAudioStream";
 import { trace } from "../tracing";
+import type {
+  ForkCallAction,
+  ForkCallStateOptions,
+  ForkCallStateResult,
+} from "./fork/useForkCallState";
+import useForkCallState, { withForkActions } from "./fork/useForkCallState";
 import useBlockUpdate from "./useBlockUpdate";
-import { useBrowserCallTab } from "./useBrowserCall";
-import useMediaSessionMute from "./useMediaSessionMute";
 import useObservedFind from "./useObservedFind";
-import useSpeakingPeers from "./useSpeakingPeers";
 
 const logger = defaultLogger.child({ label: "useCallState" });
 
@@ -117,30 +111,15 @@ export type CallState = (
   // after a server disconnection (rather than a user hang-up) since the state
   // there shouldn't be considered to have changed.
   allowInitialPeerStateNotification: boolean;
-  // Whether the user asked to join muted, so the notice about being muted on
-  // joining a big call isn't shown for a mute they chose; cleared once the
-  // user changes their own mute.
-  initialMuted: boolean;
   remoteMutedBy: string | undefined;
   error: Error | undefined;
 };
 
-export type JoinCallOptions = {
-  muted?: boolean;
-};
-
-// A join asked for while another tab of this browser holds a call: the page
-// shows it, and the user confirms (hanging that call up first) or cancels
-export type JoinElsewherePrompt = {
-  call: BrowserCallState;
-  confirm: () => void;
-  cancel: () => void;
-};
-
 export type Action =
+  | ForkCallAction
   | { type: "request-capture" }
   | { type: "capture-error"; error: Error }
-  | { type: "join-call"; audioState: AudioState; initialMuted?: boolean }
+  | { type: "join-call"; audioState: AudioState }
   | { type: "set-device"; device: types.Device | undefined }
   | {
       type: "set-transport";
@@ -155,11 +134,7 @@ export type Action =
   | { type: "set-router"; router: RouterType | undefined }
   | { type: "leave-call" }
   | { type: "toggle-mute" }
-  // Idempotent form of toggle-mute for push-to-talk, whose keydown and keyup
-  // dispatch independently and may land after the call has ended
-  | { type: "set-muted"; muted: boolean }
   | { type: "toggle-deafen" }
-  | { type: "set-deafened"; deafened: boolean }
   | { type: "dismiss-peer-state-notification" }
   | { type: "set-remote-muted"; remoteMutedBy: string }
   | { type: "dismiss-remote-muted" }
@@ -189,7 +164,6 @@ const INITIAL_STATE: CallState = {
   otherPeers: [] as PeerType[],
   peerStreams: new Map<string, MediaStream>(),
   allowInitialPeerStateNotification: false,
-  initialMuted: false,
   remoteMutedBy: undefined,
   error: undefined,
 };
@@ -205,21 +179,18 @@ function reducer(state: CallState, action: Action): CallState {
         callState: CallJoinState.STREAM_ERROR,
         error: action.error,
       };
-    case "join-call": {
-      const initialMuted = action.initialMuted ?? false;
+    case "join-call":
       return {
         ...state,
         callState: CallJoinState.IN_CALL,
         audioState: action.audioState,
         audioControls: {
-          muted: initialMuted,
+          muted: false,
           deafened: false,
         },
         allowInitialPeerStateNotification: true,
-        initialMuted,
         error: undefined,
       };
-    }
     case "set-device":
       return {
         ...state,
@@ -262,27 +233,6 @@ function reducer(state: CallState, action: Action): CallState {
           deafened: false,
         },
         allowInitialPeerStateNotification: false,
-        initialMuted: false,
-        remoteMutedBy: undefined,
-      };
-    }
-    case "set-muted": {
-      if (
-        state.callState !== CallJoinState.IN_CALL ||
-        state.audioControls.muted === action.muted
-      ) {
-        return state;
-      }
-      return {
-        ...state,
-        audioControls: {
-          muted: action.muted,
-          // Unmuting undeafens, as toggle-mute does; muting leaves a deafen
-          // in place so undeafening later doesn't open the mic
-          deafened: action.muted ? state.audioControls.deafened : false,
-        },
-        allowInitialPeerStateNotification: false,
-        initialMuted: false,
         remoteMutedBy: undefined,
       };
     }
@@ -299,23 +249,6 @@ function reducer(state: CallState, action: Action): CallState {
         allowInitialPeerStateNotification: false,
         remoteMutedBy: undefined,
       };
-    case "set-deafened": {
-      if (
-        state.callState !== CallJoinState.IN_CALL ||
-        state.audioControls.deafened === action.deafened
-      ) {
-        return state;
-      }
-      return {
-        ...state,
-        audioControls: {
-          muted: state.audioControls.muted,
-          deafened: action.deafened,
-        },
-        allowInitialPeerStateNotification: false,
-        remoteMutedBy: undefined,
-      };
-    }
     case "dismiss-peer-state-notification":
       return {
         ...state,
@@ -585,45 +518,21 @@ type ConsumerState = {
   peerId: string;
 };
 
-// The state to publish, with each person's speaking flag read from the
-// store; keys line up with people by index
-const withSpeaking = (
-  state: BrowserCallState,
-  speakingKeys: string[],
-  speaking: ReadonlySet<string>,
-): BrowserCallState => {
-  if (speaking.size === 0) {
-    return state;
-  }
-  return {
-    ...state,
-    people: state.people.map((person, i) =>
-      !person.muted && speaking.has(speakingKeys[i]!)
-        ? { ...person, speaking: true }
-        : person,
-    ),
-  };
-};
-
 const useCallState = ({
   huntId,
   puzzleId,
   tabId,
-  panelVisible = true,
+  ...forkOptions
 }: {
   huntId: string;
   puzzleId: string;
   tabId: string;
-  // Whether the full call panel is on screen in this tab, so the navbar's
-  // chip knows to stay out of its way
-  panelVisible?: boolean;
-}): {
+} & ForkCallStateOptions): {
   state: CallState;
   dispatch: React.Dispatch<Action>;
-  joinCall: (options?: JoinCallOptions) => void;
-  joinElsewhere: JoinElsewherePrompt | undefined;
-} => {
-  const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
+  joinCall: () => void;
+} & ForkCallStateResult => {
+  const [state, dispatch] = useReducer(withForkActions(reducer), INITIAL_STATE);
 
   // If we're currently in a call, block code pushes
   useBlockUpdate(
@@ -1348,10 +1257,9 @@ const useCallState = ({
     };
   }, [cleanupConsumer]);
 
-  const joinCall = useCallback((options?: JoinCallOptions) => {
-    const muted = options?.muted ?? false;
+  const joinCall = useCallback(() => {
     void (async () => {
-      trace("useCallState joinCall", { muted });
+      trace("useCallState joinCall");
       if (navigator.mediaDevices) {
         dispatch({ type: "request-capture" });
         const preferredAudioDeviceId =
@@ -1365,15 +1273,6 @@ const useCallState = ({
           return;
         }
 
-        // Joining muted: silence the capture before anything can consume
-        // it. Once a producer exists, the pause effect keeps the tracks in
-        // step with the mute state.
-        if (muted) {
-          mediaSource.getAudioTracks().forEach((track) => {
-            track.enabled = false;
-          });
-        }
-
         const AudioContext =
           window.AudioContext ||
           (window as { webkitAudioContext?: AudioContext }).webkitAudioContext;
@@ -1385,7 +1284,6 @@ const useCallState = ({
             mediaSource,
             audioContext,
           },
-          initialMuted: muted,
         });
       } else {
         const msg =
@@ -1395,241 +1293,23 @@ const useCallState = ({
     })();
   }, []);
 
-  // ==========================================================================
-  // The browser's other tabs: while in a call, this tab owns the call channel
-  // (browserCall.ts). It publishes the call on every change and carries out
-  // the commands the other tabs send back.
-  const inCall = state.callState === CallJoinState.IN_CALL;
-  const browserCallTab = useBrowserCallTab();
-  const { t } = useTranslation();
-  const puzzleTitle = useTracker(
-    () => Puzzles.findOne(puzzleId)?.title,
-    [puzzleId],
-  );
-
-  const selfStream = state.audioState?.mediaSource;
-  const speakingStreams = useMemo(() => {
-    const streams = new Map<string, MediaStream>();
-    if (inCall && selfStream) {
-      streams.set("self", selfStream);
-    }
-    state.peerStreams.forEach((stream, peerId) => {
-      streams.set(peerId, stream);
-    });
-    return streams;
-  }, [inCall, selfStream, state.peerStreams]);
-  const speaking = useSpeakingPeers({
-    audioContext: inCall ? state.audioState.audioContext : undefined,
-    streams: speakingStreams,
-  });
-
-  const effectivelyMuted =
-    state.audioControls.muted || state.audioControls.deafened;
-  const { deafened } = state.audioControls;
-  // The people on the call, each with the key their stream has in the
-  // speaking store; the speaking flags themselves are filled in at publish
-  // time so an utterance doesn't re-render the page
-  const { people, speakingKeys } = useTracker((): {
-    people: BrowserCallPerson[];
-    speakingKeys: string[];
-  } => {
-    if (!inCall) {
-      return { people: [], speakingKeys: [] };
-    }
-    const self = Meteor.user();
-    const selfPerson: BrowserCallPerson[] = self
-      ? [
-          {
-            userId: self._id,
-            displayName: self.displayName ?? "",
-            discordAccount: self.discordAccount,
-            isSelf: true,
-            muted: effectivelyMuted,
-            deafened,
-            speaking: false,
-          },
-        ]
-      : [];
-    const others = state.otherPeers.map((peer): BrowserCallPerson => {
-      const user = MeteorUsers.findOne(peer.createdBy);
-      return {
-        userId: peer.createdBy,
-        displayName: user?.displayName ?? "",
-        discordAccount: user?.discordAccount,
-        isSelf: false,
-        muted: peer.muted,
-        deafened: peer.deafened,
-        speaking: false,
-      };
-    });
-    return {
-      people: [...selfPerson, ...others],
-      speakingKeys: [
-        ...selfPerson.map(() => "self"),
-        ...state.otherPeers.map((peer) => peer._id),
-      ],
-    };
-  }, [inCall, state.otherPeers, effectivelyMuted, deafened]);
-
-  const browserCallState = useMemo(
-    (): BrowserCallState => ({
-      huntId,
-      puzzleId,
-      puzzleTitle,
-      people,
-      muted: effectivelyMuted,
-      deafened,
-      panelVisible,
-    }),
-    [
-      huntId,
-      puzzleId,
-      puzzleTitle,
-      people,
-      effectivelyMuted,
-      deafened,
-      panelVisible,
-    ],
-  );
-
-  // The channel's callbacks read through refs so the claim isn't redone on
-  // every change
-  const stateRef = useRef(state);
-  stateRef.current = state;
-  const browserCallStateRef = useRef(browserCallState);
-  browserCallStateRef.current = browserCallState;
-  const speakingKeysRef = useRef(speakingKeys);
-  speakingKeysRef.current = speakingKeys;
-  // The find-me notification showing, if any, so it can go when the call
-  // does
-  const findMeNotification = useRef<Notification>(undefined);
-  const onBrowserCallCommand = useCallback(
-    (command: BrowserCallCommand) => {
-      const current = stateRef.current;
-      if (current.callState !== CallJoinState.IN_CALL) {
-        return;
-      }
-      switch (command.command) {
-        case "set-muted":
-          // Unmuting undeafens too, as the panel's own mute button does
-          if (!command.muted && current.audioControls.deafened) {
-            dispatch({ type: "set-deafened", deafened: false });
-          }
-          dispatch({ type: "set-muted", muted: command.muted });
-          break;
-        case "set-deafened":
-          dispatch({ type: "set-deafened", deafened: command.deafened });
-          break;
-        case "leave":
-          dispatch({ type: "leave-call" });
-          break;
-        case "find-me":
-          findMeNotification.current?.close();
-          findMeNotification.current = raiseFindMeNotification(
-            t(
-              "callChip.findMe.title",
-              "Your call on {{puzzle}} is in this tab",
-              {
-                puzzle:
-                  browserCallStateRef.current.puzzleTitle ??
-                  t("callChip.thisPuzzle", "this puzzle"),
-              },
-            ),
-            t("callChip.findMe.body", "Click to go to it."),
-          );
-          break;
-        default:
-          break;
-      }
-    },
-    [t],
-  );
-  const onBrowserCallCommandRef = useRef(onBrowserCallCommand);
-  onBrowserCallCommandRef.current = onBrowserCallCommand;
-
-  useEffect(() => {
-    if (!inCall) {
-      return undefined;
-    }
-    browserCallTab.claimCall(
-      withSpeaking(
-        browserCallStateRef.current,
-        speakingKeysRef.current,
-        speaking.get(),
-      ),
-      (command) => onBrowserCallCommandRef.current(command),
-    );
-    return () => {
-      browserCallTab.releaseCall();
-      findMeNotification.current?.close();
-      findMeNotification.current = undefined;
-    };
-  }, [inCall, browserCallTab, speaking]);
-  // Published on every change of the call, and again whenever the set of
-  // people speaking changes
-  useEffect(() => {
-    const publish = () => {
-      browserCallTab.publish(
-        withSpeaking(browserCallState, speakingKeys, speaking.get()),
-      );
-    };
-    publish();
-    return speaking.subscribe(publish);
-  }, [browserCallTab, browserCallState, speakingKeys, speaking]);
-
-  // One call per browser: a join while another tab holds a call waits on
-  // the user's say-so, whatever button asked for it
-  const [pendingJoin, setPendingJoin] = useState<{
-    options: JoinCallOptions | undefined;
-    call: BrowserCallState;
-  }>();
-  const requestJoin = useCallback(
-    (options?: JoinCallOptions) => {
-      const view = browserCallTab.getSnapshot();
-      if (view && !view.isOwner) {
-        setPendingJoin({ options, call: view.state });
-        return;
-      }
-      joinCall(options);
-    },
-    [browserCallTab, joinCall],
-  );
-  const joinElsewhere = useMemo(
-    (): JoinElsewherePrompt | undefined =>
-      pendingJoin && {
-        call: pendingJoin.call,
-        confirm: () => {
-          setPendingJoin(undefined);
-          browserCallTab.send({ command: "leave" });
-          joinCall(pendingJoin.options);
-        },
-        cancel: () => {
-          setPendingJoin(undefined);
-        },
-      },
-    [pendingJoin, browserCallTab, joinCall],
-  );
-
-  // The keyboard's play/pause key toggles mute while in a call
-  const onToggleMute = useCallback(() => {
-    if (stateRef.current.callState === CallJoinState.IN_CALL) {
-      dispatch({ type: "toggle-mute" });
-    }
-  }, []);
-  useMediaSessionMute({
-    inCall,
-    title: puzzleTitle ?? t("callChip.thisPuzzle", "this puzzle"),
-    onToggleMute,
+  const fork = useForkCallState({
+    huntId,
+    puzzleId,
+    state,
+    dispatch,
+    joinCall,
+    ...forkOptions,
   });
 
   return {
     state,
     dispatch,
-    joinCall: requestJoin,
-    joinElsewhere,
+    ...fork,
   };
 };
 
+export type { JoinCallOptions } from "./fork/useForkCallState";
 // Exposed for the reducer's unit tests
 export { INITIAL_STATE, reducer };
 
