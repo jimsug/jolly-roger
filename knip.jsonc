@@ -8,10 +8,8 @@
     "tests/**"
   ],
   "project": ["**/*", "!.meteor/local/**"],
-  // The browser extension is a separate package with its own build. Upstream's
-  // dingword matcher is unused while the fork uses its own
-  // (imports/lib/fork/dingwordMatch.ts).
-  "ignore": ["extension/**", "imports/lib/dingwordLogic.ts"],
+  // The browser extension is a separate package with its own build.
+  "ignore": ["extension/**"],
   "rules": {
     // TODO: We may want to enable these later, as they're potentially indicative of dead code
     "exports": "off",
