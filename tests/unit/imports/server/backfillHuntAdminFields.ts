@@ -7,7 +7,7 @@ import resetDatabase from "../../../lib/resetDatabase";
 // Inserts a hunt shaped like one written before the hunt-admin fields
 // existed: none of the new required fields, plus a field the schema has since
 // dropped. Document validation is bypassed because that is the point. (Such a
-// hunt would also have had openSignups, which migration 63 removes later.)
+// hunt would also have had openSignups, which upstream migration 55 removes.)
 async function insertLegacyHunt(extra: Record<string, unknown> = {}) {
   const _id = Random.id();
   await Hunts.collection

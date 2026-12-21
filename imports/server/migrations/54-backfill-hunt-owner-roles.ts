@@ -4,7 +4,7 @@ import { addUserToRoles } from "../../lib/permission_stubs";
 import Migrations from "./Migrations";
 
 Migrations.add({
-  version: 62,
+  version: 54,
   name: "Backfill hunt_owner and operator roles on creators of Hunts",
   async up() {
     for await (const hunt of Hunts.findAllowingDeleted({})) {

@@ -9,6 +9,8 @@ import "disposablestack/auto";
 // setup database management
 import "../imports/server/schemas";
 import "../imports/server/indexes";
+// The fork's migrations, whose startup hook must run before upstream's
+import "../imports/server/fork/migrations";
 import "../imports/server/migrations-run";
 
 // explicitly import all the stuff from lib/ since mainModule skips autoloading

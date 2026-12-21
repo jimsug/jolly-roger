@@ -32,7 +32,7 @@ describe("permission_stubs", function () {
     defaultRoles: ["operator"],
     isArchived: false,
   };
-  // What migration 63 makes of a hunt that had open signups
+  // What the fork's old migration 63 made of a hunt that had open signups
   const openHunt: TestHunt = {
     _id: "hunt3",
     customPermissions: {

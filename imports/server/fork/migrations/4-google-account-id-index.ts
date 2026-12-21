@@ -1,6 +1,6 @@
-import MeteorUsers from "../../lib/models/MeteorUsers";
-import dropIndex from "./dropIndex";
-import Migrations from "./Migrations";
+import MeteorUsers from "../../../lib/models/MeteorUsers";
+import dropIndex from "../../migrations/dropIndex";
+import ForkMigrations from "./ForkMigrations";
 
 // Google logins look users up by googleAccountId alone, and the Drive activity
 // fetcher adds a hunts filter and a createdAt sort to that; a googleAccountId
@@ -8,8 +8,8 @@ import Migrations from "./Migrations";
 // have, so it serves neither and goes. Meteor.users isn't a typed Model, so the
 // index reconciler doesn't manage it and a migration is the place to change its
 // indexes.
-Migrations.add({
-  version: 57,
+ForkMigrations.add({
+  version: 4,
   name: "Add googleAccountId index to users",
   async up() {
     await dropIndex(MeteorUsers, "hunt_1_googleAccountId_1_createdAt_1");

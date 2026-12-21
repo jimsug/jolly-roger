@@ -6,7 +6,7 @@ import PuzzleNotifications from "../lib/models/PuzzleNotifications";
 // job rewrites createdBy, for one) would fail validation. Ephemeral rows were
 // the fork's "new puzzle" toasts, which it later gave an "info" background;
 // everything else is a tag ding, which uses "secondary". Same pattern as
-// migration 54: one pipeline update that leaves each row valid, validation
+// fork migration 1: one pipeline update that leaves each row valid, validation
 // bypassed, raw collection so soft-deleted rows are fixed too.
 export default async function backfillPuzzleNotifications() {
   await PuzzleNotifications.collection.rawCollection().updateMany(

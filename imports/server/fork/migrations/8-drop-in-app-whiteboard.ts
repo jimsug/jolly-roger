@@ -1,5 +1,5 @@
-import FeatureFlags from "../../lib/models/FeatureFlags";
-import Migrations from "./Migrations";
+import FeatureFlags from "../../../lib/models/FeatureFlags";
+import ForkMigrations from "./ForkMigrations";
 
 // The whiteboard moved to the board service, so the in-app board's
 // collections and circuit breakers go. Nothing was ever live on it.
@@ -12,8 +12,8 @@ const COLLECTIONS = [
   "jr_whiteboard_presence",
 ];
 
-Migrations.add({
-  version: 61,
+ForkMigrations.add({
+  version: 8,
   name: "Drop the in-app whiteboard's collections and flags",
   async up() {
     const db = FeatureFlags.collection.rawDatabase();
