@@ -8,6 +8,7 @@ import "./hooks";
 import "./methods";
 import "./whiteboardGuards";
 import "./puzzleLocks";
+import "./documentCacheSource";
 import "./publications";
 import "./daemons";
 import "./jobs";

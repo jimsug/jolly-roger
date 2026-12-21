@@ -9,7 +9,7 @@ import MeteorUsers from "../lib/models/MeteorUsers";
 import Settings from "../lib/models/Settings";
 import { primaryEmail } from "../lib/models/User";
 import addUsersToDiscordRole from "./addUsersToDiscordRole";
-import { queueHuntFolderPermission } from "./gdrive";
+import { queueHuntFolderPermission } from "./fork/gdrive";
 import List from "./List";
 
 const DEFAULT_EXISTING_JOIN_SUBJECT =

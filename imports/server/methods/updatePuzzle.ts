@@ -8,9 +8,9 @@ import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
 import { checkUserHasPermissionForAction } from "../../lib/permission_stubs";
 import updatePuzzle from "../../methods/updatePuzzle";
+import getOrCreateTagsByName from "../fork/getOrCreateTagsByName";
 import GlobalHooks from "../GlobalHooks";
 import { ensureDocument, puzzleDocumentName, renameDocument } from "../gdrive";
-import { getOrCreateTagsByName } from "../getOrCreateTagByName";
 import defineMethod from "./defineMethod";
 
 defineMethod(updatePuzzle, {
@@ -82,7 +82,7 @@ defineMethod(updatePuzzle, {
             title,
             hunt: oldPuzzle.hunt,
           });
-          await renameDocument(doc.value.id, puzzleDocumentName(title));
+          await renameDocument(doc.value.id, await puzzleDocumentName(title));
         })().catch((error) => {
           Logger.error("Error renaming puzzle document", {
             puzzle: puzzleId,

@@ -12,7 +12,7 @@ import {
   assertPuzzleLinksInHunt,
   assertStoredChatImages,
 } from "../../chatMessageContent";
-import { assertHuntMember } from "../../sendChatMessageInternal";
+import { assertHuntMember } from "./sendChatMessageWithThreads";
 
 // The fork's rules for editing (content given) or deleting (no content) a chat
 // message, on top of upstream's in mutateChatMessageInternal, which has

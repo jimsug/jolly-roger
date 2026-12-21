@@ -5,12 +5,8 @@ import Logger from "../Logger";
 import type { GdriveMimeTypesType } from "../lib/GdriveMimeTypes";
 import Hunts from "../lib/models/Hunts";
 import Puzzles from "../lib/models/Puzzles";
-import {
-  createDocument,
-  deleteDocument,
-  ensureHuntFolder,
-  isGoogleAvailable,
-} from "./gdrive";
+import { isGoogleAvailable } from "./fork/gdrive";
+import { createDocument, deleteDocument, ensureHuntFolder } from "./gdrive";
 import { serverLanguage } from "./lang";
 import CachedDocuments from "./models/CachedDocuments";
 import { withRenewedLock } from "./withLock";

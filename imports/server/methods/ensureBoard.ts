@@ -9,8 +9,8 @@ import Puzzles from "../../lib/models/Puzzles";
 import ensureBoardMethod from "../../methods/ensureBoard";
 import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import { boardScope, ensureBoard, findBoard } from "../board";
+import sendChatMessageWithThreads from "../fork/chat/sendChatMessageWithThreads";
 import { serverLanguage } from "../lang";
-import sendChatMessageInternal from "../sendChatMessageInternal";
 import defineMethod from "./defineMethod";
 
 defineMethod(ensureBoardMethod, {
@@ -45,7 +45,7 @@ defineMethod(ensureBoardMethod, {
     const documentId = await ensureBoard(hunt, puzzleId, this.userId);
     // People already on the puzzle find out from its chat
     if (puzzleId && !had) {
-      await sendChatMessageInternal({
+      await sendChatMessageWithThreads({
         puzzleId,
         content: contentFromMessage(
           i18n.t(
