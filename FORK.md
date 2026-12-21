@@ -51,24 +51,24 @@ Fork code sits in fork-owned files so upstream's changes merge cleanly.
 Upstream files keep only small seams (an import, a spread, a slot, a hook
 call).
 
-| What | Where | Seam in upstream's files |
-|---|---|---|
-| Server methods, publications, hooksets, daemons, jobs | `imports/server/fork/` (`index.ts` lists them) | one import at the end of `server/main.ts` |
-| Keyless API routes, extension routes | `imports/server/fork/api/` | two `api.use` lines in `imports/server/api.ts` |
-| Migrations | `imports/server/fork/migrations/`, own registry (`jr_fork_migrations`, numbered from 1) | one import in `server/main.ts`, ahead of upstream's runner |
-| Checks before and steps after upstream methods | `registerMethodGuard` / `registerMethodAfterStep` in `imports/server/fork/methodGuards.ts` | two lines in `imports/server/methods/defineMethod.ts` |
-| Model fields, settings, document providers | `imports/lib/fork/*Fields.ts`, `settingsVariants.ts`, `documentProviders.ts` | a spread on the first line of each upstream schema |
-| Indexes on upstream models | `imports/server/fork/indexes.ts` | none |
-| Feature flags | `imports/lib/fork/featureFlags.ts` | a spread after `"test"` in `FeatureFlags.ts` |
-| Permission defaults and helpers | `imports/lib/fork/permissions.ts` (overrides upstream's invite defaults at load) | none |
-| Dingword matching | `imports/lib/fork/dingwordMatch.ts` | none (upstream's `dingwordLogic.ts` is unused) |
-| Account merges, hunt purges | `imports/server/fork/mergeUsers.ts`, `purgeHunt.ts` | spreads and step calls in the two jobs |
-| New hunts | `imports/server/fork/hunts.ts` | three calls in `createHunt.ts` |
-| Strings | `imports/locales/fork/{en,zh}.json`, laid over upstream's at startup | none |
-| Client setup | `imports/client/fork/index.ts` | one import in `client/main.ts` |
-| Routes | `imports/client/components/fork/routes.tsx` | spreads in `Routes.tsx` |
-| Components and hooks | `imports/client/components/fork/<area>/`, `imports/client/hooks/fork/` | slots and hook calls |
-| Tests | `tests/fork/{server,client}-main.ts`, `tests/unit/fork/`, `tests/acceptance/fork/` | one import at the end of each upstream test main |
+| What                                                  | Where                                                                                      | Seam in upstream's files                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| Server methods, publications, hooksets, daemons, jobs | `imports/server/fork/` (`index.ts` lists them)                                             | one import at the end of `server/main.ts`                  |
+| Keyless API routes, extension routes                  | `imports/server/fork/api/`                                                                 | two `api.use` lines in `imports/server/api.ts`             |
+| Migrations                                            | `imports/server/fork/migrations/`, own registry (`jr_fork_migrations`, numbered from 1)    | one import in `server/main.ts`, ahead of upstream's runner |
+| Checks before and steps after upstream methods        | `registerMethodGuard` / `registerMethodAfterStep` in `imports/server/fork/methodGuards.ts` | two lines in `imports/server/methods/defineMethod.ts`      |
+| Model fields, settings, document providers            | `imports/lib/fork/*Fields.ts`, `settingsVariants.ts`, `documentProviders.ts`               | a spread on the first line of each upstream schema         |
+| Indexes on upstream models                            | `imports/server/fork/indexes.ts`                                                           | none                                                       |
+| Feature flags                                         | `imports/lib/fork/featureFlags.ts`                                                         | a spread after `"test"` in `FeatureFlags.ts`               |
+| Permission defaults and helpers                       | `imports/lib/fork/permissions.ts` (overrides upstream's invite defaults at load)           | none                                                       |
+| Dingword matching                                     | `imports/lib/fork/dingwordMatch.ts`                                                        | none (upstream's `dingwordLogic.ts` is unused)             |
+| Account merges, hunt purges                           | `imports/server/fork/mergeUsers.ts`, `purgeHunt.ts`                                        | spreads and step calls in the two jobs                     |
+| New hunts                                             | `imports/server/fork/hunts.ts`                                                             | three calls in `createHunt.ts`                             |
+| Strings                                               | `imports/locales/fork/{en,zh}.json`, laid over upstream's at startup                       | none                                                       |
+| Client setup                                          | `imports/client/fork/index.ts`                                                             | one import in `client/main.ts`                             |
+| Routes                                                | `imports/client/components/fork/routes.tsx`                                                | spreads in `Routes.tsx`                                    |
+| Components and hooks                                  | `imports/client/components/fork/<area>/`, `imports/client/hooks/fork/`                     | slots and hook calls                                       |
+| Tests                                                 | `tests/fork/{server,client}-main.ts`, `tests/unit/fork/`, `tests/acceptance/fork/`         | one import at the end of each upstream test main           |
 
 Rules for new work: put it in fork files; don't rename, move or delete
 upstream code or change upstream signatures; where upstream has the thing, use
