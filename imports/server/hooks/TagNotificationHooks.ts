@@ -5,12 +5,12 @@ import PuzzleNotifications from "../../lib/models/PuzzleNotifications";
 import Puzzles from "../../lib/models/Puzzles";
 import Tags from "../../lib/models/Tags";
 import findDingwordRecipients from "../findDingwordRecipients";
+import type { ForkHookset } from "../fork/ForkHooks";
 import { serverLanguage } from "../lang";
-import type Hookset from "./Hookset";
 
 // Notifies hunt members whose dingwords match a tag that was just added to a
 // puzzle, the same way chat messages do, mutes on the puzzle included.
-const TagNotificationHooks: Hookset = {
+const TagNotificationHooks: ForkHookset = {
   name: "TagNotificationHooks",
 
   async onPuzzleTagAdded(

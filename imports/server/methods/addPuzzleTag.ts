@@ -6,7 +6,7 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import { userIsInHunt } from "../../lib/permission_stubs";
 import addPuzzleTag from "../../methods/addPuzzleTag";
-import GlobalHooks from "../GlobalHooks";
+import ForkHooks from "../fork/ForkHooks";
 import getOrCreateTagByName from "../getOrCreateTagByName";
 import defineMethod from "./defineMethod";
 
@@ -66,6 +66,6 @@ defineMethod(addPuzzleTag, {
       },
     );
 
-    await GlobalHooks.runPuzzleTagAddedHooks(puzzleId, tagId, this.userId);
+    await ForkHooks.runPuzzleTagAddedHooks(puzzleId, tagId, this.userId);
   },
 });
