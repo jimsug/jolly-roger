@@ -46,5 +46,13 @@
         "body_other": "This removes the saved table and its {{count}} rules, and goes back to the rules Jolly Roger comes with. It can't be undone."
       }
     }
+  },
+  "huntEdit": {
+    "puzzleChannel": {
+      "help": "If this field is specified, when a puzzle in this hunt is solved, a message will be sent to the specified channel. Puzzle creation messages also go here unless a puzzle creation channel is set."
+    },
+    "firehoseChannel": {
+      "help": "If this field is specified, all chat messages written in puzzles associated with this hunt will be mirrored to the specified Discord channel. Puzzle renames are posted here too."
+    }
   }
 }
