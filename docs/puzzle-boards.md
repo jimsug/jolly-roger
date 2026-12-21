@@ -6,6 +6,9 @@ files:
   - imports/client/components/PersonActions.tsx
   - imports/client/components/PuzzleDocuments.tsx
   - imports/client/components/PuzzlePage.tsx
+  - imports/client/components/fork/puzzlePage/ForkMetadataLinks.tsx
+  - imports/client/components/fork/puzzlePage/ForkPuzzlePageContext.tsx
+  - imports/client/components/fork/puzzlePage/usePuzzleBoardSides.ts
   - imports/client/components/puzzleSides.ts
   - imports/client/hooks/fork/persistedState.ts
   - imports/server/methods/deleteBoard.ts
@@ -13,7 +16,7 @@ files:
   - imports/server/methods/ensureBoard.ts
   - imports/server/methods/undestroyPuzzle.ts
   - imports/server/subscribers.ts
-updated: 2026-12-21T18:20:00Z
+updated: 2026-12-21T19:30:00Z
 ---
 
 # Puzzle boards

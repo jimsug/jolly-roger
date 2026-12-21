@@ -94,6 +94,11 @@ diff at every merge:
   upstream nav items need adding there.
 - `DEFAULT_PERMISSION_LEVELS`: the fork lays its invite defaults over it at
   load.
+- Chat edit and delete in `PuzzlePage.tsx`: upstream's buttons, inline
+  editor and delete dialog still compile, but the fork's hover pill, editor
+  and dialog (`imports/client/components/fork/chat/`) take their place.
+- The guess modal's direction and confidence sliders in `PuzzlePage.tsx`: the
+  fork's `ForkGuessLevelInputs` replaces them.
 
 ## Taking upstream's changes
 

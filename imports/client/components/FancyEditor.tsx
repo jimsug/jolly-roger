@@ -798,12 +798,15 @@ export interface FancyEditorHandle {
   replaceImage: (url: string, id: string, status: ImageStatus) => void;
 }
 
+// Without puzzles (as in upstream's inline editor), ! completes nothing
+const NO_PUZZLES: PuzzleType[] = [];
+
 const FancyEditor = ({
   className,
   initialContent,
   placeholder,
   users,
-  puzzles,
+  puzzles = NO_PUZZLES,
   onContentChange,
   onSubmit,
   uploadImageFile,
@@ -815,7 +818,7 @@ const FancyEditor = ({
   placeholder?: string;
   users: Meteor.User[];
   // Puzzles offered by the !-completion, and used to title puzzle links
-  puzzles: PuzzleType[];
+  puzzles?: PuzzleType[];
   onContentChange: (content: Descendant[]) => void;
   uploadImageFile: (file: File) => void;
   onSubmit: () => boolean;

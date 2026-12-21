@@ -17,6 +17,7 @@ import Peers from "../../lib/models/mediasoup/Peers";
 import type { Action, CallState, JoinCallOptions } from "../hooks/useCallState";
 import { CallJoinState } from "../hooks/useCallState";
 import { Subscribers } from "../subscribers";
+import MissedMessagesBadge from "./fork/chat/MissedMessagesBadge";
 
 const MinimizedChatInfoContainer = styled.div`
   position: absolute;
@@ -53,21 +54,6 @@ const SquareIconButton = styled(Button)`
   position: relative;
 `;
 
-const NotificationBadge = styled.span`
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  background-color: ${({ theme }) => theme.colors.missedMessagesBadgeBackground};
-  color: ${({ theme }) => theme.colors.chatBadgeText};
-  border-radius: 4px;
-  padding: 0 3px;
-  font-size: 12px;
-  line-height: 14px;
-  min-width: 14px;
-  text-align: center;
-  font-weight: bold;
-`;
-
 const MinimizedChatInfo = ({
   huntId,
   puzzleId,
@@ -75,7 +61,6 @@ const MinimizedChatInfo = ({
   callDispatch,
   joinCall,
   onRestore,
-  missedMessages = 0,
 }: {
   huntId: string;
   puzzleId: string;
@@ -83,8 +68,6 @@ const MinimizedChatInfo = ({
   callDispatch: React.Dispatch<Action>;
   joinCall: (options?: JoinCallOptions) => void;
   onRestore: () => void;
-  // Messages that arrived while the chat was minimised
-  missedMessages?: number;
 }) => {
   const subscriberTopic = `puzzle:${puzzleId}`;
   const rtcDisabled = useTracker(() => Flags.active("disable.webrtc"), []);
@@ -217,11 +200,7 @@ const MinimizedChatInfo = ({
       >
         <SquareIconButton onClick={onRestore} style={{ marginBottom: "4px" }}>
           <FontAwesomeIcon icon={faChevronRight} />
-          {missedMessages > 0 && (
-            <NotificationBadge>
-              {missedMessages > 9 ? "9+" : missedMessages}
-            </NotificationBadge>
-          )}
+          <MissedMessagesBadge />
         </SquareIconButton>
       </OverlayTrigger>
       <OverlayTrigger
