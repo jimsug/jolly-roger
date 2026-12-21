@@ -26,7 +26,7 @@ upstream's changes. Upstream's README, DEVELOPMENT and docs describe the rest.
 - **Puzzles.** Notes posted from each sheet by a script (the Notes page),
   unlockable puzzles with interest votes, an expected answer count of -1 for
   unknown, titles guessed from URLs, a document cache so new puzzles get a
-  sheet at once (docs/google-drive.md), and "add puzzle here" in group
+  sheet at once (docs/fork-google-drive.md), and "add puzzle here" in group
   headers.
 - **Hunts.** Archived hunts, a custom nav link, a More page, a separate
   Discord channel for new puzzles, invitations only for hunt owners unless the
