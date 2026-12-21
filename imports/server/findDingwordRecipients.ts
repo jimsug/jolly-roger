@@ -3,7 +3,7 @@ import type { Mongo } from "meteor/mongo";
 import {
   dingwordsMatchingMessage,
   SUPPRESS_ALL_DINGWORDS,
-} from "../lib/dingwordLogic";
+} from "../lib/fork/dingwordMatch";
 import MeteorUsers from "../lib/models/MeteorUsers";
 
 type RecipientOptions = {

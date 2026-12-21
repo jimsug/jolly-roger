@@ -1,6 +1,6 @@
 import { DDPRateLimiter } from "meteor/ddp-rate-limiter";
 import { Meteor } from "meteor/meteor";
-import { foldDingwordText } from "../../lib/dingwordLogic";
+import { foldDingwordText } from "../../lib/fork/dingwordMatch";
 import type { ChatMessageContentType } from "../../lib/models/ChatMessages";
 import ChatNotifications from "../../lib/models/ChatNotifications";
 import MeteorUsers from "../../lib/models/MeteorUsers";

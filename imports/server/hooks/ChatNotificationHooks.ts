@@ -1,6 +1,6 @@
 import Flags from "../../Flags";
 import { commentThreadOf } from "../../lib/chatMessagePath";
-import { normalizedForDingwordSearch } from "../../lib/dingwordLogic";
+import { normalizedForDingwordSearch } from "../../lib/fork/dingwordMatch";
 import isReaction from "../../lib/isReaction";
 import ChatMessages from "../../lib/models/ChatMessages";
 import ChatNotifications from "../../lib/models/ChatNotifications";

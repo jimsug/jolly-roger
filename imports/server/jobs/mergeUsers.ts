@@ -5,7 +5,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import Logger from "../../Logger";
-import { normalizeDingwordText } from "../../lib/dingwordLogic";
+import { normalizeDingwordText } from "../../lib/fork/dingwordMatch";
 import mergeUsers from "../../lib/jobs/mergeUsers";
 import Announcements from "../../lib/models/Announcements";
 import APIKeys from "../../lib/models/APIKeys";

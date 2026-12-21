@@ -3,7 +3,7 @@ import { Accounts } from "meteor/accounts-base";
 import { Meteor } from "meteor/meteor";
 import { assert } from "chai";
 import z from "zod";
-import { SUPPRESS_ALL_DINGWORDS } from "../../imports/lib/dingwordLogic";
+import { SUPPRESS_ALL_DINGWORDS } from "../../imports/lib/fork/dingwordMatch";
 import type { ChatMessageContentType } from "../../imports/lib/models/ChatMessages";
 import ChatMessages from "../../imports/lib/models/ChatMessages";
 import type { ChatNotificationType } from "../../imports/lib/models/ChatNotifications";

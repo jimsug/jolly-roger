@@ -5,7 +5,7 @@ import "../unit/imports/lib/chatMessagePath";
 import "../unit/imports/lib/chatMessagePlainText";
 import "../unit/imports/lib/correctedAnswer";
 import "../unit/imports/lib/defaultHuntTags";
-import "../unit/imports/lib/dingwordLogic";
+import "../unit/fork/lib/dingwordMatch";
 import "../unit/imports/lib/guessShownInQueue";
 import "../unit/imports/lib/guessTitleFromUrl";
 import "../unit/imports/lib/isReaction";

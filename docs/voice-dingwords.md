@@ -4,7 +4,7 @@ files:
   - imports/client/audio/micTap.ts
   - imports/client/hooks/useCallState.ts
   - imports/client/hooks/useSpeakingPeers.ts
-  - imports/lib/dingwordLogic.ts
+  - imports/lib/fork/dingwordMatch.ts
   - imports/lib/models/ChatNotifications.ts
   - imports/lib/models/mediasoup/Peers.ts
   - imports/server/findDingwordRecipients.ts
@@ -40,7 +40,7 @@ files:
   - imports/client/components/VoiceTranscriptionBadge.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-21
+updated: 2026-12-21T06:06:00Z
 ---
 
 # Voice dingwords (plan)
@@ -101,7 +101,7 @@ Rejected alternatives:
   tapping it gets silence while muted.
 - `useSpeakingPeers.ts` measures stream levels on the call's AudioContext;
   the chunker uses the same threshold.
-- `dingwordsMatchingMessage` in `dingwordLogic.ts` takes normalised text, so
+- `dingwordsMatchingMessage` in `imports/lib/fork/dingwordMatch.ts` takes normalised text, so
   a window goes through it unchanged, and so do per-puzzle mutes
   (`suppressedDingwords`).
 - `ChatNotifications` has a `reason` enum (`boardComment` today). A voice
@@ -380,7 +380,7 @@ Everything is lazy: nothing loads unless the user has opted in.
   - Matching folds accents, apostrophes and spaces inside a dingword, on
     both client and server: "pig pen" matches pigpen, "Vigenere" matches
     Vigenère.
-  - The folding lives in `dingwordLogic.ts`, so voice and chat can't
+  - The folding lives in `fork/dingwordMatch.ts`, so voice and chat can't
     disagree.
 - **Aliases.** There are two kinds, both found by reading dingwords aloud
   (see "Calibration" below). Neither goes in the vocabulary prompt.

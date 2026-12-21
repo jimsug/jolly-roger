@@ -66,7 +66,7 @@ import type { Descendant } from "slate";
 import styled, { css, keyframes } from "styled-components";
 import Flags from "../../Flags";
 import chatMessagePlainText from "../../lib/chatMessagePlainText";
-import { messageDingsUser } from "../../lib/dingwordLogic";
+import { messageDingsUser } from "../../lib/fork/dingwordMatch";
 import {
   notifiesOfGuessesByDefault,
   userMayWritePuzzlesForHunt,

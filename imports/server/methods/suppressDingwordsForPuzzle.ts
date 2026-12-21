@@ -4,7 +4,7 @@ import {
   dingedByMentions,
   dingedByRoleMentions,
   SUPPRESS_ALL_DINGWORDS,
-} from "../../lib/dingwordLogic";
+} from "../../lib/fork/dingwordMatch";
 import ChatNotifications from "../../lib/models/ChatNotifications";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import suppressDingwordsForPuzzle from "../../methods/suppressDingwordsForPuzzle";

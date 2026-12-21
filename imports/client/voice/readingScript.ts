@@ -1,7 +1,7 @@
 import {
   dingwordsMatchingMessage,
   foldDingwordText,
-} from "../../lib/dingwordLogic";
+} from "../../lib/fork/dingwordMatch";
 
 // The sentences read aloud to find which dingwords a speaker's voice gets
 // misheard as (docs/voice-dingwords.md, "Calibration"). Hunt chatter rather

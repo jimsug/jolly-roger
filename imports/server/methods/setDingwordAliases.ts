@@ -1,6 +1,6 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
-import { normalizeDingwordText } from "../../lib/dingwordLogic";
+import { normalizeDingwordText } from "../../lib/fork/dingwordMatch";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import setDingwordAliases from "../../methods/setDingwordAliases";
 import defineMethod from "./defineMethod";

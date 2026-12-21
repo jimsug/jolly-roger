@@ -1,6 +1,6 @@
 import { Accounts } from "meteor/accounts-base";
 import { assert } from "chai";
-import { SUPPRESS_ALL_DINGWORDS } from "../../../../imports/lib/dingwordLogic";
+import { SUPPRESS_ALL_DINGWORDS } from "../../../../imports/lib/fork/dingwordMatch";
 import type { ChatMessageContentType } from "../../../../imports/lib/models/ChatMessages";
 import ChatMessages from "../../../../imports/lib/models/ChatMessages";
 import ChatNotifications from "../../../../imports/lib/models/ChatNotifications";

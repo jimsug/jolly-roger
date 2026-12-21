@@ -7,7 +7,7 @@ import FormGroup from "react-bootstrap/FormGroup";
 import FormText from "react-bootstrap/FormText";
 import { useTranslation } from "react-i18next";
 import Flags from "../../Flags";
-import { aliasesFor, foldDingwordText } from "../../lib/dingwordLogic";
+import { aliasesFor, foldDingwordText } from "../../lib/fork/dingwordMatch";
 import Hunts from "../../lib/models/Hunts";
 import huntsAll from "../../lib/publications/huntsAll";
 import voiceDingwordVocabulary from "../../lib/publications/voiceDingwordVocabulary";

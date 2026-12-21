@@ -40,7 +40,7 @@ files:
   - imports/server/publications/settingsAll.ts
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
-updated: 2026-12-21
+updated: 2026-12-21T06:06:00Z
 ---
 
 # The board as a document provider
@@ -93,7 +93,7 @@ completion never show it.
 **Methods**, all in `imports/server/board.ts` behind thin method files:
 
 - `Hunts.methods.ensureBoard({ huntId, puzzleId? })`: operators and admins
-  (`userMayWritePuzzlesForHunt` (imports/lib/fork/permissions.ts)), not on an archived hunt. Calls
+  (`userMayWritePuzzlesForHunt`), not on an archived hunt. Calls
   `POST <url>/boards` with `Authorization: Bearer <secret>` and
   `{ scope: { hunt, puzzle? } }`, and stores the answer's `{ id, url }` as
   the scope's board document. Idempotent: an existing document is returned

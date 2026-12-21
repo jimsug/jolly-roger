@@ -4,7 +4,7 @@ import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
-import { aliasesFor } from "../../lib/dingwordLogic";
+import { aliasesFor } from "../../lib/fork/dingwordMatch";
 import setDingwordAliases from "../../methods/setDingwordAliases";
 import voiceModelLocation from "../../methods/voiceModelLocation";
 import { addRewrite, markCalibrated } from "../voice/calibration";

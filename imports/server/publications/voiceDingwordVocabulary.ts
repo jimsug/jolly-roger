@@ -1,5 +1,5 @@
 import type { Meteor } from "meteor/meteor";
-import { aliasesFor, foldDingwordText } from "../../lib/dingwordLogic";
+import { aliasesFor, foldDingwordText } from "../../lib/fork/dingwordMatch";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Peers from "../../lib/models/mediasoup/Peers";
 import voiceDingwordVocabulary, {

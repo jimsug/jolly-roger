@@ -33,7 +33,7 @@ import chatMessagePlainText, {
   firstLine,
 } from "../../lib/chatMessagePlainText";
 import correctedAnswer from "../../lib/correctedAnswer";
-import { SUPPRESS_ALL_DINGWORDS } from "../../lib/dingwordLogic";
+import { SUPPRESS_ALL_DINGWORDS } from "../../lib/fork/dingwordMatch";
 import { notifiesOfGuessesByDefault } from "../../lib/fork/permissions";
 import isAdmin from "../../lib/isAdmin";
 import isWhiteboardPuzzle from "../../lib/isWhiteboardPuzzle";

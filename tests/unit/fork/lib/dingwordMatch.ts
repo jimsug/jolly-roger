@@ -9,7 +9,7 @@ import {
   normalizeDingwordText,
   normalizedForDingwordSearch,
   normalizedTagForDingwordSearch,
-} from "../../../../imports/lib/dingwordLogic";
+} from "../../../../imports/lib/fork/dingwordMatch";
 import type { ChatMessageContentType } from "../../../../imports/lib/models/ChatMessages";
 
 const HUNT = "hunt1";
@@ -45,7 +45,7 @@ const matches = (
     user(dingwords, extra),
   );
 
-describe("dingwordLogic", function () {
+describe("fork dingword matching", function () {
   describe("dingwordsMatchingMessage", function () {
     it("returns the dingwords that appear as whole words", function () {
       assert.deepEqual(matches("the cryptic is hard", ["cryptic", "logic"]), [
