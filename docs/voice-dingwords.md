@@ -3,6 +3,7 @@ status: follow-ups done
 files:
   - imports/client/audio/micTap.ts
   - imports/client/hooks/useCallState.ts
+  - imports/client/hooks/fork/useBrowserCallOwner.ts
   - imports/client/hooks/useSpeakingPeers.ts
   - imports/lib/fork/dingwordMatch.ts
   - imports/lib/models/ChatNotifications.ts
@@ -41,7 +42,7 @@ files:
   - imports/client/components/VoiceTranscriptionBadge.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-21T06:18:00Z
+updated: 2026-12-21T06:50:00Z
 ---
 
 # Voice dingwords (plan)
@@ -217,9 +218,9 @@ behaviour.
   the one behaviour change in this phase, and it was decided on purpose.
 - **Mic tap** (`imports/client/audio/micTap.ts`). The local stream and
   the call's AudioContext, only while in a call. `ChatPeople` uses it.
-  `useSpeakingPeers` stays on `useCallState`'s own state, which it lives
-  inside anyway. The AudioContext is now closed on leave; one leaked per
-  join before.
+  `useSpeakingPeers` stays on the call's own state, in
+  `hooks/fork/useBrowserCallOwner.ts`, which `useCallState` calls. The
+  AudioContext is now closed on leave; one leaked per join before.
 - **Device-preference key.** `PREFERRED_AUDIO_DEVICE_STORAGE_KEY` now
   lives in `getAudioStream.ts`. The file is identical to upstream's
   tailwind branch.

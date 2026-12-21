@@ -719,11 +719,7 @@ const CallSection = ({
       {joiningCallAlert}
       <Overlay
         target={muteRef.current}
-        show={
-          callState.allowInitialPeerStateNotification &&
-          muted &&
-          !callState.initialMuted
-        }
+        show={callState.allowInitialPeerStateNotification && muted}
         placement="bottom"
       >
         <Tooltip id={`${idPrefix}-muted-on-join-notification`}>

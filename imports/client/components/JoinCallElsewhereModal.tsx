@@ -1,7 +1,7 @@
 import Button from "react-bootstrap/Button";
 import Modal from "react-bootstrap/Modal";
 import { useTranslation } from "react-i18next";
-import type { JoinElsewherePrompt } from "../hooks/useCallState";
+import type { JoinElsewherePrompt } from "../hooks/fork/useBrowserCallOwner";
 
 // One call per browser: a join here while another tab holds a call asks
 // first, then hangs that one up over the channel and joins
