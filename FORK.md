@@ -99,6 +99,41 @@ diff at every merge:
   and dialog (`imports/client/components/fork/chat/`) take their place.
 - The guess modal's direction and confidence sliders in `PuzzlePage.tsx`: the
   fork's `ForkGuessLevelInputs` replaces them.
+- `imports/server/sendChatMessageInternal.ts`: system messages use upstream's;
+  the fork's senders (threads, pins, comments) use
+  `imports/server/fork/chat/sendChatMessageWithThreads.ts`.
+- `imports/client/theme.ts`: the fork's colours are spread in from
+  `imports/client/fork/themeColors.ts`; upstream's keys are untouched.
+
+## Upstream work in flight, and what each will need
+
+As of December 2026. Trial merges of each PR (landed on upstream's main, then
+merged into the fork) give only these conflicts:
+
+- **#3456 dingword digest** (3 files): `NotificationCenter.tsx` moves its
+  guess-toast block, so re-add the fork's one-line Solver-mode check
+  (`fork.showsGuessAlerts`) there; `FirehosePage.tsx` moves flattening into
+  `flattenChatContent`, so the fork's puzzle-link case
+  (`fork/chat/firehosePuzzleLink`) goes in there; `docs/google-drive.md` is a
+  stamp. The fork's client imports `dismissChatNotification`, which the PR
+  renames. The digest could group on the `dingwords`, `mentioned` and
+  `reason` fields the fork already stores.
+- **#3492 dingword tokenizer** (4 files): as #3456, plus the profile page's
+  dingword field. Then move typed chat onto `splitWords`/`matchingDingwords`
+  with "Match start" as a thin layer (whole-word mode quotes unquoted
+  dingwords before matching), and keep voice folding and aliases in
+  `fork/dingwordMatch.ts`.
+- **#3489 liqe search** (2 files): `imports/client/fork/search.ts` stops
+  compiling, as `compilePuzzleMatcher` takes a parsed query; port the fork's
+  viewer-name, synonym and lock matching onto the query schema.
+  `HuntTagManagerPage.tsx` and the lockfile conflict.
+- **#2773 tailwind** (draft, 13 files): mostly the files it rewrites (App's
+  navbar, HuntNav, the profile page, overlays). The fork's profile pieces
+  (`fork/profile/`) are separate components meant to drop into its sections,
+  inside a `bootstrap-page` wrapper until ported.
+- **#3313 attention tracking** (merged): fork migration 9 switches it off on
+  existing servers. The fork's presence (`subscribers.ts`, `UserStatuses`) can
+  move onto `AttentionStates` once it's on.
 
 ## Taking upstream's changes
 
