@@ -12,7 +12,6 @@ import APIKeys from "../../lib/models/APIKeys";
 import BlobMappings from "../../lib/models/BlobMappings";
 import BookmarkNotifications from "../../lib/models/BookmarkNotifications";
 import Bookmarks from "../../lib/models/Bookmarks";
-import CallActivities from "../../lib/models/CallActivities";
 import ChatMessageRevisions from "../../lib/models/ChatMessageRevisions";
 import ChatMessages, {
   type ChatMessageType,
@@ -66,6 +65,7 @@ import AttentionStates from "../models/AttentionStates";
 import AttentionTransitions from "../models/AttentionTransitions";
 import Blobs from "../models/Blobs";
 import CachedDocuments from "../models/CachedDocuments";
+import CallActivities from "../models/CallActivities";
 import DriveActivityLatests from "../models/DriveActivityLatests";
 import HuntFolders from "../models/HuntFolders";
 import LatestDeploymentTimestamps from "../models/LatestDeploymentTimestamps";

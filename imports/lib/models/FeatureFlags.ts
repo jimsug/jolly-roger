@@ -6,17 +6,12 @@ import withCommon from "../typedModel/withCommon";
 export const FlagNames = [
   "disable.attention_reducer",
   "disable.attention_reporting",
-  "disable.board",
   "disable.dingwords",
   "disable.discord",
   "disable.gdrive_document_activity",
-  "disable.gdrive_document_cache",
   "disable.gdrive_permissions",
   "disable.google",
-  "disable.new_puzzle_notifications",
-  "disable.puzzle_notes",
   "disable.spectra",
-  "disable.voice_dingwords",
   "disable.webrtc",
   "test",
 ] as const;

@@ -14,7 +14,6 @@ import APIKeys from "../../lib/models/APIKeys";
 import BlobMappings from "../../lib/models/BlobMappings";
 import BookmarkNotifications from "../../lib/models/BookmarkNotifications";
 import Bookmarks from "../../lib/models/Bookmarks";
-import CallActivities from "../../lib/models/CallActivities";
 import ChatMessageRevisions from "../../lib/models/ChatMessageRevisions";
 import ChatMessages from "../../lib/models/ChatMessages";
 import ChatNotifications from "../../lib/models/ChatNotifications";
@@ -46,23 +45,18 @@ import TransportRequests from "../../lib/models/mediasoup/TransportRequests";
 import TransportStates from "../../lib/models/mediasoup/TransportStates";
 import Transports from "../../lib/models/mediasoup/Transports";
 import PendingAnnouncements from "../../lib/models/PendingAnnouncements";
-import PuzzleInterests from "../../lib/models/PuzzleInterests";
-import PuzzleNotifications from "../../lib/models/PuzzleNotifications";
 import Puzzles from "../../lib/models/Puzzles";
 import Servers from "../../lib/models/Servers";
 import Settings from "../../lib/models/Settings";
 import Tags from "../../lib/models/Tags";
-import UserStatuses from "../../lib/models/UserStatuses";
 import type Model from "../../lib/typedModel/Model";
 import { AllModels } from "../../lib/typedModel/Model";
-import { purgeBoards } from "../board";
-import { purgeDocumentCache } from "../documentCache";
 import { deleteDocument } from "../gdrive";
 import AttentionReducerCheckpoints from "../models/AttentionReducerCheckpoints";
 import AttentionStates from "../models/AttentionStates";
 import AttentionTransitions from "../models/AttentionTransitions";
 import Blobs from "../models/Blobs";
-import CachedDocuments from "../models/CachedDocuments";
+import CallActivities from "../models/CallActivities";
 import DriveActivityLatests from "../models/DriveActivityLatests";
 import HuntFolders from "../models/HuntFolders";
 import LatestDeploymentTimestamps from "../models/LatestDeploymentTimestamps";
@@ -78,8 +72,6 @@ const COLLECTIONS_TO_PURGE = [
   Puzzles,
   // Other than that, try to mostly maintain referential integrity
   ChatNotifications,
-  PuzzleNotifications,
-  PuzzleInterests,
   ChatMessageRevisions,
   ChatMessages,
   Peers,
@@ -96,7 +88,6 @@ const COLLECTIONS_TO_PURGE = [
   BookmarkNotifications,
   Bookmarks,
   Tags,
-  UserStatuses,
 ];
 
 // In the fullness of time, it would be nice if we only had to list models
@@ -105,11 +96,6 @@ const COLLECTIONS_TO_PURGE = [
 const COLLECTIONS_EXPLICITLY_LEFT_UNTOUCHED = [
   // References hunt and should be left alone
   InvitationCodes,
-
-  // References hunt, but the job's last step removes its rows itself, as each
-  // row's Drive file has to go first. A sweep here would drop rows that a
-  // refill added after that step and leave their files behind.
-  CachedDocuments,
 
   // If a puzzle gets deleted out from under a tab, we don't care that the tab
   // keeps reporting it until the user navigates away. If they're actively
@@ -197,7 +183,7 @@ defineJob(purgeHunt, {
       return;
     }
 
-    const itemsTotal = 5 + COLLECTIONS_TO_PURGE.length;
+    const itemsTotal = 3 + COLLECTIONS_TO_PURGE.length;
     let itemsCompleted = 0;
     await setResult({ itemsTotal, itemsCompleted });
 
@@ -218,7 +204,6 @@ defineJob(purgeHunt, {
     } else {
       const docs = await Documents.findAllowingDeleted({
         hunt: args.huntId,
-        provider: "google",
       }).fetchAsync();
       const currentItemTotal = docs.length;
       let currentItemCompleted = 0;
@@ -241,11 +226,6 @@ defineJob(purgeHunt, {
         await setTimeout(500);
       }
     }
-    itemsCompleted += 1;
-    await setResult({ itemsTotal, itemsCompleted });
-
-    // Delete the hunt's boards from the board service
-    await purgeBoards(args.huntId);
     itemsCompleted += 1;
     await setResult({ itemsTotal, itemsCompleted });
 
@@ -318,29 +298,5 @@ defineJob(purgeHunt, {
         itemsCompleted,
       });
     }
-
-    // Delete the hunt's cached documents from the Google Drive.
-    // This goes last so that a refill can't slip in between the files being
-    // deleted and the rows being removed; the rows go here either way.
-    if (await Flags.activeAsync("disable.google")) {
-      Logger.info(
-        "Skipping cached document deletion because Google is disabled by feature flag",
-        { huntId: args.huntId },
-      );
-      await CachedDocuments.removeAsync({ hunt: args.huntId });
-    } else {
-      await purgeDocumentCache(args.huntId, {
-        signal,
-        onProgress: (currentItemCompleted, currentItemTotal) =>
-          setResult({
-            itemsTotal,
-            itemsCompleted,
-            currentItemTotal,
-            currentItemCompleted,
-          }),
-      });
-    }
-    itemsCompleted += 1;
-    await setResult({ itemsTotal, itemsCompleted });
   },
 });

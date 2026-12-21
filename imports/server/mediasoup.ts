@@ -8,7 +8,6 @@ import Flags from "../Flags";
 import Logger from "../Logger";
 import { ACTIVITY_GRANULARITY } from "../lib/config/activityTracking";
 import { RECENT_ACTIVITY_TIME_WINDOW_MS } from "../lib/config/webrtc";
-import CallActivities from "../lib/models/CallActivities";
 import CallHistories from "../lib/models/mediasoup/CallHistories";
 import ConnectAcks from "../lib/models/mediasoup/ConnectAcks";
 import type { ConnectRequestType } from "../lib/models/mediasoup/ConnectRequests";
@@ -41,6 +40,7 @@ import {
 } from "./garbage-collection";
 import generateTurnConfig from "./generateTurnConfig";
 import { isDuplicateKeyError } from "./ignoringDuplicateKeyErrors";
+import CallActivities from "./models/CallActivities";
 import onExit from "./onExit";
 import recordCallPresence from "./recordCallPresence";
 import serverId from "./serverId";
