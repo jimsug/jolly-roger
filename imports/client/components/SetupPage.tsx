@@ -2405,8 +2405,8 @@ const BrandingSection = () => {
           <li>{t("serverSetup.teamNameHelp1", "on the login page")}</li>
           <li>
             {t(
-              "serverSetup.teamNameHelpFolders",
-              "in the names of the Google Drive folders Jolly Roger creates for each hunt",
+              "serverSetup.teamNameHelp2",
+              "in the filenames of any Google Docs/Sheets created by Jolly Roger",
             )}
           </li>
           <li>

@@ -38,6 +38,7 @@
     }
   },
   "serverSetup": {
+    "teamNameHelp2": "in the names of the Google Drive folders Jolly Roger creates for each hunt",
     "tagSynonyms": {
       "resetConfirm": {
         "body_zero": "This removes the saved table, which has no rules, so synonyms are turned back on with the rules Jolly Roger comes with. It can't be undone.",
