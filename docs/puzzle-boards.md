@@ -7,13 +7,13 @@ files:
   - imports/client/components/PuzzleDocuments.tsx
   - imports/client/components/PuzzlePage.tsx
   - imports/client/components/puzzleSides.ts
-  - imports/client/hooks/persisted-state.ts
+  - imports/client/hooks/fork/persistedState.ts
   - imports/server/methods/deleteBoard.ts
   - imports/server/methods/destroyPuzzle.ts
   - imports/server/methods/ensureBoard.ts
   - imports/server/methods/undestroyPuzzle.ts
   - imports/server/subscribers.ts
-updated: 2026-12-21T07:01:00Z
+updated: 2026-12-21T18:20:00Z
 ---
 
 # Puzzle boards

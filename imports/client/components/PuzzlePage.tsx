@@ -117,10 +117,12 @@ import {
 } from "../chatEditorContent";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import {
-  useGuessQueueNotificationsForHunt,
-  useOperatorActionsHidden,
   usePersistedSidebarWidth,
   usePuzzleShownSide,
+} from "../hooks/fork/persistedState";
+import {
+  useGuessQueueNotificationsForHunt,
+  useOperatorActionsHidden,
 } from "../hooks/persisted-state";
 import useBlockUpdate from "../hooks/useBlockUpdate";
 import type { Action, CallState, JoinCallOptions } from "../hooks/useCallState";

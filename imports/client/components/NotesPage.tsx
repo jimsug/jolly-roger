@@ -49,7 +49,7 @@ import {
   type NotesPageViewMode,
   useNotesPageShowSolved,
   useNotesPageViewMode,
-} from "../hooks/persisted-state";
+} from "../hooks/fork/persistedState";
 import useTagSynonyms from "../hooks/useTagSynonyms";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import RelativeTime from "./RelativeTime";
