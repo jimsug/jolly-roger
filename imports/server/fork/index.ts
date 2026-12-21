@@ -7,6 +7,7 @@ import "./indexes";
 import "./hooks";
 import "./methods";
 import "./whiteboardGuards";
+import "./puzzleLocks";
 import "./publications";
 import "./daemons";
 import "./jobs";
