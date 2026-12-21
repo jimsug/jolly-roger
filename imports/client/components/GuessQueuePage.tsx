@@ -52,12 +52,9 @@ import indexedDisplayNames from "../indexedDisplayNames";
 import { compileGuessMatcher } from "../search";
 import CalendarTime from "./CalendarTime";
 import CopyToClipboardButton from "./CopyToClipboardButton";
+import { GuessConfidenceBadge, GuessDirectionBadge } from "./fork/guessLevels";
 import GuessState from "./GuessState";
-import {
-  formatGuessDirection,
-  GuessConfidenceBadge,
-  GuessDirectionBadge,
-} from "./guessDetails";
+import { formatGuessDirection } from "./guessDetails";
 import Markdown from "./Markdown";
 import PuzzleAnswer from "./PuzzleAnswer";
 import Breakable from "./styling/Breakable";
@@ -467,8 +464,8 @@ const GuessQueuePage = () => {
   const directionTooltip = (
     <Tooltip id={`${idPrefix}-direction-tooltip`}>
       Direction this puzzle was solved, ranging from completely backsolved (
-      {formatGuessDirection(-10, t)}) to completely forward solved (
-      {formatGuessDirection(10, t)})
+      {formatGuessDirection(-10)}) to completely forward solved (
+      {formatGuessDirection(10)})
     </Tooltip>
   );
   const confidenceTooltip = (

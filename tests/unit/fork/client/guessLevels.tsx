@@ -7,7 +7,7 @@ import {
   GuessDirectionBadge,
   guessConfidenceLevel,
   guessDirectionLevel,
-} from "../../../../imports/client/components/guessDetails";
+} from "../../../../imports/client/components/fork/guessLevels";
 
 describe("guess detail badges", function () {
   afterEach(function () {

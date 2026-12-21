@@ -163,13 +163,13 @@ import DocumentDisplay, {
 import EditedMark from "./EditedMark";
 import type { FancyEditorHandle } from "./FancyEditor";
 import FancyEditor from "./FancyEditor";
-import GuessState from "./GuessState";
 import {
   GUESS_CONFIDENCE_LEVELS,
   GUESS_DIRECTION_LEVELS,
   GuessConfidenceBadge,
   GuessDirectionBadge,
-} from "./guessDetails";
+} from "./fork/guessLevels";
+import GuessState from "./GuessState";
 import HighlightsPanel from "./HighlightsPanel";
 import HuntPuzzlesLoadingContext from "./HuntPuzzlesLoadingContext";
 import InlineChatEditor from "./InlineChatEditor";

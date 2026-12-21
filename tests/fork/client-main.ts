@@ -32,7 +32,7 @@ import "../unit/imports/client/browserCall";
 import "../unit/imports/client/chatEditorContent";
 import "../unit/imports/client/ChatHistoryMessage";
 import "../unit/imports/client/DocumentDisplay";
-import "../unit/imports/client/guessDetails";
+import "../unit/fork/client/guessLevels";
 import "../unit/imports/client/HighlightsPanel";
 import "../unit/imports/client/InsertImage";
 import "../unit/imports/client/LinkAccountsNudge";

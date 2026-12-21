@@ -85,7 +85,7 @@ import AnnouncementToast from "./AnnouncementToast";
 import CalendarTime from "./CalendarTime";
 import ChatMessage from "./ChatMessage";
 import CopyToClipboardButton from "./CopyToClipboardButton";
-import { GuessConfidenceBadge, GuessDirectionBadge } from "./guessDetails";
+import { GuessConfidenceBadge, GuessDirectionBadge } from "./fork/guessLevels";
 import Markdown from "./Markdown";
 import PuzzleAnswer from "./PuzzleAnswer";
 import { MinimumDesktopWidth } from "./PuzzlePage";
