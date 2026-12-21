@@ -29,6 +29,7 @@ files:
   - imports/server/googleScriptContent.ts
   - imports/server/hooks/DocumentCacheHooks.ts
   - imports/server/jobs/purgeHunt.ts
+  - imports/server/fork/purgeHunt.ts
   - imports/server/jobs/purgeHuntDocumentCache.ts
   - imports/server/methods/configureCollectGoogleAccountIds.ts
   - imports/server/methods/configureEnsureGoogleScript.ts
@@ -53,7 +54,7 @@ files:
   - imports/server/setup.ts
   - private/google-script/cookie-test.html
   - private/google-script/main.js
-updated: 2026-12-21T06:21:00Z
+updated: 2026-12-21T06:31:00Z
 ---
 
 # Google Drive Integration

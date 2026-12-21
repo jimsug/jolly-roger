@@ -28,6 +28,7 @@ files:
   - imports/server/boardServiceAccount.ts
   - imports/server/commentThreads.ts
   - imports/server/jobs/purgeHunt.ts
+  - imports/server/fork/purgeHunt.ts
   - imports/server/methods/boardServiceComment.ts
   - imports/server/methods/boardServiceSetCommentAnchors.ts
   - imports/server/methods/boardToken.ts
@@ -42,7 +43,7 @@ files:
   - imports/server/publications/settingsAll.ts
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
-updated: 2026-12-21T06:22:00Z
+updated: 2026-12-21T06:30:00Z
 ---
 
 # The board as a document provider
