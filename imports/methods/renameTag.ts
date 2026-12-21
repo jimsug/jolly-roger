@@ -11,7 +11,7 @@ export default new TypedMethod(
     z.strictObject({
       tagId: z.string(),
       name: z.string(),
-      keepOldNameAsAlias: z.boolean(),
+      keepOldNameAsAlias: z.boolean().optional(),
     }),
   ]),
   z.void(),
