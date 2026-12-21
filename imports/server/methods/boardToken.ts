@@ -1,13 +1,13 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
+import {
+  userMayMakeOperatorForHunt,
+  userMayWritePuzzlesForHunt,
+} from "../../lib/fork/permissions";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import { primaryEmail } from "../../lib/models/User";
-import {
-  userMayMakeOperatorForHunt,
-  userMayWritePuzzlesForHunt,
-} from "../../lib/permission_stubs";
 import boardToken from "../../methods/boardToken";
 import {
   BOARD_TOKEN_LIFETIME_MS,

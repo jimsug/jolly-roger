@@ -5,14 +5,12 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import Logger from "../../Logger";
-import { normalizeDingwordText } from "../../lib/dingwordLogic";
 import mergeUsers from "../../lib/jobs/mergeUsers";
 import Announcements from "../../lib/models/Announcements";
 import APIKeys from "../../lib/models/APIKeys";
 import BlobMappings from "../../lib/models/BlobMappings";
 import BookmarkNotifications from "../../lib/models/BookmarkNotifications";
 import Bookmarks from "../../lib/models/Bookmarks";
-import CallActivities from "../../lib/models/CallActivities";
 import ChatMessageRevisions from "../../lib/models/ChatMessageRevisions";
 import ChatMessages, {
   type ChatMessageType,
@@ -47,22 +45,27 @@ import TransportRequests from "../../lib/models/mediasoup/TransportRequests";
 import TransportStates from "../../lib/models/mediasoup/TransportStates";
 import Transports from "../../lib/models/mediasoup/Transports";
 import PendingAnnouncements from "../../lib/models/PendingAnnouncements";
-import PuzzleInterests from "../../lib/models/PuzzleInterests";
-import PuzzleNotifications from "../../lib/models/PuzzleNotifications";
 import Puzzles from "../../lib/models/Puzzles";
 import Servers from "../../lib/models/Servers";
 import Settings from "../../lib/models/Settings";
 import Tags from "../../lib/models/Tags";
-import UserStatuses from "../../lib/models/UserStatuses";
 import { userAvatarKey } from "../../lib/s3";
 import { AllModels } from "../../lib/typedModel/Model";
 import addUsersToDiscordRole from "../addUsersToDiscordRole";
+import {
+  FORK_MODELS_WITH_COMMON,
+  forkFkUpdates,
+  mergeForkUserFields,
+} from "../fork/mergeUsers";
 import { ensureHuntFolderPermission } from "../gdrive";
 import ignoringDuplicateKeyErrors, {
   isDuplicateKeyError,
 } from "../ignoringDuplicateKeyErrors";
+import AttentionReducerCheckpoints from "../models/AttentionReducerCheckpoints";
+import AttentionStates from "../models/AttentionStates";
+import AttentionTransitions from "../models/AttentionTransitions";
 import Blobs from "../models/Blobs";
-import CachedDocuments from "../models/CachedDocuments";
+import CallActivities from "../models/CallActivities";
 import DriveActivityLatests from "../models/DriveActivityLatests";
 import HuntFolders from "../models/HuntFolders";
 import LatestDeploymentTimestamps from "../models/LatestDeploymentTimestamps";
@@ -74,13 +77,11 @@ import PermanentJobError from "./framework/PermanentJobError";
 
 // All withCommon models — we update createdBy/updatedBy references on all of them.
 const MODELS_WITH_COMMON: { collection: { rawCollection(): any } }[] = [
+  ...FORK_MODELS_WITH_COMMON,
   Announcements,
   APIKeys,
   BookmarkNotifications,
   Bookmarks,
-  // No longer withCommon, but rows from earlier versions still carry
-  // createdBy and updatedBy.
-  CachedDocuments,
   // ChatMessages is handled entirely in ADDITIONAL_FK_UPDATES (single-pass
   // cursor walk that rewrites sender, mentions, createdBy, and updatedBy
   // together, since none of these fields are indexed).
@@ -102,7 +103,6 @@ const MODELS_WITH_COMMON: { collection: { rawCollection(): any } }[] = [
   PendingAnnouncements,
   ProducerClients,
   ProducerServers,
-  PuzzleNotifications,
   Puzzles,
   Rooms,
   Routers,
@@ -116,6 +116,7 @@ const MODELS_WITH_COMMON: { collection: { rawCollection(): any } }[] = [
 
 // Models with no user foreign keys (or with non-user FKs we skip).
 const MODELS_EXPLICITLY_SKIPPED = [
+  AttentionReducerCheckpoints,
   BlobMappings,
   Blobs,
   CallHistories,
@@ -138,9 +139,8 @@ type FKUpdateFn = (
 ) => Promise<void>;
 // Shared helper for collections that store ChatMessageContent (ChatMessages and
 // ChatMessageRevisions). Walks matching documents in a single pass to update
-// createdBy, updatedBy, mentions in content.children, and for ChatMessages
-// sender and comment.resolvedBy,
-// since none of these are indexed, so separate updateMany calls would each
+// createdBy, updatedBy, mentions in content.children, and optionally sender,
+// since none of these are indexed, so four separate updateMany calls would each
 // do a full collection scan. Instead, scan once and issue targeted updateOne
 // calls per matching document.
 async function updateChatCollectionUserFKs(
@@ -160,7 +160,7 @@ async function updateChatCollectionUserFKs(
     },
   ];
   if (model === ChatMessages) {
-    orConditions.unshift({ sender: source }, { "comment.resolvedBy": source });
+    orConditions.unshift({ sender: source });
   }
 
   for await (const msg of raw.find({ $or: orConditions })) {
@@ -172,12 +172,6 @@ async function updateChatCollectionUserFKs(
     }
     if (msg.createdBy === source) $set.createdBy = target;
     if (msg.updatedBy === source) $set.updatedBy = target;
-    if (
-      model === ChatMessages &&
-      (msg as ChatMessageType).comment?.resolvedBy === source
-    ) {
-      $set["comment.resolvedBy"] = target;
-    }
     if (Object.keys($set).length > 0) {
       await raw.updateOne({ _id: msg._id }, { $set });
     }
@@ -199,6 +193,7 @@ async function updateChatCollectionUserFKs(
 }
 
 const ADDITIONAL_FK_UPDATES = new Map<{ name: string }, FKUpdateFn>([
+  ...forkFkUpdates(reassignUniqueFK),
   [
     Jobs,
     async (source, target) => {
@@ -325,6 +320,26 @@ const ADDITIONAL_FK_UPDATES = new Map<{ name: string }, FKUpdateFn>([
     },
   ],
   [
+    AttentionTransitions,
+    async (source, target) => {
+      await AttentionTransitions.collection
+        .rawCollection()
+        .updateMany({ user: source }, { $set: { user: target } });
+    },
+  ],
+  [
+    AttentionStates,
+    async (source, target, signal) => {
+      await reassignUniqueFK(
+        AttentionStates.collection,
+        "user",
+        source,
+        target,
+        signal,
+      );
+    },
+  ],
+  [
     PendingAnnouncements,
     async (source) => {
       await PendingAnnouncements.collection
@@ -338,42 +353,6 @@ const ADDITIONAL_FK_UPDATES = new Map<{ name: string }, FKUpdateFn>([
       await BookmarkNotifications.collection
         .rawCollection()
         .deleteMany({ user: source });
-    },
-  ],
-  [
-    PuzzleNotifications,
-    async (source) => {
-      await PuzzleNotifications.collection
-        .rawCollection()
-        .deleteMany({ user: source });
-    },
-  ],
-  [
-    UserStatuses,
-    async (source) => {
-      // Presence describes the source account's sessions, which the merge
-      // has just ended. Carrying the rows over could show the target as
-      // online from a session that no longer exists, so they go.
-      await UserStatuses.collection
-        .rawCollection()
-        .deleteMany({ user: source });
-    },
-  ],
-  [
-    PuzzleInterests,
-    async (source, target, signal) => {
-      // createdBy is the voter here and part of a unique index, so it can't be
-      // bulk-updated like the other withCommon models.
-      await reassignUniqueFK(
-        PuzzleInterests.collection,
-        "createdBy",
-        source,
-        target,
-        signal,
-      );
-      await PuzzleInterests.collection
-        .rawCollection()
-        .updateMany({ updatedBy: source }, { $set: { updatedBy: target } });
     },
   ],
 ]);
@@ -691,87 +670,7 @@ defineJob(mergeUsers, {
       });
     }
 
-    // Dingword matching mode: set if not present on target.
-    if (source.dingwordsOpenMatch !== undefined) {
-      await MeteorUsers.updateAsync(
-        { _id: targetUser, dingwordsOpenMatch: { $exists: false } },
-        { $set: { dingwordsOpenMatch: source.dingwordsOpenMatch } },
-      );
-    }
-
-    // Board comment notifications: set if not present on target.
-    if (source.boardCommentNotifications !== undefined) {
-      await MeteorUsers.updateAsync(
-        { _id: targetUser, boardCommentNotifications: { $exists: false } },
-        {
-          $set: { boardCommentNotifications: source.boardCommentNotifications },
-        },
-      );
-    }
-
-    // Voice dingword settings: each set if not present on target.
-    for (const field of [
-      "voiceTranscription",
-      "voiceDingwords",
-      "voiceTranscriptionNudgeDismissed",
-    ] as const) {
-      if (source[field] !== undefined) {
-        await MeteorUsers.updateAsync(
-          { _id: targetUser, [field]: { $exists: false } },
-          { $set: { [field]: source[field] } },
-        );
-      }
-    }
-
-    // Dingword aliases: union per dingword.
-    if (source.dingwordAliases?.length) {
-      const target = await MeteorUsers.findOneAsync(targetUser, {
-        projection: { dingwordAliases: 1 },
-      });
-      // Keyed as dingwords match (case and spacing aside), keeping the
-      // target's spelling of each
-      const merged = new Map<
-        string,
-        { dingword: string; aliases: Set<string> }
-      >();
-      for (const { dingword, aliases } of [
-        ...(target?.dingwordAliases ?? []),
-        ...source.dingwordAliases,
-      ]) {
-        const key = normalizeDingwordText(dingword);
-        const entry = merged.get(key) ?? {
-          dingword,
-          aliases: new Set<string>(),
-        };
-        aliases.forEach((alias) => entry.aliases.add(alias));
-        merged.set(key, entry);
-      }
-      await MeteorUsers.updateAsync(targetUser, {
-        $set: {
-          dingwordAliases: [...merged.values()].map(
-            ({ dingword, aliases }) => ({
-              dingword,
-              aliases: [...aliases],
-            }),
-          ),
-        },
-      });
-    }
-
-    // Per-puzzle dingword mutes: union per hunt and puzzle.
-    for (const [huntId, puzzles] of Object.entries(
-      source.suppressedDingwords ?? {},
-    )) {
-      for (const [puzzleId, words] of Object.entries(puzzles)) {
-        if (words.length > 0) {
-          await MeteorUsers.updateAsync(targetUser, {
-            $addToSet: {
-              [`suppressedDingwords.${huntId}.${puzzleId}`]: { $each: words },
-            },
-          });
-        }
-      }
-    }
+    await mergeForkUserFields(source, targetUser);
 
     // huntTermsAcceptedAt: prefer earlier timestamps. $min sets the field to
     // the lesser of the current and specified values, and creates it if it

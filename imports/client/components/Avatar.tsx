@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 import { getAvatarCdnUrl } from "../../lib/discord";
 import type { DiscordAccountType } from "../../lib/models/DiscordAccount";
 import { getCustomAvatarUrl } from "../avatarUtils";
@@ -66,41 +66,6 @@ const AvatarInitial = styled.div`
   background-color: ${({ theme }) => theme.colors.avatarInitialBackground};
 `;
 
-// Based on Sasha Trubetskoy's List of 20 Simple, Distinct Colors
-// https://sashamaps.net/docs/resources/20-colors/
-const palette: [string, string][] = [
-  ["#e6194B", "#ffffff"],
-  ["#3cb44b", "#ffffff"],
-  ["#ffe119", "#000000"],
-  ["#4363d8", "#ffffff"],
-  ["#f58231", "#ffffff"],
-  ["#911eb4", "#ffffff"],
-  ["#42d4f4", "#000000"],
-  ["#f032e6", "#ffffff"],
-  ["#bfef45", "#000000"],
-  ["#fabed4", "#000000"],
-  ["#469990", "#ffffff"],
-  ["#dcbeff", "#000000"],
-  ["#9A6324", "#ffffff"],
-  ["#000000", "#ffffff"],
-  ["#800000", "#ffffff"],
-  ["#aaffc3", "#000000"],
-  ["#808000", "#ffffff"],
-  ["#ffd8b1", "#000000"],
-  ["#000075", "#ffffff"],
-  ["#a9a9a9", "#ffffff"],
-];
-
-// A user's consistent background and text colours, for their fallback avatar
-// and anywhere else they need a colour of their own (their whiteboard cursor).
-export function userColors(_id: string | undefined): [string, string] {
-  const idSum = Array.from(_id ?? "").reduce(
-    (t, c) => t + c.codePointAt(0)!,
-    0,
-  );
-  return palette[Math.abs(idSum) % palette.length]!;
-}
-
 const DefaultAvatarInner = ({
   _id,
   displayName,
@@ -108,10 +73,39 @@ const DefaultAvatarInner = ({
   _id?: string;
   displayName?: string;
 }) => {
+  // Based on Sasha Trubetskoy's List of 20 Simple, Distinct Colors
+  // https://sashamaps.net/docs/resources/20-colors/
+  const palette = [
+    ["#e6194B", "#ffffff"],
+    ["#3cb44b", "#ffffff"],
+    ["#ffe119", "#000000"],
+    ["#4363d8", "#ffffff"],
+    ["#f58231", "#ffffff"],
+    ["#911eb4", "#ffffff"],
+    ["#42d4f4", "#000000"],
+    ["#f032e6", "#ffffff"],
+    ["#bfef45", "#000000"],
+    ["#fabed4", "#000000"],
+    ["#469990", "#ffffff"],
+    ["#dcbeff", "#000000"],
+    ["#9A6324", "#ffffff"],
+    ["#000000", "#ffffff"],
+    ["#800000", "#ffffff"],
+    ["#aaffc3", "#000000"],
+    ["#808000", "#ffffff"],
+    ["#ffd8b1", "#000000"],
+    ["#000075", "#ffffff"],
+    ["#a9a9a9", "#ffffff"],
+  ];
   const initial = displayName
     ? displayName.trim().slice(0, 1).toUpperCase()
     : "?";
-  const [circleColor, initialColor] = userColors(_id);
+  const idSum = Array.from(_id ?? "").reduce(
+    (t, c) => t + c.codePointAt(0)!,
+    0,
+  );
+  const [circleColor, initialColor] =
+    palette[Math.abs(idSum) % palette.length]!;
   const style = { backgroundColor: circleColor, color: initialColor };
   return <AvatarInitial style={style}>{initial}</AvatarInitial>;
 };
@@ -120,7 +114,6 @@ const AvatarContainer = styled.div<{
   $size: number;
   $inline: boolean;
   $isSelf: boolean;
-  $rounded: boolean;
 }>`
   width: ${({ $size }) => $size}px;
   height: ${({ $size }) => $size}px;
@@ -132,12 +125,6 @@ const AvatarContainer = styled.div<{
     $isSelf ? `0 0 4px ${theme.colors.avatarSelfShadow}` : "none"};
   border: ${({ $isSelf, theme }) =>
     $isSelf ? `0.5px solid ${theme.colors.avatarSelfBorder}` : "none"};
-  ${({ $rounded }) =>
-    $rounded &&
-    css`
-      border-radius: 50%;
-      overflow: hidden;
-    `}
 `;
 
 const Avatar = React.memo(
@@ -150,7 +137,6 @@ const Avatar = React.memo(
     customAvatar,
     className,
     isSelf = false,
-    rounded = false,
   }: {
     size: number;
     inline?: boolean;
@@ -160,7 +146,6 @@ const Avatar = React.memo(
     customAvatar?: string;
     className?: string;
     isSelf?: boolean;
-    rounded?: boolean;
   }) => {
     const { urlPrefix } = useS3ImageBucketConfigured();
     const customAvatarUrl = getCustomAvatarUrl(urlPrefix, _id, customAvatar);
@@ -200,7 +185,6 @@ const Avatar = React.memo(
         $size={size}
         $inline={inline ?? false}
         $isSelf={isSelf}
-        $rounded={rounded}
       >
         {content}
       </AvatarContainer>

@@ -14,7 +14,6 @@ import APIKeys from "../../lib/models/APIKeys";
 import BlobMappings from "../../lib/models/BlobMappings";
 import BookmarkNotifications from "../../lib/models/BookmarkNotifications";
 import Bookmarks from "../../lib/models/Bookmarks";
-import CallActivities from "../../lib/models/CallActivities";
 import ChatMessageRevisions from "../../lib/models/ChatMessageRevisions";
 import ChatMessages from "../../lib/models/ChatMessages";
 import ChatNotifications from "../../lib/models/ChatNotifications";
@@ -46,20 +45,24 @@ import TransportRequests from "../../lib/models/mediasoup/TransportRequests";
 import TransportStates from "../../lib/models/mediasoup/TransportStates";
 import Transports from "../../lib/models/mediasoup/Transports";
 import PendingAnnouncements from "../../lib/models/PendingAnnouncements";
-import PuzzleInterests from "../../lib/models/PuzzleInterests";
-import PuzzleNotifications from "../../lib/models/PuzzleNotifications";
 import Puzzles from "../../lib/models/Puzzles";
 import Servers from "../../lib/models/Servers";
 import Settings from "../../lib/models/Settings";
 import Tags from "../../lib/models/Tags";
-import UserStatuses from "../../lib/models/UserStatuses";
 import type Model from "../../lib/typedModel/Model";
 import { AllModels } from "../../lib/typedModel/Model";
-import { purgeBoards } from "../board";
-import { purgeDocumentCache } from "../documentCache";
+import {
+  FORK_COLLECTIONS_PURGED_SEPARATELY,
+  FORK_PURGE_STEPS,
+  runForkPurgeStepsAfterSweep,
+  runForkPurgeStepsBeforeSweep,
+} from "../fork/purgeHunt";
 import { deleteDocument } from "../gdrive";
+import AttentionReducerCheckpoints from "../models/AttentionReducerCheckpoints";
+import AttentionStates from "../models/AttentionStates";
+import AttentionTransitions from "../models/AttentionTransitions";
 import Blobs from "../models/Blobs";
-import CachedDocuments from "../models/CachedDocuments";
+import CallActivities from "../models/CallActivities";
 import DriveActivityLatests from "../models/DriveActivityLatests";
 import HuntFolders from "../models/HuntFolders";
 import LatestDeploymentTimestamps from "../models/LatestDeploymentTimestamps";
@@ -75,8 +78,6 @@ const COLLECTIONS_TO_PURGE = [
   Puzzles,
   // Other than that, try to mostly maintain referential integrity
   ChatNotifications,
-  PuzzleNotifications,
-  PuzzleInterests,
   ChatMessageRevisions,
   ChatMessages,
   Peers,
@@ -87,28 +88,33 @@ const COLLECTIONS_TO_PURGE = [
   PendingAnnouncements,
   Announcements,
   DocumentActivities,
+  AttentionTransitions,
   Documents,
   Guesses,
   BookmarkNotifications,
   Bookmarks,
   Tags,
-  UserStatuses,
 ];
 
 // In the fullness of time, it would be nice if we only had to list models
 // that have a hunt foreignKey, but that involves a lot of walking zod schema
 // objects and we're likely to have to rewrite any such code
 const COLLECTIONS_EXPLICITLY_LEFT_UNTOUCHED = [
+  // The fork's, purged by its own steps (../fork/purgeHunt)
+  ...FORK_COLLECTIONS_PURGED_SEPARATELY,
+
   // References hunt and should be left alone
   InvitationCodes,
 
-  // References hunt, but the job's last step removes its rows itself, as each
-  // row's Drive file has to go first. A sweep here would drop rows that a
-  // refill added after that step and leave their files behind.
-  CachedDocuments,
+  // If a puzzle gets deleted out from under a tab, we don't care that the tab
+  // keeps reporting it until the user navigates away. If they're actively
+  // using the tab, they'll presumably see the error and navigate back to the
+  // hunt.
+  AttentionStates,
 
   // Doesn't reference hunt but it was easier to write this enforcement around
   APIKeys,
+  AttentionReducerCheckpoints,
   BlobMappings,
   Blobs,
   DiscordCache,
@@ -161,6 +167,17 @@ Meteor.startup(() => {
   }
 });
 
+// Keep any context events for the hunt, so we guarantee signals still belong to
+// a session, but erase the purged references so the sessions look like generic
+// site navigation.
+async function purgeAttentionTransitions(huntId: string): Promise<void> {
+  await AttentionTransitions.updateAsync(
+    { hunt: huntId },
+    { $unset: { hunt: "", puzzle: "" } },
+    { multi: true },
+  );
+}
+
 const DAYS_MSEC = 24 * 60 * 60 * 1000;
 
 defineJob(purgeHunt, {
@@ -175,7 +192,7 @@ defineJob(purgeHunt, {
       return;
     }
 
-    const itemsTotal = 5 + COLLECTIONS_TO_PURGE.length;
+    const itemsTotal = 3 + FORK_PURGE_STEPS + COLLECTIONS_TO_PURGE.length;
     let itemsCompleted = 0;
     await setResult({ itemsTotal, itemsCompleted });
 
@@ -219,11 +236,6 @@ defineJob(purgeHunt, {
         await setTimeout(500);
       }
     }
-    itemsCompleted += 1;
-    await setResult({ itemsTotal, itemsCompleted });
-
-    // Delete the hunt's boards from the board service
-    await purgeBoards(args.huntId);
     itemsCompleted += 1;
     await setResult({ itemsTotal, itemsCompleted });
 
@@ -276,16 +288,34 @@ defineJob(purgeHunt, {
     }
     itemsCompleted += 1;
 
+    const forkReport = async (
+      stepDone: boolean,
+      current?: { completed: number; total: number },
+    ) => {
+      if (stepDone) itemsCompleted += 1;
+      await setResult({
+        itemsTotal,
+        itemsCompleted,
+        currentItemTotal: current?.total,
+        currentItemCompleted: current?.completed,
+      });
+    };
+    await runForkPurgeStepsBeforeSweep(args.huntId, signal, forkReport);
+
     // Purge all collections
     for (const collection of COLLECTIONS_TO_PURGE) {
       signal.throwIfAborted();
       Logger.info("purgeHunt: removing from collection", {
         collection: collection.name,
       });
-      const castCollection = collection as unknown as Model<
-        z.ZodObject<{ hunt: z.ZodString }>
-      >;
-      await castCollection.removeAsync({ hunt: args.huntId });
+      if (collection === AttentionTransitions) {
+        await purgeAttentionTransitions(args.huntId);
+      } else {
+        const castCollection = collection as unknown as Model<
+          z.ZodObject<{ hunt: z.ZodString }>
+        >;
+        await castCollection.removeAsync({ hunt: args.huntId });
+      }
       itemsCompleted += 1;
       await setResult({
         itemsTotal,
@@ -293,28 +323,6 @@ defineJob(purgeHunt, {
       });
     }
 
-    // Delete the hunt's cached documents from the Google Drive.
-    // This goes last so that a refill can't slip in between the files being
-    // deleted and the rows being removed; the rows go here either way.
-    if (await Flags.activeAsync("disable.google")) {
-      Logger.info(
-        "Skipping cached document deletion because Google is disabled by feature flag",
-        { huntId: args.huntId },
-      );
-      await CachedDocuments.removeAsync({ hunt: args.huntId });
-    } else {
-      await purgeDocumentCache(args.huntId, {
-        signal,
-        onProgress: (currentItemCompleted, currentItemTotal) =>
-          setResult({
-            itemsTotal,
-            itemsCompleted,
-            currentItemTotal,
-            currentItemCompleted,
-          }),
-      });
-    }
-    itemsCompleted += 1;
-    await setResult({ itemsTotal, itemsCompleted });
+    await runForkPurgeStepsAfterSweep(args.huntId, signal, forkReport);
   },
 });

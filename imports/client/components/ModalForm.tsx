@@ -81,9 +81,7 @@ const ModalForm = (props: {
 
   const submitLabel = props.submitLabel ?? t("common.save", "Save");
   const submitStyle = props.submitStyle ?? "primary";
-  const submitting = props.submitting ?? false;
-  const submitDisabled = submitting || (props.submitDisabled ?? false);
-  const closeDisabled = props.closeDisabled ?? submitDisabled;
+  const submitUnavailable = (props.submitting ?? false) || props.submitDisabled;
 
   const modal = (
     <Modal show={isShown} onHide={hide} size={props.size}>
@@ -93,11 +91,19 @@ const ModalForm = (props: {
         </Modal.Header>
         <Modal.Body>{props.children}</Modal.Body>
         <Modal.Footer>
-          {submitting && <FontAwesomeIcon icon={faPuzzlePiece} spin />}
-          <Button variant="light" onClick={hide} disabled={closeDisabled}>
+          {props.submitting && <FontAwesomeIcon icon={faPuzzlePiece} spin />}
+          <Button
+            variant="light"
+            onClick={hide}
+            disabled={props.closeDisabled ?? submitUnavailable}
+          >
             {t("common.close", "Close")}
           </Button>
-          <Button variant={submitStyle} type="submit" disabled={submitDisabled}>
+          <Button
+            variant={submitStyle}
+            type="submit"
+            disabled={submitUnavailable}
+          >
             {submitLabel}
           </Button>
         </Modal.Footer>

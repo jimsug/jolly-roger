@@ -32,28 +32,26 @@ import Tooltip from "react-bootstrap/Tooltip";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import styled, { css } from "styled-components";
+import type { PuzzleNoteContentType } from "../../lib/fork/puzzleFields";
 import { indexedById } from "../../lib/listUtils";
-import type {
-  PuzzleNoteContentType,
-  PuzzleType,
-} from "../../lib/models/Puzzles";
+import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
 import type { TagType } from "../../lib/models/Tags";
 import Tags from "../../lib/models/Tags";
 import puzzlesForPuzzleList from "../../lib/publications/puzzlesForPuzzleList";
 import { computeSolvedness } from "../../lib/solvedness";
+import {
+  puzzlesMatchingSearchString,
+  puzzlesMatchingSolvedFilter,
+} from "../fork/search";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import {
   type NotesPageViewMode,
   useNotesPageShowSolved,
   useNotesPageViewMode,
-} from "../hooks/persisted-state";
+} from "../hooks/fork/persistedState";
 import useTagSynonyms from "../hooks/useTagSynonyms";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
-import {
-  puzzlesMatchingSearchString,
-  puzzlesMatchingSolvedFilter,
-} from "../search";
 import RelativeTime from "./RelativeTime";
 import ResponsiveToggleButtonGroup from "./styling/ResponsiveToggleButtonGroup";
 import TagList from "./TagList";
@@ -558,13 +556,9 @@ const NotesPage = () => {
   const shownPuzzles = useMemo(
     () =>
       puzzlesMatchingSolvedFilter(
-        puzzlesMatchingSearchString(
-          allPuzzles,
-          allTags,
-          searchString,
-          undefined,
-          tagSynonyms,
-        ),
+        puzzlesMatchingSearchString(allPuzzles, allTags, searchString, {
+          synonyms: tagSynonyms,
+        }),
         showSolved,
       ),
     [allPuzzles, allTags, searchString, showSolved, tagSynonyms],

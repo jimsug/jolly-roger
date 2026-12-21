@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GoogleDocumentProvider } from "../../lib/models/Documents";
+import { GoogleDocumentProvider } from "../../lib/fork/documentProviders";
 import { createdTimestamp, foreignKey } from "../../lib/typedModel/customTypes";
 import type { ModelType } from "../../lib/typedModel/Model";
 import Model from "../../lib/typedModel/Model";

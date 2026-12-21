@@ -10,17 +10,18 @@ import { darkTheme, lightTheme } from "../theme";
 import AddPuzzlePage from "./AddPuzzlePage";
 import AllProfileListPage from "./AllProfileListPage";
 import AnnouncementsPage from "./AnnouncementsPage";
-import {
-  AuthenticatedPage,
-  PublicPage,
-  UnauthenticatedPage,
-} from "./authentication";
-import CustomLinkEmbedPage from "./CustomLinkEmbedPage";
+import AttentionReporter from "./AttentionReporter";
+import { AuthenticatedPage, UnauthenticatedPage } from "./authentication";
 import EnrollForm from "./EnrollForm";
-import ExtensionPrivacyPolicy from "./ExtensionPrivacyPolicy";
 import FirehosePage from "./FirehosePage";
 import FirstUserForm from "./FirstUserForm";
 import ForgotPasswordForm from "./ForgotPasswordForm";
+import {
+  forkAuthenticatedRoutes,
+  forkHuntRoutes,
+  forkPublicRoutes,
+  forkUserRoutes,
+} from "./fork/routes";
 import GuessQueuePage from "./GuessQueuePage";
 import HuntApp from "./HuntApp";
 import HuntersApp from "./HuntersApp";
@@ -28,15 +29,11 @@ import HuntListApp from "./HuntListApp";
 import HuntListPage from "./HuntListPage";
 import HuntProfileListPage from "./HuntProfileListPage";
 import HuntTagManagerPage from "./HuntTagManagerPage";
-import InvitedUserListPage from "./InvitedUserListPage";
 import JoinHunt from "./JoinHunt";
 import Loading from "./Loading";
 import LoginForm from "./LoginForm";
-import MorePage from "./MorePage";
-import NotesPage from "./NotesPage";
 import PasswordResetForm from "./PasswordResetForm";
 import ProfilePage from "./ProfilePage";
-import ProfileRedirector from "./ProfileRedirector";
 import PuzzleListPage from "./PuzzleListPage";
 import PuzzlePage from "./PuzzlePage";
 import RootRedirector from "./RootRedirector";
@@ -44,14 +41,13 @@ import UserInvitePage from "./UserInvitePage";
 import UsersApp from "./UsersApp";
 import VerifyEmailPage from "./VerifyEmailPage";
 
-const BoardPage = React.lazy(() => import("./BoardPage"));
 const HuntEditPage = React.lazy(() => import("./HuntEditPage"));
 const SetupPage = React.lazy(() => import("./SetupPage"));
 const RTCDebugPage = React.lazy(() => import("./RTCDebugPage"));
-const PuzzleHistoryPage = React.lazy(() => import("./PuzzleHistoryPage"));
 
 /* Authenticated routes - if user not logged in, get redirected to /login */
 export const AuthenticatedRouteList: RouteObject[] = [
+  ...forkAuthenticatedRoutes,
   {
     path: "/hunts",
     element: <HuntListApp />,
@@ -61,6 +57,7 @@ export const AuthenticatedRouteList: RouteObject[] = [
         path: ":huntId",
         element: <HuntApp />,
         children: [
+          ...forkHuntRoutes,
           { path: "announcements", element: <AnnouncementsPage /> },
           { path: "firehose", element: <FirehosePage /> },
           { path: "guesses", element: <GuessQueuePage /> },
@@ -76,10 +73,6 @@ export const AuthenticatedRouteList: RouteObject[] = [
           { path: "puzzles/:puzzleId", element: <PuzzlePage /> },
           { path: "puzzles", element: <PuzzleListPage /> },
           { path: "tags", element: <HuntTagManagerPage /> },
-          { path: "notes", element: <NotesPage /> },
-          { path: "board", element: <BoardPage /> },
-          { path: "custom-link", element: <CustomLinkEmbedPage /> },
-          { path: "more", element: <MorePage /> },
           { path: "edit", element: <HuntEditPage /> },
           { path: "", element: <Navigate to="puzzles" replace /> },
         ],
@@ -88,13 +81,11 @@ export const AuthenticatedRouteList: RouteObject[] = [
       { path: "", element: <HuntListPage /> },
     ],
   },
-  { path: "/profile", element: <ProfileRedirector /> },
-  { path: "/history", element: <PuzzleHistoryPage /> },
   {
     path: "/users",
     element: <UsersApp />,
     children: [
-      { path: "invited", element: <InvitedUserListPage /> },
+      ...forkUserRoutes,
       { path: ":userId", element: <ProfilePage /> },
       { path: "", element: <AllProfileListPage /> },
     ],
@@ -120,22 +111,13 @@ export const UnauthenticatedRouteList: RouteObject[] = [
   });
 });
 
-/* Public routes - rendered the same whether or not the user is logged in */
-export const PublicRouteList: RouteObject[] = [
-  { path: "/extension-privacy-policy", element: <ExtensionPrivacyPolicy /> },
-].map((r) => {
-  return Object.assign(r, {
-    element: <PublicPage>{r.element}</PublicPage>,
-  });
-});
-
 export const RouteList: RouteObject[] = [
   /* Index redirect */
   {
     path: "/",
     element: <RootRedirector />,
   },
-  ...PublicRouteList,
+  ...forkPublicRoutes,
   ...AuthenticatedRouteList,
   ...UnauthenticatedRouteList,
   // JoinHunt handles both authenticated and unauthenticated users.
@@ -167,7 +149,9 @@ const Routes = React.memo(() => {
   return (
     <ThemeProvider theme={theme}>
       <BreadcrumbsProvider>
-        <Suspense fallback={<Loading />}>{routes}</Suspense>
+        <AttentionReporter>
+          <Suspense fallback={<Loading />}>{routes}</Suspense>
+        </AttentionReporter>
       </BreadcrumbsProvider>
     </ThemeProvider>
   );

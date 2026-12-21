@@ -1,11 +1,8 @@
 import { Google } from "meteor/google-oauth";
 import { Meteor } from "meteor/meteor";
 import { OAuth } from "meteor/oauth";
-import { Random } from "meteor/random";
 import { useTracker } from "meteor/react-meteor-data";
 import { ServiceConfiguration } from "meteor/service-configuration";
-import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type React from "react";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
@@ -17,46 +14,19 @@ import FormControl from "react-bootstrap/FormControl";
 import FormGroup from "react-bootstrap/FormGroup";
 import FormLabel from "react-bootstrap/FormLabel";
 import FormText from "react-bootstrap/FormText";
-import InputGroup from "react-bootstrap/InputGroup";
-import Modal from "react-bootstrap/Modal";
-import Table from "react-bootstrap/Table";
 import { useTranslation } from "react-i18next";
 import Creatable from "react-select/creatable";
 import styled, { useTheme } from "styled-components";
 import Flags from "../../Flags";
-import { DEFAULT_HUNT_TAGS } from "../../lib/defaultHuntTags";
 import isAdmin from "../../lib/isAdmin";
-import installVoiceModelJob from "../../lib/jobs/installVoiceModel";
 import DiscordCache from "../../lib/models/DiscordCache";
 import type { FlagNames } from "../../lib/models/FeatureFlags";
 import type { SavedDiscordObjectType } from "../../lib/models/Hunts";
-import Jobs from "../../lib/models/Jobs";
 import type { SettingType } from "../../lib/models/Settings";
 import Settings from "../../lib/models/Settings";
 import discordGuildsAll from "../../lib/publications/discordGuildsAll";
-import jobsAll from "../../lib/publications/jobsAll";
 import settingsAll from "../../lib/publications/settingsAll";
-import {
-  cleanTagSynonymRules,
-  TAG_SYNONYMS,
-  type TagSynonymRule,
-  tagSynonymRuleProblems,
-} from "../../lib/tagNames";
-import {
-  VOICE_MODEL_ID,
-  VOICE_MODEL_PREFIX,
-  VOICE_SPEAKER_DOWNLOAD_BYTES,
-  VOICE_TRANSCRIBER_DOWNLOAD_BYTES,
-} from "../../lib/voiceModel";
-import {
-  DEFAULT_VOICE_SAMPLE_PASSAGE,
-  MAX_VOICE_SAMPLE_PASSAGE_LENGTH,
-} from "../../lib/voiceSamplePassage";
-import type { BoardServiceCredentials } from "../../methods/configureBoardService";
-import configureBoardService from "../../methods/configureBoardService";
-import configureClearBoardService from "../../methods/configureClearBoardService";
 import configureClearGdriveCreds from "../../methods/configureClearGdriveCreds";
-import configureDefaultHuntTags from "../../methods/configureDefaultHuntTags";
 import configureDiscordBot from "../../methods/configureDiscordBot";
 import configureDiscordBotGuild from "../../methods/configureDiscordBotGuild";
 import configureDiscordOAuthClient from "../../methods/configureDiscordOAuthClient";
@@ -71,23 +41,16 @@ import configureListS3Buckets from "../../methods/configureListS3Buckets";
 import configureOrganizeGoogleDrive from "../../methods/configureOrganizeGoogleDrive";
 import configureS3ImageBucket from "../../methods/configureS3ImageBucket";
 import configureServerLanguage from "../../methods/configureServerLanguage";
-import configureTagSynonyms from "../../methods/configureTagSynonyms";
 import configureTeamName from "../../methods/configureTeamName";
-import configureVoiceSamplePassage from "../../methods/configureVoiceSamplePassage";
 import generateUploadToken from "../../methods/generateUploadToken";
-import installVoiceModel from "../../methods/installVoiceModel";
-import rotateBoardServiceCredentials from "../../methods/rotateBoardServiceCredentials";
 import setFeatureFlag from "../../methods/setFeatureFlag";
-import voiceModelLocation from "../../methods/voiceModelLocation";
 import type { DiscordGuildType } from "../discord";
 import { useBreadcrumb } from "../hooks/breadcrumb";
-import useTagSynonyms from "../hooks/useTagSynonyms";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import lookupUrl from "../lookupUrl";
 import ActionButtonRow from "./ActionButtonRow";
-import ApplyTagSynonymsModal from "./ApplyTagSynonymsModal";
-import CopyToClipboardButton from "./CopyToClipboardButton";
-import TagSynonymRuleRow from "./TagSynonymRuleRow";
+import ForkCircuitBreakers from "./fork/setup/ForkCircuitBreakers";
+import ForkSetupSections from "./fork/setup/ForkSetupSections";
 
 const PageContainer = styled.div`
   max-width: 800px;
@@ -859,6 +822,17 @@ const FeatureToggle = ({
   );
 };
 
+// For the fork's sections (fork/setup), which can't import them from here
+const setupUi = {
+  Section,
+  SectionHeader,
+  SectionHeaderLabel,
+  SectionHeaderButtons,
+  Subsection,
+  SubsectionHeader,
+  FeatureToggle,
+};
+
 const LanguageSection = () => {
   const { t } = useTranslation();
 
@@ -1360,261 +1334,6 @@ const S3ImageBucketForm = ({
   );
 };
 
-const BoardServiceForm = ({
-  initialConfig,
-  onCredentials,
-}: {
-  initialConfig?: SettingType & { name: "board.service" };
-  onCredentials: (credentials: BoardServiceCredentials) => void;
-}) => {
-  const { t } = useTranslation();
-  const [url, setUrl] = useState(initialConfig?.value.url ?? "");
-  const [secret, setSecret] = useState("");
-  const [submitState, setSubmitState] = useState(SubmitState.IDLE);
-  const [submitError, setSubmitError] = useState("");
-
-  const dismissAlert = useCallback(() => {
-    setSubmitState(SubmitState.IDLE);
-  }, []);
-
-  const onUrlChange: NonNullable<FormControlProps["onChange"]> = useCallback(
-    (e) => {
-      setUrl(e.currentTarget.value);
-    },
-    [],
-  );
-  const onSecretChange: NonNullable<FormControlProps["onChange"]> = useCallback(
-    (e) => {
-      setSecret(e.currentTarget.value);
-    },
-    [],
-  );
-
-  const onSubmit = useCallback(
-    (e: React.SubmitEvent<HTMLFormElement>) => {
-      e.preventDefault();
-      setSubmitState(SubmitState.SUBMITTING);
-      const trimmedSecret = secret.trim();
-      configureBoardService.call(
-        {
-          url: url.trim(),
-          // Blank keeps the stored one
-          secret: trimmedSecret !== "" ? trimmedSecret : undefined,
-        },
-        (err, credentials) => {
-          if (err) {
-            setSubmitError(err.message);
-            setSubmitState(SubmitState.ERROR);
-          } else {
-            setSecret("");
-            setSubmitState(SubmitState.SUCCESS);
-            // Only the save that made the account has credentials to show
-            if (credentials) onCredentials(credentials);
-          }
-        },
-      );
-    },
-    [url, secret, onCredentials],
-  );
-
-  const shouldDisableForm = submitState === SubmitState.SUBMITTING;
-  const idPrefix = useId();
-
-  return (
-    <form onSubmit={onSubmit}>
-      {submitState === SubmitState.SUBMITTING ? (
-        <Alert variant="info">{t("common.saving", "Saving")}...</Alert>
-      ) : null}
-      {submitState === SubmitState.SUCCESS ? (
-        <Alert variant="success" dismissible onClose={dismissAlert}>
-          {t("common.saveSuccess", "Saved changes.")}
-        </Alert>
-      ) : null}
-      {submitState === SubmitState.ERROR ? (
-        <Alert variant="danger" dismissible onClose={dismissAlert}>
-          {t("common.saveFailed", "Saving failed")}: {submitError}
-        </Alert>
-      ) : null}
-      <FormGroup className="mb-3" controlId={`${idPrefix}-board-url`}>
-        <FormLabel>{t("serverSetup.board.url", "Service URL")}</FormLabel>
-        <FormControl
-          type="text"
-          value={url}
-          disabled={shouldDisableForm}
-          onChange={onUrlChange}
-          placeholder="https://board.example.com"
-        />
-      </FormGroup>
-      <FormGroup className="mb-3" controlId={`${idPrefix}-board-secret`}>
-        <FormLabel>{t("serverSetup.board.secret", "Shared secret")}</FormLabel>
-        <FormControl
-          type="password"
-          autoComplete="off"
-          value={secret}
-          disabled={shouldDisableForm}
-          onChange={onSecretChange}
-          placeholder={initialConfig ? "<configured secret not revealed>" : ""}
-        />
-        <FormText>
-          {t(
-            "serverSetup.board.secretHelp",
-            "The service's JR_SHARED_SECRET. Leave blank to keep the one already saved.",
-          )}
-        </FormText>
-      </FormGroup>
-      <ActionButtonRow>
-        <Button variant="primary" type="submit" disabled={shouldDisableForm}>
-          {t("common.save", "Save")}
-        </Button>
-      </ActionButtonRow>
-    </form>
-  );
-};
-
-// The service account's login, shown the one time it's known: when the
-// account is made, and after each rotation. Copy it into the service's
-// environment; it can't be shown again.
-const BoardServiceCredentialsPanel = ({
-  credentials,
-  onDismiss,
-}: {
-  credentials: BoardServiceCredentials;
-  onDismiss: () => void;
-}) => {
-  const { t } = useTranslation();
-  const idPrefix = useId();
-  return (
-    <Alert variant="warning" dismissible onClose={onDismiss}>
-      <p>
-        {t(
-          "serverSetup.board.credentialsShownOnce",
-          "This is the service account's login, shown once. Put it in the service's JR_SERVICE_EMAIL and JR_SERVICE_PASSWORD; if it's lost, rotate the credentials for a new password.",
-        )}
-      </p>
-      <FormGroup className="mb-2" controlId={`${idPrefix}-board-email`}>
-        <FormLabel>{t("serverSetup.board.serviceEmail", "Address")}</FormLabel>
-        <InputGroup>
-          <CopyToClipboardButton
-            variant="outline-secondary"
-            aria-label={t("common.copyToClipboard", "Copy to clipboard")}
-            text={credentials.email}
-          >
-            <FontAwesomeIcon icon={faCopy} />
-          </CopyToClipboardButton>
-          <FormControl type="text" readOnly value={credentials.email} />
-        </InputGroup>
-      </FormGroup>
-      <FormGroup controlId={`${idPrefix}-board-password`}>
-        <FormLabel>
-          {t("serverSetup.board.servicePassword", "Password")}
-        </FormLabel>
-        <InputGroup>
-          <CopyToClipboardButton
-            variant="outline-secondary"
-            aria-label={t("common.copyToClipboard", "Copy to clipboard")}
-            text={credentials.password}
-          >
-            <FontAwesomeIcon icon={faCopy} />
-          </CopyToClipboardButton>
-          <FormControl type="text" readOnly value={credentials.password} />
-        </InputGroup>
-      </FormGroup>
-    </Alert>
-  );
-};
-
-const BoardServiceSection = () => {
-  const { t } = useTranslation();
-  const enabled = useTracker(() => !Flags.active("disable.board"), []);
-  const config = useTracker(
-    () => Settings.findOne({ name: "board.service" }),
-    [],
-  );
-  const [credentials, setCredentials] = useState<BoardServiceCredentials>();
-  const clearCredentials = useCallback(() => setCredentials(undefined), []);
-  const [rotateError, setRotateError] = useState<string>();
-  const clearRotateError = useCallback(() => setRotateError(undefined), []);
-
-  const onToggleEnabled = useCallback(() => {
-    setFeatureFlag.call({
-      name: "disable.board",
-      type: enabled ? "on" : "off",
-    });
-  }, [enabled]);
-
-  const disconnect = useCallback(() => {
-    setCredentials(undefined);
-    configureClearBoardService.call();
-  }, []);
-
-  const rotate = useCallback(() => {
-    setRotateError(undefined);
-    rotateBoardServiceCredentials.call((err, rotated) => {
-      if (err) {
-        setRotateError(err.message);
-      } else {
-        setCredentials(rotated);
-      }
-    });
-  }, []);
-
-  const configured = !!config;
-  const badgeVariant = configured ? "success" : "warning";
-
-  return (
-    <Section id="board">
-      <SectionHeader>
-        <SectionHeaderLabel>
-          {t("serverSetup.board.title", "Board service")}
-        </SectionHeaderLabel>
-        <Badge bg={badgeVariant}>
-          {configured ? "Configured" : "Unconfigured"}
-        </Badge>
-        <SectionHeaderButtons>
-          <FeatureToggle enabled={enabled} onToggleEnabled={onToggleEnabled} />
-        </SectionHeaderButtons>
-      </SectionHeader>
-      <p>
-        Jolly Roger can give each hunt a shared board, served by a separate
-        board service and embedded the way Google documents are. Jolly Roger
-        asks the service to create a board, signs short-lived tokens for the
-        people viewing it, and lets the service read every hunt&apos;s puzzles
-        and tags through an account of its own, which saving this section
-        creates and puts in every hunt as an ordinary member. Nothing is enabled
-        until this section is filled in.
-      </p>
-      {configured && (
-        <p>
-          Currently pointing at <strong>{config.value.url}</strong>.{" "}
-          <Button onClick={disconnect}>
-            {t("serverSetup.board.disconnect", "Disconnect")}
-          </Button>{" "}
-          <Button variant="outline-secondary" onClick={rotate}>
-            {t("serverSetup.board.rotate", "Rotate credentials")}
-          </Button>
-        </p>
-      )}
-      {rotateError && (
-        <Alert variant="danger" dismissible onClose={clearRotateError}>
-          {t("serverSetup.board.rotateFailed", "Rotating failed")}:{" "}
-          {rotateError}
-        </Alert>
-      )}
-      {credentials && (
-        <BoardServiceCredentialsPanel
-          credentials={credentials}
-          onDismiss={clearCredentials}
-        />
-      )}
-      <BoardServiceForm
-        key={config?._id ?? "none"}
-        initialConfig={config}
-        onCredentials={setCredentials}
-      />
-    </Section>
-  );
-};
-
 const AWSIntegrationSection = () => {
   const imageBucketSettings = useTracker(
     () => Settings.findOne({ name: "s3.image_bucket" }),
@@ -1657,194 +1376,6 @@ const AWSIntegrationSection = () => {
 
       <S3ImageBucketForm initialConfig={imageBucketSettings} />
     </Section>
-  );
-};
-
-const VoiceModelSection = () => {
-  useTypedSubscribe(jobsAll);
-  const { bucketConfigured, installedPrefix } = useTracker(() => {
-    const installed = Settings.findOne({ name: "voice.model" });
-    return {
-      bucketConfigured: !!Settings.findOne({ name: "s3.image_bucket" })?.value
-        .bucketName,
-      installedPrefix:
-        installed?.name === "voice.model" ? installed.value.prefix : undefined,
-    };
-  }, []);
-  const job = useTracker(
-    () =>
-      Jobs.findOne(
-        { type: installVoiceModelJob.name },
-        { sort: { createdAt: -1 } },
-      ),
-    [],
-  );
-  const installed = installedPrefix === VOICE_MODEL_PREFIX;
-  const installing = job?.status === "pending" || job?.status === "running";
-
-  const [requestError, setRequestError] = useState<string>();
-  const install = useCallback(() => {
-    setRequestError(undefined);
-    installVoiceModel.call((err) => {
-      if (err) setRequestError(err.message);
-    });
-  }, []);
-
-  // Whether this browser can load the files from the bucket, which needs a
-  // CORS rule there allowing GET from this site
-  const [check, setCheck] = useState<"checking" | "ok" | "failed">();
-  const checkFromBrowser = useCallback(() => {
-    setCheck("checking");
-    void (async () => {
-      try {
-        const location = await voiceModelLocation.callPromise();
-        const response = location
-          ? await fetch(`${location.baseUrl}/${VOICE_MODEL_ID}/config.json`)
-          : undefined;
-        setCheck(response?.ok ? "ok" : "failed");
-      } catch {
-        setCheck("failed");
-      }
-    })();
-  }, []);
-
-  let badge: [string, string];
-  if (installing) badge = ["info", "Installing"];
-  else if (installed) badge = ["success", "Installed"];
-  else badge = ["warning", "Not installed"];
-
-  const progress = job?.result as
-    | { filesCompleted?: number; filesTotal?: number }
-    | undefined;
-  const megabytes = Math.round(VOICE_TRANSCRIBER_DOWNLOAD_BYTES / 1e6);
-  const speakerMegabytes = Math.round(VOICE_SPEAKER_DOWNLOAD_BYTES / 1e6);
-
-  return (
-    <Section id="voice-model">
-      <SectionHeader>
-        <SectionHeaderLabel>Voice dingwords model</SectionHeaderLabel>
-        <Badge bg={badge[0]}>{badge[1]}</Badge>
-      </SectionHeader>
-      <p>
-        Voice dingwords transcribe a speaker&apos;s own voice in their own
-        browser, using a speech model that browsers load from the image bucket.
-        Installing copies the model and the code that runs it into the bucket
-        from Hugging Face and jsDelivr, checking each file against a pinned
-        hash. A browser downloads about {megabytes} MB the first time its device
-        is checked, and about {speakerMegabytes} MB more for a voice sample.
-        Hunts still need voice dingwords allowed before anyone can use them.
-      </p>
-      <p>
-        Browsers fetch these files from the bucket directly, so the bucket needs
-        a CORS rule allowing <code>GET</code> from this site&apos;s origin. Use
-        the check below once it&apos;s installed.
-      </p>
-      {requestError ? <Alert variant="danger">{requestError}</Alert> : null}
-      {job?.status === "failed" && !installing ? (
-        <Alert variant="danger">Installing failed: {job.error}</Alert>
-      ) : null}
-      {installing && progress?.filesTotal ? (
-        <Alert variant="info">
-          Copied {progress.filesCompleted ?? 0} of {progress.filesTotal} files
-        </Alert>
-      ) : null}
-      {check === "ok" ? (
-        <Alert variant="success">This browser can load the model.</Alert>
-      ) : null}
-      {check === "failed" ? (
-        <Alert variant="danger">
-          This browser couldn&apos;t load the model. If it&apos;s installed, the
-          bucket probably needs a CORS rule allowing <code>GET</code> from{" "}
-          <code>{window.location.origin}</code>.
-        </Alert>
-      ) : null}
-      <ActionButtonRow>
-        <Button
-          variant="primary"
-          onClick={install}
-          disabled={!bucketConfigured || installing || installed}
-        >
-          {installed ? "Installed" : "Install"}
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={checkFromBrowser}
-          disabled={!installed || check === "checking"}
-        >
-          Check from this browser
-        </Button>
-      </ActionButtonRow>
-      {bucketConfigured ? null : <p>Configure an image bucket above first.</p>}
-      <VoiceSamplePassageForm />
-    </Section>
-  );
-};
-
-// What people read aloud for a voice sample. Any natural passage works:
-// the speaker model listens to the voice, not the words.
-const VoiceSamplePassageForm = () => {
-  const saved = useTracker(() => {
-    const setting = Settings.findOne({ name: "voice.samplePassage" });
-    return setting?.name === "voice.samplePassage" ? setting.value.text : "";
-  }, []);
-  const [text, setText] = useState(saved);
-  const [state, setState] = useState<
-    "idle" | "saving" | "saved" | { error: string }
-  >("idle");
-  const onChange: NonNullable<FormControlProps["onChange"]> = useCallback(
-    (e) => setText(e.currentTarget.value),
-    [],
-  );
-  const onSubmit = useCallback(
-    (e: React.SubmitEvent<HTMLFormElement>) => {
-      e.preventDefault();
-      setState("saving");
-      configureVoiceSamplePassage.call({ text }, (err) => {
-        setState(err ? { error: err.message } : "saved");
-      });
-    },
-    [text],
-  );
-  const idPrefix = useId();
-
-  return (
-    <form onSubmit={onSubmit} className="mt-4">
-      {state === "saved" ? (
-        <Alert variant="success" dismissible onClose={() => setState("idle")}>
-          Saved.
-        </Alert>
-      ) : null}
-      {typeof state === "object" ? (
-        <Alert variant="danger" dismissible onClose={() => setState("idle")}>
-          Saving failed: {state.error}
-        </Alert>
-      ) : null}
-      <FormGroup className="mb-3" controlId={`${idPrefix}-sample-passage`}>
-        <FormLabel>Voice sample passage</FormLabel>
-        <FormControl
-          as="textarea"
-          rows={5}
-          placeholder={DEFAULT_VOICE_SAMPLE_PASSAGE}
-          value={text}
-          maxLength={MAX_VOICE_SAMPLE_PASSAGE_LENGTH}
-          disabled={state === "saving"}
-          onChange={onChange}
-        />
-        <FormText>
-          What people read aloud when they record a voice sample, so their
-          device only transcribes them. Any natural passage that takes about
-          half a minute to read works: the voiceprint comes from the voice, not
-          the words, so pick something your hunters can read comfortably. Leave
-          it blank for the built-in one, Aesop&apos;s &ldquo;The North Wind and
-          the Sun&rdquo;.
-        </FormText>
-      </FormGroup>
-      <ActionButtonRow>
-        <Button variant="primary" type="submit" disabled={state === "saving"}>
-          Save
-        </Button>
-      </ActionButtonRow>
-    </form>
   );
 };
 
@@ -2874,8 +2405,8 @@ const BrandingSection = () => {
           <li>{t("serverSetup.teamNameHelp1", "on the login page")}</li>
           <li>
             {t(
-              "serverSetup.teamNameHelpFolders",
-              "in the names of the Google Drive folders Jolly Roger creates for each hunt",
+              "serverSetup.teamNameHelp2",
+              "in the filenames of any Google Docs/Sheets created by Jolly Roger",
             )}
           </li>
           <li>
@@ -3017,7 +2548,6 @@ const CircuitBreakerControl = ({
 };
 
 const CircuitBreakerSection = () => {
-  const { t } = useTranslation();
   return (
     <Section id="circuit-breakers">
       <SectionHeader>Circuit breakers</SectionHeader>
@@ -3075,26 +2605,6 @@ const CircuitBreakerSection = () => {
           result, we will hide activity data about Google Drive file edits.
         </p>
       </CircuitBreakerControl>
-      <CircuitBreakerControl
-        title={t(
-          "serverSetup.circuitBreakers.documentCache.title",
-          "Drive document cache",
-        )}
-        flagName="disable.gdrive_document_cache"
-      >
-        <p>
-          {t(
-            "serverSetup.circuitBreakers.documentCache.description",
-            "Each hunt keeps a stock of cached Google documents, created ahead of time, so that adding a puzzle can claim one instead of waiting on Drive. Keeping the stock topped up means creating files in the background, a few seconds apart, when puzzles are added or solved and periodically for hunts with recent puzzle activity.",
-          )}
-        </p>
-        <p>
-          {t(
-            "serverSetup.circuitBreakers.documentCache.disabled",
-            "Disabling this feature stops Jolly Roger topping up the cache, and new puzzles get a document created on the spot, as they would with an empty cache. Documents already in the cache stay there and are used again once the feature is enabled, and the cache can still be purged from the hunt list.",
-          )}
-        </p>
-      </CircuitBreakerControl>
       <CircuitBreakerControl title="WebRTC calls" flagName="disable.webrtc">
         <p>
           Jolly Roger has support for making WebRTC audio calls built into each
@@ -3144,484 +2654,42 @@ const CircuitBreakerSection = () => {
           notifications will be generated or displayed.
         </p>
       </CircuitBreakerControl>
+      <ForkCircuitBreakers Control={CircuitBreakerControl} />
       <CircuitBreakerControl
-        title="Voice dingwords"
-        flagName="disable.voice_dingwords"
+        title="Attention reporting"
+        flagName="disable.attention_reporting"
       >
         <p>
-          In hunts that allow it, members who opt in can have their own speech
-          in puzzle calls transcribed on their own device, so that teammates who
-          opt in are notified when one of their dingwords is said. The
-          transcription costs the server nothing, but each match it reports does
-          the same matching work as a chat message.
+          Every open Jolly Roger tab reports which hunt and puzzle it&apos;s on,
+          and whether it&apos;s visible and focused. Each report is a method
+          call and a write to a log that we keep for later analysis, and tabs
+          report every time the user switches between tabs or windows.
         </p>
         <p>
-          Disabling this feature stops every browser from transcribing, and no
-          new voice dingword notifications will be generated. Ordinary dingwords
-          are unaffected.
+          Disabling this feature stops that attention reporting (and cleans up
+          any open records by explicitly treating them as closed). When
+          it&apos;s re-enabled, open tabs report their current state again, but
+          anything that happened while it was disabled is lost.
         </p>
       </CircuitBreakerControl>
       <CircuitBreakerControl
-        title={t(
-          "serverSetup.circuitBreakers.newPuzzleNotifications.title",
-          "New puzzle notifications",
-        )}
-        flagName="disable.new_puzzle_notifications"
+        title="Live attention presence"
+        flagName="disable.attention_reducer"
       >
         <p>
-          {t(
-            "serverSetup.circuitBreakers.newPuzzleNotifications.description",
-            "When a puzzle is added, or a locked one is unlocked, every member of the hunt gets a notification about it that dismisses itself after a few seconds. That's a notification written for every member each time, which adds up when a large hunt adds a lot of puzzles at once.",
-          )}
+          Jolly Roger records which tabs a user has open and what they&apos;re
+          focused on as a raw event stream, and a background reducer folds that
+          log into the live per-tab presence used for real-time displays. The
+          reducer runs on a single elected server; if it misbehaves it can be
+          paused here.
         </p>
         <p>
-          {t(
-            "serverSetup.circuitBreakers.newPuzzleNotifications.disabled",
-            "Disabling this feature means puzzles added or unlocked while it's off don't send these notifications. The puzzles still show up on the puzzle list as usual, and dingword and mention notifications carry on.",
-          )}
+          Disabling this feature pauses the reducer, so live attention presence
+          stops updating and remains stale until it is re-enabled. Raw activity
+          is still recorded, and re-enabling replays everything captured while
+          it was off, so no history is lost.
         </p>
       </CircuitBreakerControl>
-      <CircuitBreakerControl
-        title={t(
-          "serverSetup.circuitBreakers.puzzleNotes.title",
-          "Puzzle notes from spreadsheets",
-        )}
-        flagName="disable.puzzle_notes"
-      >
-        <p>
-          {t(
-            "serverSetup.circuitBreakers.puzzleNotes.description",
-            "A script attached to a puzzle's spreadsheet can send the notes kept in the sheet to Jolly Roger, which shows them on the hunt's Notes page and in the puzzle list. The endpoint it posts to takes no API key: anyone who knows a hunt's id and a spreadsheet's id can replace that puzzle's notes.",
-          )}
-        </p>
-        <p>
-          {t(
-            "serverSetup.circuitBreakers.puzzleNotes.disabled",
-            "Disabling this feature makes Jolly Roger refuse incoming notes and hides the Notes link. Notes already received stay on their puzzles.",
-          )}
-        </p>
-      </CircuitBreakerControl>
-    </Section>
-  );
-};
-
-const HuntDefaultsSection = () => {
-  const { t } = useTranslation();
-
-  const initialDefaultTags = useTracker(() => {
-    const setting = Settings.findOne({ name: "server.settings" });
-    return setting?.value.defaultHuntTags ?? "";
-  }, []);
-  const [defaultTags, setDefaultTags] = useState(initialDefaultTags);
-  const [submitState, setSubmitState] = useState(SubmitState.IDLE);
-  const [submitError, setSubmitError] = useState("");
-  const dismissAlert = useCallback(() => {
-    setSubmitState(SubmitState.IDLE);
-  }, []);
-
-  const onDefaultTagsChange: NonNullable<FormControlProps["onChange"]> =
-    useCallback((e) => {
-      setDefaultTags(e.currentTarget.value);
-    }, []);
-
-  const shouldDisableForm = submitState === SubmitState.SUBMITTING;
-
-  const onSubmit = useCallback(
-    (e: React.SubmitEvent<HTMLFormElement>) => {
-      e.preventDefault();
-
-      setSubmitState(SubmitState.SUBMITTING);
-      configureDefaultHuntTags.call(
-        { defaultHuntTags: defaultTags !== "" ? defaultTags : undefined },
-        (err) => {
-          if (err) {
-            setSubmitError(err.message);
-            setSubmitState(SubmitState.ERROR);
-          } else {
-            setSubmitState(SubmitState.SUCCESS);
-          }
-        },
-      );
-    },
-    [defaultTags],
-  );
-
-  const idPrefix = useId();
-
-  return (
-    <Section id="hunt-defaults">
-      <SectionHeader>
-        <SectionHeaderLabel>
-          {t("serverSetup.huntDefaults.title", "Hunt defaults")}
-        </SectionHeaderLabel>
-      </SectionHeader>
-      {submitState === SubmitState.SUCCESS ? (
-        <Alert variant="success" dismissible onClose={dismissAlert}>
-          {t("common.saveSuccess", "Saved changes.")}
-        </Alert>
-      ) : null}
-      {submitState === SubmitState.ERROR ? (
-        <Alert variant="danger" dismissible onClose={dismissAlert}>
-          {`${t("common.saveFailed", "Saving failed")}: ${submitError}`}
-        </Alert>
-      ) : null}
-      <form onSubmit={onSubmit}>
-        <FormGroup className="mb-3" controlId={`${idPrefix}-default-tags`}>
-          <FormLabel>
-            {t("serverSetup.huntDefaults.tags", "Default tags for new hunts")}
-          </FormLabel>
-          <FormControl
-            type="text"
-            placeholder={DEFAULT_HUNT_TAGS.join(", ")}
-            value={defaultTags}
-            disabled={shouldDisableForm}
-            onChange={onDefaultTagsChange}
-          />
-          <FormText>
-            {t(
-              "serverSetup.huntDefaults.tagsHelp",
-              "Comma-separated. These pre-fill the initial tags when creating a hunt. Leave blank to use the built-in list.",
-            )}
-          </FormText>
-        </FormGroup>
-        <ActionButtonRow>
-          <Button variant="primary" type="submit" disabled={shouldDisableForm}>
-            {t("common.save", "Save")}
-          </Button>
-        </ActionButtonRow>
-      </form>
-    </Section>
-  );
-};
-
-// Rows carry a key of their own so removing one doesn't shift the others'
-// inputs.
-type TagSynonymRow = TagSynonymRule & { key: string };
-
-const tagSynonymRows = (rules: readonly TagSynonymRule[]): TagSynonymRow[] =>
-  rules.map((rule) => ({ ...rule, key: Random.id() }));
-
-const TagSynonymsSection = () => {
-  const { t } = useTranslation();
-
-  const savedRules = useTagSynonyms();
-  const hasSavedTable = useTracker(
-    () => !!Settings.findOne({ name: "tag.synonyms" }),
-    [],
-  );
-  const [rows, setRows] = useState(() => tagSynonymRows(savedRules));
-  const [submitState, setSubmitState] = useState(SubmitState.IDLE);
-  const [submitError, setSubmitError] = useState("");
-  const [applyOpen, setApplyOpen] = useState(false);
-  const [applyStarted, setApplyStarted] = useState(false);
-  const dismissAlert = useCallback(() => {
-    setSubmitState(SubmitState.IDLE);
-  }, []);
-  const dismissApplyStarted = useCallback(() => {
-    setApplyStarted(false);
-  }, []);
-
-  const rules = useMemo(
-    () =>
-      cleanTagSynonymRules(
-        rows.map(({ kind, match, to }) => ({ kind, match, to })),
-      ),
-    [rows],
-  );
-  const problems = useMemo(() => tagSynonymRuleProblems(rules), [rules]);
-  // Applying uses the saved rules, so it waits until what's shown is saved.
-  const unsaved =
-    rules.length !== savedRules.length ||
-    rules.some((rule, i) => {
-      const saved = savedRules[i];
-      return (
-        rule.kind !== saved?.kind ||
-        rule.match !== saved.match ||
-        rule.to !== saved.to
-      );
-    });
-
-  const onRuleChange = useCallback((index: number, rule: TagSynonymRule) => {
-    setRows((current) =>
-      current.map((row, i) => (i === index ? { ...rule, key: row.key } : row)),
-    );
-  }, []);
-  const onRuleRemove = useCallback((index: number) => {
-    setRows((current) => current.filter((_row, i) => i !== index));
-  }, []);
-  const addRule = useCallback(() => {
-    setRows((current) => [
-      ...current,
-      ...tagSynonymRows([{ kind: "prefix", match: "", to: "" }]),
-    ]);
-  }, []);
-
-  const shouldDisableForm = submitState === SubmitState.SUBMITTING;
-
-  const onSubmit = useCallback(
-    (e: React.SubmitEvent<HTMLFormElement>) => {
-      e.preventDefault();
-
-      setSubmitState(SubmitState.SUBMITTING);
-      configureTagSynonyms.call({ rules }, (err) => {
-        if (err) {
-          setSubmitError(err.message);
-          setSubmitState(SubmitState.ERROR);
-        } else {
-          setSubmitState(SubmitState.SUCCESS);
-        }
-      });
-    },
-    [rules],
-  );
-
-  // Dropping the saved table can't be undone, so it asks first. The question
-  // stays up until the server answers, so a refusal has somewhere to show.
-  const [confirmingReset, setConfirmingReset] = useState(false);
-  const [resetError, setResetError] = useState<string>();
-  const resetting = confirmingReset && shouldDisableForm;
-  const askReset = useCallback(() => {
-    setResetError(undefined);
-    setConfirmingReset(true);
-  }, []);
-  const cancelReset = useCallback(() => {
-    if (!resetting) setConfirmingReset(false);
-  }, [resetting]);
-
-  // Drops the saved table, as a blank list of default tags does, so the
-  // built-in rules apply again.
-  const resetToBuiltIn = useCallback(() => {
-    setResetError(undefined);
-    setSubmitState(SubmitState.SUBMITTING);
-    configureTagSynonyms.call({ rules: [], reset: true }, (err) => {
-      if (err) {
-        setResetError(err.reason ?? err.message);
-        setSubmitState(SubmitState.IDLE);
-      } else {
-        setRows(tagSynonymRows(TAG_SYNONYMS));
-        setSubmitState(SubmitState.SUCCESS);
-        setConfirmingReset(false);
-      }
-    });
-  }, []);
-
-  const openApply = useCallback(() => {
-    setApplyStarted(false);
-    setApplyOpen(true);
-  }, []);
-  const hideApply = useCallback(() => {
-    setApplyOpen(false);
-  }, []);
-  const onApplyStarted = useCallback(() => {
-    setApplyOpen(false);
-    setApplyStarted(true);
-  }, []);
-
-  return (
-    <Section id="tag-synonyms">
-      <SectionHeader>
-        <SectionHeaderLabel>
-          {t("serverSetup.tagSynonyms.title", "Tag synonyms")}
-        </SectionHeaderLabel>
-      </SectionHeader>
-      <p>
-        {t(
-          "serverSetup.tagSynonyms.description",
-          "A synonym is another way of writing a tag. A tag added under a synonym is filed under its canonical name, so loc:atrium and where:atrium end up as one tag, and the puzzle list reads tags that already exist through the same rules.",
-        )}
-      </p>
-      <p>
-        {t(
-          "serverSetup.tagSynonyms.rulesHelp",
-          "A prefix rule rewrites the start of a name and a whole-tag rule the entire name; both match case exactly. Synonyms apply to every hunt on this server. A tag's aliases are different: they're the old names of one tag in one hunt, kept when it's renamed or merged.",
-        )}
-      </p>
-      <p>
-        {t(
-          "serverSetup.tagSynonyms.limitsHelp",
-          "Rules can't rewrite into or out of group:, meta-for: or is:, since the puzzle list and whiteboard read those as written; the built-in stuck rule is the exception. Saving an empty table turns synonyms off. “Use the built-in rules” goes back to the table Jolly Roger comes with.",
-        )}
-      </p>
-      {submitState === SubmitState.SUCCESS ? (
-        <Alert variant="success" dismissible onClose={dismissAlert}>
-          {t("common.saveSuccess", "Saved changes.")}
-        </Alert>
-      ) : null}
-      {submitState === SubmitState.ERROR ? (
-        <Alert variant="danger" dismissible onClose={dismissAlert}>
-          {`${t("common.saveFailed", "Saving failed")}: ${submitError}`}
-        </Alert>
-      ) : null}
-      <form onSubmit={onSubmit}>
-        <Table size="sm" className="mb-2">
-          <thead>
-            <tr>
-              <th>{t("serverSetup.tagSynonyms.kind", "Kind")}</th>
-              <th>{t("serverSetup.tagSynonyms.match", "Synonym")}</th>
-              <th>{t("serverSetup.tagSynonyms.to", "Canonical name")}</th>
-              <th aria-hidden />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, index) => (
-              <TagSynonymRuleRow
-                key={row.key}
-                index={index}
-                rule={row}
-                problem={problems.get(index)}
-                disabled={shouldDisableForm}
-                onChange={onRuleChange}
-                onRemove={onRuleRemove}
-              />
-            ))}
-          </tbody>
-        </Table>
-        {rows.length === 0 && (
-          <FormText as="p">
-            {t(
-              "serverSetup.tagSynonyms.empty",
-              "No rules. Saving an empty table turns synonyms off, so tags are only matched by name and alias.",
-            )}
-          </FormText>
-        )}
-        <ActionButtonRow>
-          <Button
-            variant="outline-secondary"
-            onClick={addRule}
-            disabled={shouldDisableForm}
-          >
-            {t("serverSetup.tagSynonyms.add", "Add rule")}
-          </Button>
-          <Button
-            variant="outline-secondary"
-            onClick={askReset}
-            disabled={shouldDisableForm || !hasSavedTable}
-          >
-            {t("serverSetup.tagSynonyms.useBuiltIn", "Use the built-in rules")}
-          </Button>
-          <Button
-            variant="primary"
-            type="submit"
-            disabled={shouldDisableForm || problems.size > 0}
-          >
-            {t("common.save", "Save")}
-          </Button>
-        </ActionButtonRow>
-        {!hasSavedTable && (
-          <FormText as="p">
-            {t(
-              "serverSetup.tagSynonyms.usingBuiltIn",
-              "This server is using the built-in rules.",
-            )}
-          </FormText>
-        )}
-      </form>
-      <Modal
-        show={confirmingReset}
-        onHide={cancelReset}
-        backdrop={resetting ? "static" : true}
-        keyboard={!resetting}
-      >
-        <Modal.Header closeButton={!resetting}>
-          <Modal.Title>
-            {t(
-              "serverSetup.tagSynonyms.resetConfirm.title",
-              "Use the built-in rules?",
-            )}
-          </Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p className={resetError ? undefined : "mb-0"}>
-            {t(
-              "serverSetup.tagSynonyms.resetConfirm.body",
-              "This removes the saved table and its {{count}} rules, and goes back to the rules Jolly Roger comes with. It can't be undone.",
-              { count: savedRules.length },
-            )}
-          </p>
-          {resetError && (
-            <Alert variant="danger" className="mb-0">
-              {t(
-                "serverSetup.tagSynonyms.resetConfirm.failed",
-                "Couldn't remove the saved table: {{reason}}",
-                {
-                  reason: resetError,
-                  // React escapes text, so i18next's escaping would only show
-                  // entities.
-                  interpolation: { escapeValue: false },
-                },
-              )}
-            </Alert>
-          )}
-        </Modal.Body>
-        <Modal.Footer>
-          <Button
-            variant="secondary"
-            onClick={cancelReset}
-            disabled={resetting}
-          >
-            {t("common.cancel", "Cancel")}
-          </Button>
-          <Button
-            variant="danger"
-            onClick={resetToBuiltIn}
-            disabled={resetting}
-            aria-busy={resetting}
-          >
-            {t(
-              "serverSetup.tagSynonyms.resetConfirm.confirm",
-              "Remove the saved table",
-            )}
-          </Button>
-        </Modal.Footer>
-      </Modal>
-      <Subsection>
-        <SubsectionHeader>
-          {t(
-            "serverSetup.tagSynonyms.applyTitle",
-            "Apply synonyms to existing tags",
-          )}
-        </SubsectionHeader>
-        <p>
-          {t(
-            "serverSetup.tagSynonyms.applyHelp",
-            "Tags made before a rule existed keep their names. This renames them, in every hunt, to their canonical names using the saved rules, merging a tag into one that already has its canonical name and keeping each old name as an alias. You'll see how many tags would change before anything happens.",
-          )}
-        </p>
-        {applyStarted && (
-          <Alert variant="success" dismissible onClose={dismissApplyStarted}>
-            {t(
-              "serverSetup.tagSynonyms.applyStarted",
-              "Applying synonyms in the background. The server log records each hunt and a summary when it's done.",
-            )}
-          </Alert>
-        )}
-        {unsaved && (
-          <FormText as="p">
-            {t(
-              "serverSetup.tagSynonyms.applyUnsaved",
-              "Save your changes before applying them.",
-            )}
-          </FormText>
-        )}
-        <ActionButtonRow>
-          <Button
-            variant="outline-danger"
-            onClick={openApply}
-            disabled={unsaved}
-          >
-            {t(
-              "serverSetup.tagSynonyms.apply",
-              "Apply synonyms to existing tags…",
-            )}
-          </Button>
-        </ActionButtonRow>
-        {applyOpen && (
-          <ApplyTagSynonymsModal
-            onHide={hideApply}
-            onStarted={onApplyStarted}
-          />
-        )}
-      </Subsection>
     </Section>
   );
 };
@@ -3658,15 +2726,14 @@ const SetupPage = () => {
   return (
     <PageContainer>
       <GoogleIntegrationSection />
-      <BoardServiceSection />
+      <ForkSetupSections after="google" ui={setupUi} />
       <AWSIntegrationSection />
-      <VoiceModelSection />
+      <ForkSetupSections after="aws" ui={setupUi} />
       <EmailConfigSection />
       <DiscordIntegrationSection />
       <BrandingSection />
       <LanguageSection />
-      <HuntDefaultsSection />
-      <TagSynonymsSection />
+      <ForkSetupSections after="language" ui={setupUi} />
       <CircuitBreakerSection />
     </PageContainer>
   );

@@ -4,16 +4,20 @@ files:
   - imports/client/components/CallSection.tsx
   - imports/client/components/ChatPeople.tsx
   - imports/client/components/PersonActions.tsx
+  - imports/client/components/fork/call/PeerExtras.tsx
   - imports/client/components/PuzzleDocuments.tsx
   - imports/client/components/PuzzlePage.tsx
+  - imports/client/components/fork/puzzlePage/ForkMetadataLinks.tsx
+  - imports/client/components/fork/puzzlePage/ForkPuzzlePageContext.tsx
+  - imports/client/components/fork/puzzlePage/usePuzzleBoardSides.ts
   - imports/client/components/puzzleSides.ts
-  - imports/client/hooks/persisted-state.ts
+  - imports/client/hooks/fork/persistedState.ts
   - imports/server/methods/deleteBoard.ts
   - imports/server/methods/destroyPuzzle.ts
   - imports/server/methods/ensureBoard.ts
   - imports/server/methods/undestroyPuzzle.ts
   - imports/server/subscribers.ts
-updated: 2026-12-20T12:00:00Z
+updated: 2026-12-21T07:36:00Z
 ---
 
 # Puzzle boards

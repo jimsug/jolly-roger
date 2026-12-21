@@ -1,91 +1,50 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
-import isReaction from "../../lib/isReaction";
-import ChatMessages from "../../lib/models/ChatMessages";
+import { checkChatMessageContent } from "../../lib/models/ChatMessages";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
+import { userIsInHunt } from "../../lib/permission_stubs";
 import sendChatMessage from "../../methods/sendChatMessage";
-import {
-  assertStoredChatImages,
-  parseChatMessageContent,
-} from "../chatMessageContent";
-import { assertMayReplyInThread } from "../commentThreads";
-import sendChatMessageInternal from "../sendChatMessageInternal";
+import prepareChatMessage from "../fork/chat/prepareChatMessage";
+import sendChatMessageWithThreads from "../fork/chat/sendChatMessageWithThreads";
 import defineMethod from "./defineMethod";
-
-// "/pin <message>" pins the message as it is sent; a bare "/pin" or "/unpin"
-// clears every pin on the puzzle instead of sending anything.
-const PIN_PREFIX = /^\s*\/pin\s+/i;
-const CLEAR_PINS_COMMAND = /^\s*\/(?:un)?pin\s*$/i;
 
 defineMethod(sendChatMessage, {
   async run({ puzzleId, content, parentId }) {
     check(this.userId, String);
+    const contentObj = JSON.parse(content);
+    checkChatMessageContent(contentObj);
 
-    const user = await MeteorUsers.findOneAsync(this.userId, {
-      projection: { hunts: 1 },
-    });
     const puzzle = await Puzzles.findOneAsync(puzzleId, {
       projection: { hunt: 1 },
     });
     if (!puzzle) {
       throw new Meteor.Error(404, "Unknown puzzle");
     }
-    if (!user?.hunts?.includes(puzzle.hunt)) {
+
+    const user = await MeteorUsers.findOneAsync(this.userId);
+    if (!user || !userIsInHunt(user, puzzle.hunt)) {
       throw new Meteor.Error(
         403,
         `You are not a member of the hunt ${puzzle.hunt} and thus cannot send chat messages in that hunt`,
       );
     }
 
-    const contentObj = parseChatMessageContent(content);
-    await assertStoredChatImages(contentObj, puzzle.hunt);
-
-    // A new board comment starts on the board (see boardComments.ts); here
-    // only replies join a thread
-    if (parentId !== undefined) {
-      await assertMayReplyInThread(this.userId, puzzleId, parentId);
+    const fork = await prepareChatMessage({
+      userId: this.userId,
+      puzzle,
+      content: contentObj,
+      parentId,
+    });
+    if (!fork) {
+      return;
     }
 
-    let pinTs: Date | undefined;
-    const firstChild = contentObj.children[0];
-    if (firstChild && "text" in firstChild) {
-      if (
-        contentObj.children.length === 1 &&
-        CLEAR_PINS_COMMAND.test(firstChild.text)
-      ) {
-        // deleted is in the selector so the { deleted, puzzle } index serves
-        // the update rather than a collection scan
-        await ChatMessages.updateAsync(
-          { deleted: false, puzzle: puzzle._id, pinTs: { $exists: true } },
-          { $unset: { pinTs: "" } },
-          { multi: true },
-        );
-        return;
-      }
-
-      const pinMatch = PIN_PREFIX.exec(firstChild.text);
-      if (pinMatch) {
-        pinTs = new Date();
-        firstChild.text = firstChild.text.slice(pinMatch[0].length);
-        if (firstChild.text === "") {
-          contentObj.children.shift();
-        }
-      }
-    }
-
-    // A reaction is shown on its parent, never in the history or the pinned
-    // pane, so there is nothing for a pin on it to show
-    if (pinTs && parentId && isReaction({ content: contentObj, parentId })) {
-      pinTs = undefined;
-    }
-
-    await sendChatMessageInternal({
+    await sendChatMessageWithThreads({
       puzzleId,
       content: contentObj,
       sender: this.userId,
-      pinTs,
-      parentId,
+      ...fork,
     });
   },
 });

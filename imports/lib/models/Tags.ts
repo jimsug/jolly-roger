@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { forkTagFields } from "../fork/tagFields";
 import { foreignKey, nonEmptyString } from "../typedModel/customTypes";
 import type { ModelType } from "../typedModel/Model";
 import SoftDeletedModel from "../typedModel/SoftDeletedModel";
@@ -6,11 +7,9 @@ import withCommon from "../typedModel/withCommon";
 
 const Tag = withCommon(
   z.object({
+    ...forkTagFields,
     name: nonEmptyString,
     hunt: foreignKey,
-    // Former names of this tag, kept when a tag is renamed or merged with the
-    // alias option. getOrCreateTagByName resolves them to this tag.
-    aliases: nonEmptyString.array().optional(),
   }),
 );
 

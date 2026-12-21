@@ -57,7 +57,7 @@ if (Meteor.isClient) {
       });
       const pinned = await pinnedOnPuzzle();
       assert.isDefined(pinned, "/pin pins the message");
-      const child = pinned.content.children[0]!;
+      const child = pinned.content!.children[0]!;
       assert.isTrue(
         nodeIsText(child) && child.text === "Hold this thought",
         "The /pin prefix is stripped",

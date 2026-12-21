@@ -1,9 +1,9 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import { parseInitialTags } from "../../lib/defaultHuntTags";
+import { userMayConfigureDefaultHuntTags } from "../../lib/fork/permissions";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Settings from "../../lib/models/Settings";
-import { userMayConfigureDefaultHuntTags } from "../../lib/permission_stubs";
 import configureDefaultHuntTags from "../../methods/configureDefaultHuntTags";
 import defineMethod from "./defineMethod";
 

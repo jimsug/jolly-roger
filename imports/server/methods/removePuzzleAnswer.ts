@@ -6,14 +6,12 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import { userIsInHunt } from "../../lib/permission_stubs";
 import removePuzzleAnswer from "../../methods/removePuzzleAnswer";
-import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import transitionGuess from "../transitionGuess";
 import defineMethod from "./defineMethod";
 
 defineMethod(removePuzzleAnswer, {
   async run({ puzzleId, guessId }) {
     check(this.userId, String);
-    await assertNotWhiteboardPuzzle(puzzleId);
     const user = await MeteorUsers.findOneAsync(this.userId);
     if (!user) {
       throw new Meteor.Error(500, "Logged-in user not found");

@@ -3,17 +3,17 @@ import { Meteor } from "meteor/meteor";
 import type { Mongo } from "meteor/mongo";
 import i18n from "i18next";
 import Logger from "../../Logger";
+import { userMayWritePuzzlesForHunt } from "../../lib/fork/permissions";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
-import { userMayWritePuzzlesForHunt } from "../../lib/permission_stubs";
 import { Url } from "../../lib/typedModel/regexes";
 import unlockPuzzle from "../../methods/unlockPuzzle";
 import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
+import sendChatMessageWithThreads from "../fork/chat/sendChatMessageWithThreads";
 import GlobalHooks from "../GlobalHooks";
 import { serverLanguage } from "../lang";
-import sendChatMessageInternal from "../sendChatMessageInternal";
 import defineMethod from "./defineMethod";
 
 defineMethod(unlockPuzzle, {
@@ -83,7 +83,7 @@ defineMethod(unlockPuzzle, {
         lng: serverLanguage,
       },
     );
-    await sendChatMessageInternal({
+    await sendChatMessageWithThreads({
       puzzleId,
       content: {
         type: "message",

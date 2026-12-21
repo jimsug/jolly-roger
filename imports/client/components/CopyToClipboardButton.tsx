@@ -13,7 +13,7 @@ interface CopyToClipboardProps extends ButtonProps {
 }
 
 const CopyToClipboardButton = (props: CopyToClipboardProps) => {
-  const { tooltipPlacement, tooltipText, text, children, ...rest } = props;
+  const { tooltipPlacement, text, children, ...rest } = props;
   const [copied, setCopied] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -39,6 +39,7 @@ const CopyToClipboardButton = (props: CopyToClipboardProps) => {
     );
   }, [text]);
   const tooltipId = useId();
+  const { tooltipText, ...buttonProps } = rest;
 
   const copyTooltip = (
     <Tooltip id={tooltipId}>
@@ -53,7 +54,7 @@ const CopyToClipboardButton = (props: CopyToClipboardProps) => {
       placement={tooltipPlacement ?? "top-start"}
       overlay={copyTooltip}
     >
-      <Button {...rest} onClick={onClick}>
+      <Button {...buttonProps} onClick={onClick}>
         {children}
       </Button>
     </OverlayTrigger>

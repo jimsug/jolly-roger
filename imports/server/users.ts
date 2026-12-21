@@ -5,10 +5,9 @@ import { Meteor } from "meteor/meteor";
 import type { Mongo } from "meteor/mongo";
 import Logger from "../Logger";
 import { GLOBAL_SCOPE } from "../lib/isAdmin";
-import Hunts from "../lib/models/Hunts";
 import MeteorUsers from "../lib/models/MeteorUsers";
 import type { ProfileFields } from "../lib/models/User";
-import { userMaySeeUserInfoForHunt } from "../lib/permission_stubs";
+import { userHasEffectiveRoleForHunt } from "../lib/permission_stubs";
 import type { SubSubscription } from "./PublicationMerger";
 import PublicationMerger from "./PublicationMerger";
 import publishCursor from "./publications/publishCursor";
@@ -288,10 +287,10 @@ Meteor.publish("profile", async function (userId: unknown) {
 Meteor.publish("huntRoles", async function (huntId: unknown) {
   check(huntId, String);
 
-  await republishOnUserChange(this, ["hunts", "roles"], async (u) => {
-    // Only publish other users' roles to admins and other operators (counting
-    // those the hunt's default roles make operators).
-    if (!userMaySeeUserInfoForHunt(u, await Hunts.findOneAsync(huntId))) {
+  await republishOnUserChange(this, ["hunts", "roles"], (u) => {
+    // Publish roles to all hunt members, so everyone can see who the
+    // operators and hunt owners are.
+    if (!userHasEffectiveRoleForHunt(u, huntId, "member")) {
       return undefined;
     }
 

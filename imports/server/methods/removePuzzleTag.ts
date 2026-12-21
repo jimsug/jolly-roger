@@ -4,13 +4,11 @@ import Logger from "../../Logger";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import removePuzzleTag from "../../methods/removePuzzleTag";
-import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import defineMethod from "./defineMethod";
 
 defineMethod(removePuzzleTag, {
   async run({ puzzleId, tagId }) {
     check(this.userId, String);
-    await assertNotWhiteboardPuzzle(puzzleId);
 
     const puzzle = await Puzzles.findOneAsync(
       {

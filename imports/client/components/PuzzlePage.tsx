@@ -1,29 +1,18 @@
 import { Meteor } from "meteor/meteor";
 import { Random } from "meteor/random";
 import { useSubscribe, useTracker } from "meteor/react-meteor-data";
-import { faLightbulb as faLightbulbRegular } from "@fortawesome/free-regular-svg-icons/faLightbulb";
 import { faAngleDoubleDown } from "@fortawesome/free-solid-svg-icons/faAngleDoubleDown";
 import { faAngleDoubleUp } from "@fortawesome/free-solid-svg-icons/faAngleDoubleUp";
-import { faArrowDown } from "@fortawesome/free-solid-svg-icons/faArrowDown";
 import { faChevronLeft } from "@fortawesome/free-solid-svg-icons/faChevronLeft";
-import { faComment } from "@fortawesome/free-solid-svg-icons/faComment";
 import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
-import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
 import { faEdit } from "@fortawesome/free-solid-svg-icons/faEdit";
-import { faFaceSmile } from "@fortawesome/free-solid-svg-icons/faFaceSmile";
 import { faImage } from "@fortawesome/free-solid-svg-icons/faImage";
 import { faKey } from "@fortawesome/free-solid-svg-icons/faKey";
-import { faLightbulb as faLightbulbSolid } from "@fortawesome/free-solid-svg-icons/faLightbulb";
-import { faLocationCrosshairs } from "@fortawesome/free-solid-svg-icons/faLocationCrosshairs";
 import { faPaperPlane } from "@fortawesome/free-solid-svg-icons/faPaperPlane";
 import { faPencil } from "@fortawesome/free-solid-svg-icons/faPencil";
 import { faPuzzlePiece } from "@fortawesome/free-solid-svg-icons/faPuzzlePiece";
-import { faReply } from "@fortawesome/free-solid-svg-icons/faReply";
-import { faReplyAll } from "@fortawesome/free-solid-svg-icons/faReplyAll";
-import { faThumbtack } from "@fortawesome/free-solid-svg-icons/faThumbtack";
 import { faTimes } from "@fortawesome/free-solid-svg-icons/faTimes";
 import { faTrash } from "@fortawesome/free-solid-svg-icons/faTrash";
-import { faUnlock } from "@fortawesome/free-solid-svg-icons/faUnlock";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import type { ComponentPropsWithRef, FC } from "react";
 import React, {
@@ -40,156 +29,98 @@ import React, {
 import Alert from "react-bootstrap/Alert";
 import Badge from "react-bootstrap/Badge";
 import Button from "react-bootstrap/Button";
-import ButtonGroup from "react-bootstrap/ButtonGroup";
 import Col from "react-bootstrap/Col";
 import type { FormControlProps } from "react-bootstrap/FormControl";
 import FormControl from "react-bootstrap/FormControl";
 import FormGroup from "react-bootstrap/FormGroup";
 import FormLabel from "react-bootstrap/FormLabel";
-import FormText from "react-bootstrap/FormText";
 import InputGroup from "react-bootstrap/InputGroup";
 import Modal from "react-bootstrap/Modal";
 import OverlayTrigger from "react-bootstrap/OverlayTrigger";
 import Row from "react-bootstrap/Row";
-import ToggleButton from "react-bootstrap/ToggleButton";
-import ToggleButtonGroup from "react-bootstrap/ToggleButtonGroup";
 import Tooltip from "react-bootstrap/Tooltip";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import {
-  Link,
-  Navigate,
-  useLocation,
-  useParams,
-  useSearchParams,
-} from "react-router";
+import { Link, Navigate, useParams } from "react-router";
 import type { Descendant } from "slate";
-import styled, { css, keyframes } from "styled-components";
-import Flags from "../../Flags";
-import chatMessagePlainText from "../../lib/chatMessagePlainText";
-import { messageDingsUser } from "../../lib/dingwordLogic";
-import isReaction from "../../lib/isReaction";
+import styled, { css } from "styled-components";
+import { messageDingsUser } from "../../lib/fork/dingwordMatch";
 import isWhiteboardPuzzle from "../../lib/isWhiteboardPuzzle";
 import { indexedById, sortedBy } from "../../lib/listUtils";
 import Bookmarks from "../../lib/models/Bookmarks";
-import type { ChatMessageType } from "../../lib/models/ChatMessages";
-import ChatMessages from "../../lib/models/ChatMessages";
 import type {
-  DocumentType,
-  GoogleDocumentType,
-} from "../../lib/models/Documents";
-import Documents from "../../lib/models/Documents";
+  ChatMessageContentType,
+  ChatMessageType,
+} from "../../lib/models/ChatMessages";
+import ChatMessages from "../../lib/models/ChatMessages";
+import type { DocumentType } from "../../lib/models/Documents";
 import type { GuessType } from "../../lib/models/Guesses";
 import Guesses from "../../lib/models/Guesses";
 import Hunts from "../../lib/models/Hunts";
+import MeteorUsers from "../../lib/models/MeteorUsers";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
-import Settings from "../../lib/models/Settings";
 import type { TagType } from "../../lib/models/Tags";
 import Tags from "../../lib/models/Tags";
+import nodeIsImage from "../../lib/nodeIsImage";
+import nodeIsMention from "../../lib/nodeIsMention";
+import nodeIsPuzzle from "../../lib/nodeIsPuzzle";
+import nodeIsRoleMention from "../../lib/nodeIsRoleMention";
+import nodeIsText from "../../lib/nodeIsText";
 import {
-  listAssignedRolesForHunt,
+  listAllRolesForHunt,
   userHasPermissionForAction,
-  userMayWritePuzzlesForHunt,
 } from "../../lib/permission_stubs";
 import chatMessagesForPuzzle from "../../lib/publications/chatMessagesForPuzzle";
 import puzzleForPuzzlePage from "../../lib/publications/puzzleForPuzzlePage";
-import puzzleInterestsForHunt from "../../lib/publications/puzzleInterestsForHunt";
-import shareableUrl from "../../lib/shareableUrl";
 import { computeSolvedness } from "../../lib/solvedness";
 import addPuzzleAnswer from "../../methods/addPuzzleAnswer";
 import addPuzzleTag from "../../methods/addPuzzleTag";
+import createChatImageUpload from "../../methods/createChatImageUpload";
 import createGuess from "../../methods/createGuess";
-import ensureBoard from "../../methods/ensureBoard";
+import deleteChatMessage from "../../methods/deleteChatMessage";
+import editChatMessage from "../../methods/editChatMessage";
 import ensurePuzzleDocument from "../../methods/ensurePuzzleDocument";
 import removePuzzleAnswer from "../../methods/removePuzzleAnswer";
 import removePuzzleTag from "../../methods/removePuzzleTag";
 import sendChatMessage from "../../methods/sendChatMessage";
-import setChatMessagePin from "../../methods/setChatMessagePin";
 import undestroyPuzzle from "../../methods/undestroyPuzzle";
 import updatePuzzle from "../../methods/updatePuzzle";
-import { focusBoardComment, followOnBoard } from "../boardFrame";
-import {
-  cleanEditorMessage,
-  emptyEditorContent,
-  hasLoadingImage as hasLoadingImageInContent,
-  hasSendableContent,
-} from "../chatEditorContent";
+import EnabledChatImage from "../EnabledChatImage";
 import { useBreadcrumb } from "../hooks/breadcrumb";
-import {
-  useGuessQueueNotificationsForHunt,
-  useOperatorActionsHidden,
-  usePersistedSidebarWidth,
-  usePuzzleShownSide,
-} from "../hooks/persisted-state";
 import useBlockUpdate from "../hooks/useBlockUpdate";
-import type { Action, CallState, JoinCallOptions } from "../hooks/useCallState";
+import type { Action, CallState } from "../hooks/useCallState";
 import useCallState from "../hooks/useCallState";
-import useChatImagesEnabled from "../hooks/useChatImagesEnabled";
-import useChatImageUpload from "../hooks/useChatImageUpload";
 import useDocumentTitle from "../hooks/useDocumentTitle";
-import useDocumentVisible from "../hooks/useDocumentVisible";
-import useMentionableUsers from "../hooks/useMentionableUsers";
 import useObservedFind from "../hooks/useObservedFind";
-import usePuzzleInterest from "../hooks/usePuzzleInterest";
+import useStickToBottom from "../hooks/useStickToBottom";
 import useSubscribeDisplayNames from "../hooks/useSubscribeDisplayNames";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
-import { Subscribers } from "../subscribers";
+import tabId from "../tabId";
 import { trace } from "../tracing";
-import type { ChatImageUploadFailure } from "../uploadChatImage";
-import { chatImageFailureReason } from "../uploadChatImage";
 import whiteboardPath from "../whiteboardPath";
 import BookmarkButton from "./BookmarkButton";
-import type { BoardFocus } from "./board/BoardFocusContext";
-import BoardFocusContext from "./board/BoardFocusContext";
-import describeCommentTarget from "./board/describeCommentTarget";
-import ShowOnBoardLink, { useHuntHasWhiteboard } from "./board/ShowOnBoardLink";
 import CalendarTime from "./CalendarTime";
 import ChatMessage from "./ChatMessage";
-import ChatMessageReactions from "./ChatMessageReactions";
 import ChatPeople from "./ChatPeople";
-import type { TickerSyncMessage, TickerToastType } from "./ChatTicker";
-import ChatTicker, { isTickerSyncMessage, tickerDuration } from "./ChatTicker";
 import CopyToClipboardButton from "./CopyToClipboardButton";
 import DeleteChatMessageModal from "./DeleteChatMessageModal";
-import DocumentDisplay, {
-  DocumentMessage,
-  googleDocumentUrl,
-} from "./DocumentDisplay";
-import EditedMark from "./EditedMark";
-import type { FancyEditorHandle } from "./FancyEditor";
+import DocumentDisplay, { DocumentMessage } from "./DocumentDisplay";
+import type { FancyEditorHandle, MessageElement } from "./FancyEditor";
 import FancyEditor from "./FancyEditor";
+import { GuessConfidenceBadge, GuessDirectionBadge } from "./fork/guessLevels";
+import * as Fork from "./fork/puzzlePage";
 import GuessState from "./GuessState";
-import {
-  GUESS_CONFIDENCE_LEVELS,
-  GUESS_DIRECTION_LEVELS,
-  GuessConfidenceBadge,
-  GuessDirectionBadge,
-} from "./guessDetails";
-import HighlightsPanel from "./HighlightsPanel";
 import HuntPuzzlesLoadingContext from "./HuntPuzzlesLoadingContext";
-import InlineChatEditor from "./InlineChatEditor";
 import InsertImage from "./InsertImage";
-import JoinCallElsewhereModal from "./JoinCallElsewhereModal";
 import Markdown from "./Markdown";
 import MinimizedChatInfo from "./MinimizedChatInfo";
 import type { ModalFormHandle } from "./ModalForm";
 import ModalForm from "./ModalForm";
-import PinnedMessagePane from "./PinnedMessagePane";
 import PuzzleAnswer from "./PuzzleAnswer";
-import { PuzzleDocumentLayers, PuzzleSideSwitch } from "./PuzzleDocuments";
-import PuzzleInterestPopover from "./PuzzleInterestPopover";
 import type { PuzzleModalFormSubmitPayload } from "./PuzzleModalForm";
 import PuzzleModalForm from "./PuzzleModalForm";
-import PuzzleUnlockModal from "./PuzzleUnlockModal";
-import type { PuzzleSides, Side } from "./puzzleSides";
-import {
-  PuzzleSidesContext,
-  useDocumentFocused,
-  useSideMounts,
-} from "./puzzleSides";
-import ReplyThreadPopover from "./ReplyThreadPopover";
 import SplitPaneMinus from "./SplitPaneMinus";
 import Breakable from "./styling/Breakable";
 import { MonospaceFontFamily } from "./styling/constants";
@@ -200,25 +131,12 @@ import TagList from "./TagList";
 // Shows a state dump as an in-page overlay when enabled.
 const DEBUG_SHOW_CALL_STATE = false;
 
-const tabId = Random.id();
-
 type FilteredChatFields =
-  | "_id"
-  | "hunt"
-  | "puzzle"
-  | "content"
-  | "sender"
-  | "timestamp"
-  | "pinTs"
-  | "parentId"
-  | "comment"
-  | "thread"
-  | "editedAt"
-  | "deletedAt";
-type FilteredChatMessageType = Pick<ChatMessageType, FilteredChatFields>;
-// Shared by every message without reactions, so their memoised props hold
-const NO_REACTIONS: FilteredChatMessageType[] = [];
-const NO_CHAT_MESSAGES: FilteredChatMessageType[] = [];
+  "_id" | "hunt" | "puzzle" | "content" | "sender" | "timestamp" | "edited";
+type FilteredChatMessageType = Pick<
+  ChatMessageType,
+  FilteredChatFields | Fork.ForkChatFields
+>;
 
 // It doesn't need to be, but this is consistent with the 576px transition used in other pages' css
 const MinimumSidebarWidth = 176;
@@ -226,14 +144,6 @@ const MinimumDocumentWidth = 400;
 const DefaultSidebarWidth = 200;
 
 export const MinimumDesktopWidth = MinimumSidebarWidth + MinimumDocumentWidth;
-
-// How long a message stays highlighted after being scrolled to
-const PULSE_MS = 1000;
-// How far from the bottom (in px) still counts as reading the latest messages
-const NEAR_BOTTOM_PX = 60;
-// How long a chat history that opens on a message waits before landing on it
-// a second time (see ChatHistory)
-const RESTORE_SETTLE_MS = 100;
 
 // PuzzlePage has some pretty unique properties:
 //
@@ -278,16 +188,10 @@ const RESTORE_SETTLE_MS = 100;
 //   |           |
 //   |___________|
 
-const ChatHistoryWrapper = styled.div`
-  flex: 1 1 auto;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-`;
-
 const ChatHistoryDiv = styled.div`
   flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
 
   /* Nothing should overflow the box, but if you nest blockquotes super deep you
@@ -296,53 +200,22 @@ const ChatHistoryDiv = styled.div`
   overflow-x: hidden;
 `;
 
-const UnreadPill = styled.button`
-  position: absolute;
-  bottom: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  background-color: ${({ theme }) => theme.colors.primary};
-  color: ${({ theme }) => theme.colors.chatBadgeText};
-  border: none;
-  padding: 6px 16px;
-  border-radius: 20px;
-  cursor: pointer;
-  z-index: 100;
-  box-shadow: 0 2px 5px rgb(0 0 0 / 30%);
-  font-size: 0.9rem;
-  font-weight: 600;
-  opacity: 0.9;
-
-  &:hover {
-    opacity: 1;
-  }
+const ChatHistoryContent = styled.div`
+  /* Bottom-align short histories */
+  margin-top: auto;
 `;
 
 const PUZZLE_PAGE_PADDING = 8;
 
-// Keyframes can't read the theme, so the message sets the colour it starts
-// from
-const pulse = keyframes`
-  0% {
-    background-color: var(--chat-message-pulse-color);
-  }
-
-  100% {
-    background-color: transparent;
-  }
-`;
-
 const ChatMessageDiv = styled.div<{
   $isSystemMessage: boolean;
   $isHighlighted: boolean;
-  $isPinned?: boolean;
-  $isReplyTarget?: boolean;
-  $isPulsing?: boolean;
+  $isEditable: boolean;
 }>`
+  position: relative;
   padding: 0 ${PUZZLE_PAGE_PADDING}px 2px;
   overflow-wrap: break-word;
-  font-size: 0.8rem;
-  position: relative;
+  font-size: 14px;
   ${({ $isSystemMessage, $isHighlighted }) =>
     $isHighlighted &&
     !$isSystemMessage &&
@@ -358,93 +231,16 @@ const ChatMessageDiv = styled.div<{
         theme.colors.systemChatMessageBackground};
     `}
 
-  ${({ $isPinned }) =>
-    $isPinned &&
+  ${({ $isEditable, $isHighlighted }) =>
+    $isEditable &&
+    !$isHighlighted &&
     css`
-      background-color: ${({ theme }) => theme.colors.pinnedMessageBackground};
+      &:hover {
+        background-color: ${({ theme }) =>
+          theme.colors.hoverChatMessageBackground};
+      }
     `}
-
-  ${({ $isReplyTarget }) =>
-    $isReplyTarget &&
-    css`
-      background-color: ${({ theme }) =>
-        theme.colors.replyChatMessageBackground};
-    `}
-
-  &:hover {
-    background-color: ${({ theme }) => theme.colors.hoverChatMessageBackground};
-  }
-
-  ${({ $isPulsing }) =>
-    $isPulsing &&
-    css`
-      --chat-message-pulse-color: ${({ theme }) =>
-        theme.colors.pulseChatMessageBackground};
-
-      animation: ${pulse} ${PULSE_MS}ms ease-out;
-    `}
-`;
-
-// The react/reply/pin pill, shown while the message is hovered
-const ChatMessageActions = styled.div`
-  position: absolute;
-  top: 0;
-  right: ${PUZZLE_PAGE_PADDING}px;
-  display: flex;
-  opacity: 0;
-  z-index: 10;
-  transition: opacity 0.2s ease-in-out;
-
-  ${ChatMessageDiv}:hover &,
-  ${ChatMessageDiv}:focus-within & {
-    opacity: 1;
-  }
-`;
-
-const SplitPill = styled.div`
-  display: inline-flex;
-  align-items: stretch;
-  background-color: ${({ theme }) => theme.colors.fancyEditorBackground};
-  border-radius: 10px;
-  overflow: hidden;
-  margin: 2px 0;
-`;
-
-const PillSection = styled.button`
-  padding: 2px 7px;
-  display: flex;
-  align-items: center;
-  border: none;
-  background: none;
-  color: ${({ theme }) => theme.colors.replyButtonText};
-  cursor: pointer;
-
-  &:not(:last-child) {
-    border-right: 1px solid ${({ theme }) => theme.colors.border};
-  }
-
-  &:hover {
-    color: ${({ theme }) => theme.colors.hoverReplyButtonText};
-    background-color: ${({ theme }) => theme.colors.chatActionHoverBackground};
-  }
-`;
-
-const ChatMessageSender = styled.span`
-  display: flex;
-  align-items: center;
-  gap: 4px;
-`;
-
-// Under a whiteboard comment: what it's on, and a way to find it.
-const CommentNote = styled.div`
-  font-size: 12px;
-  color: ${({ theme }) => theme.colors.textSecondary};
-`;
-
-const CommentNoteLink = styled(Button)`
-  padding: 0;
-  font-size: inherit;
-  vertical-align: baseline;
+  ${Fork.forkChatMessageStyles}
 `;
 
 const ChatInputRow = styled.div`
@@ -455,34 +251,6 @@ const ChatInputRow = styled.div`
   );
 `;
 
-const ReplyingTo = styled.div`
-  background-color: ${({ theme }) => theme.colors.replyingToBackground};
-  padding: 4px;
-  margin-bottom: 4px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  font-size: 0.8rem;
-`;
-
-const ReplyingToTarget = styled.button`
-  flex: 1;
-  text-align: left;
-  border: none;
-  background: none;
-  padding: 0;
-  color: inherit;
-  cursor: pointer;
-`;
-
-const ReplyingToCancel = styled.button`
-  border: none;
-  background: none;
-  padding: 0 4px;
-  color: inherit;
-  cursor: pointer;
-`;
-
 const ChatMessageTimestamp = styled.span`
   float: right;
   font-style: italic;
@@ -490,10 +258,83 @@ const ChatMessageTimestamp = styled.span`
   color: #666;
 `;
 
-const ChatMessageEditedMark = styled(EditedMark)`
-  float: right;
-  margin-left: 4px;
+const ChatMessageActions = styled.span<{ $suppressSender?: boolean }>`
+  position: absolute;
+  top: ${({ $suppressSender }) => ($suppressSender ? "2px" : "20px")};
+  right: ${PUZZLE_PAGE_PADDING}px;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px;
+  background-color: ${({ theme }) => theme.colors.background};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  z-index: 2;
+
+  ${ChatMessageDiv}:hover &,
+  ${ChatMessageDiv}:focus-within & {
+    display: inline-flex;
+  }
+`;
+
+const ActionIconButton = styled.button`
+  background: none;
+  border: none;
+  padding: 0 2px;
+  margin: 0;
+  cursor: pointer;
+  color: #888;
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  &:hover,
+  &:focus {
+    outline: none;
+    color: ${({ theme }) => theme.colors.text};
+  }
+`;
+
+const DeleteIconButton = styled(ActionIconButton)`
+  &:hover,
+  &:focus {
+    color: #d9534f;
+  }
+`;
+
+const DeletedChatMessage = styled.span`
+  color: #888;
   font-style: italic;
+`;
+
+const InlineEditContainer = styled.div`
+  margin-top: 4px;
+  margin-bottom: 4px;
+`;
+
+const InlineEditButtons = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+`;
+
+const StyledInlineFancyEditor = styled(FancyEditor)`
+  display: block;
+  background-color: ${({ theme }) => theme.colors.fancyEditorBackground};
+  max-height: 200px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  white-space: pre-wrap;
+  line-height: 20px;
+  padding: 6px 8px;
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: 4px;
+  resize: none;
 `;
 
 const ChatSectionDiv = styled.div`
@@ -517,20 +358,6 @@ const ChatSectionDiv = styled.div`
 `;
 
 const PuzzleContent = styled.div`
-  display: flex;
-  flex-direction: column;
-`;
-
-// The puzzle's document, or the content shown in its place, with the chat
-// toggle at its top left. --jr-pane-left-inset is how much room the toggle
-// and the minimised chat's strip take, for content (such as the board's
-// toolbar) that would otherwise sit under them.
-const PuzzlePane = styled.div`
-  --jr-pane-left-inset: 40px;
-
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
   display: flex;
   flex-direction: column;
 `;
@@ -602,25 +429,6 @@ const PuzzleMetadataButtons = styled.div`
   }
 `;
 
-// Holds the tag list either inline on the action row (one line, clipped
-// while the layout is being measured) or on a row of its own (wrapping).
-const PuzzleMetadataTags = styled.div<{ $inline: boolean }>`
-  display: flex;
-  align-items: center;
-  ${({ $inline }) =>
-    $inline
-      ? css`
-          flex: 0 1 auto;
-          flex-wrap: nowrap;
-          min-width: 0;
-          overflow: hidden;
-        `
-      : css`
-          width: 100%;
-          flex-wrap: wrap;
-        `}
-`;
-
 const PuzzleMetadataAnswers = styled.span`
   display: flex;
   flex-grow: 1;
@@ -647,205 +455,374 @@ const AnswerFormControl = styled(FormControl)`
   font-weight: 400;
 `;
 
-// Exported for tests/unit/imports/client/ChatHistoryMessage.tsx
+function hasNonTrivialContent(content: Descendant[]): boolean {
+  return (
+    content.length > 0 &&
+    (content[0]! as MessageElement).children.some((child) => {
+      return (
+        nodeIsImage(child) ||
+        nodeIsMention(child) ||
+        nodeIsRoleMention(child) ||
+        nodeIsPuzzle(child) ||
+        (nodeIsText(child) && child.text.trim().length > 0)
+      );
+    })
+  );
+}
+
+function hasLoadingImage(content: Descendant[]): boolean {
+  return (
+    content.length > 0 &&
+    (content[0]! as MessageElement).children.some((child) => {
+      return nodeIsImage(child) && child.status === "loading";
+    })
+  );
+}
+
+function slateToMessageContent(content: Descendant[]): ChatMessageContentType {
+  // Take only the first Descendant; we normalize the input to a single
+  // block with type "message".
+  const message = content[0]! as MessageElement;
+  // Strip out children from mention elements. We only need the type and
+  // userId for display purposes.
+  const { type, children } = message;
+  return {
+    type,
+    children: children
+      .filter((child) => {
+        if (nodeIsMention(child) || nodeIsRoleMention(child)) {
+          return true;
+        }
+        if (nodeIsImage(child) && child.status !== "success") {
+          return false;
+        }
+        if (nodeIsText(child) && child.text === "") {
+          return false;
+        }
+        return true;
+      })
+      .map((child) => {
+        if (nodeIsMention(child)) {
+          return {
+            type: child.type,
+            userId: child.userId,
+          };
+        } else if (nodeIsRoleMention(child)) {
+          return {
+            type: child.type,
+            roleId: child.roleId,
+          };
+        } else if (nodeIsImage(child)) {
+          return {
+            type: child.type,
+            url: child.url,
+          };
+        } else if (nodeIsPuzzle(child)) {
+          return { type: child.type, puzzleId: child.puzzleId };
+        } else {
+          return child;
+        }
+      }),
+  };
+}
+
+function messageContentToSlate(content: ChatMessageContentType): Descendant[] {
+  return [
+    {
+      type: "message",
+      children: content.children.map((child) => {
+        if (nodeIsMention(child)) {
+          return {
+            type: "mention" as const,
+            userId: child.userId,
+            children: [{ text: "" }],
+          };
+        } else if (nodeIsRoleMention(child)) {
+          return {
+            type: "role-mention" as const,
+            roleId: child.roleId,
+            children: [{ text: "" }],
+          };
+        } else if (nodeIsImage(child)) {
+          return {
+            type: "image" as const,
+            url: child.url,
+            tempId: Random.id(),
+            status: "success" as const,
+            children: [{ text: "" }],
+          };
+        } else if (nodeIsPuzzle(child)) {
+          return { ...child, children: [{ text: "" }] };
+        } else {
+          return {
+            text: child.text,
+          };
+        }
+      }),
+    },
+  ];
+}
+
+function useChatImageUpload({
+  puzzleId,
+  fancyEditorRef,
+}: {
+  puzzleId: string;
+  fancyEditorRef: React.RefObject<FancyEditorHandle | null>;
+}) {
+  const [uploadImageError, setUploadImageError] = useState<string>();
+  const clearUploadImageError = useCallback(
+    () => setUploadImageError(undefined),
+    [],
+  );
+
+  const uploadImageFile = useCallback(
+    (file: File) => {
+      const tempId = Random.id();
+      fancyEditorRef.current?.insertImage("", tempId, "loading");
+
+      createChatImageUpload.call(
+        {
+          puzzleId,
+          mimeType: file.type,
+        },
+        (err, upload) => {
+          if (err || !upload) {
+            fancyEditorRef.current?.replaceImage("", tempId, "error");
+            setUploadImageError(
+              err?.message ??
+                "S3 presignedPost creation failed, check server settings to ensure S3 image bucket is configured correctly.",
+            );
+          } else {
+            const { publicUrl, uploadUrl, fields } = upload;
+            const formData = new FormData();
+            for (const [key, value] of Object.entries(fields)) {
+              formData.append(key, value);
+            }
+            formData.append("file", file);
+            fetch(uploadUrl, {
+              method: "POST",
+              mode: "no-cors",
+              body: formData,
+            })
+              .then(() => {
+                fancyEditorRef.current?.replaceImage(
+                  publicUrl,
+                  tempId,
+                  "success",
+                );
+              })
+              .catch((uploadErr) => {
+                fancyEditorRef.current?.replaceImage("", tempId, "error");
+                setUploadImageError(`S3 upload failed: ${uploadErr.message}`);
+              });
+          }
+        },
+      );
+    },
+    [puzzleId, fancyEditorRef],
+  );
+
+  const renderUploadErrorModal = useCallback(() => {
+    if (!uploadImageError) {
+      return null;
+    }
+    return createPortal(
+      <Modal show onHide={clearUploadImageError}>
+        <Modal.Header closeButton>Error uploading image to chat</Modal.Header>
+        <Modal.Body>
+          <p>
+            Something went wrong while uploading images to the chat. Contact
+            admin with the error message for help.
+          </p>
+          <p>Error message: {uploadImageError}</p>
+        </Modal.Body>
+      </Modal>,
+      document.body,
+    );
+  }, [uploadImageError, clearUploadImageError]);
+
+  return {
+    uploadImageFile,
+    uploadImageError,
+    clearUploadImageError,
+    setUploadImageError,
+    renderUploadErrorModal,
+  };
+}
+
+const InlineChatEditor = ({
+  puzzleId,
+  initialContent,
+  users,
+  onSave,
+  onCancel,
+}: {
+  puzzleId: string;
+  initialContent: Descendant[];
+  users: Meteor.User[];
+  onSave: (content: Descendant[]) => void;
+  onCancel: () => void;
+}) => {
+  const { t } = useTranslation();
+  const [content, setContent] = useState<Descendant[]>(initialContent);
+  const fancyEditorRef = useRef<FancyEditorHandle | null>(null);
+
+  const { uploadImageFile, renderUploadErrorModal } = useChatImageUpload({
+    puzzleId,
+    fancyEditorRef,
+  });
+
+  useEffect(() => {
+    fancyEditorRef.current?.focus(true);
+  }, []);
+
+  const canSave = useMemo(() => {
+    return hasNonTrivialContent(content) && !hasLoadingImage(content);
+  }, [content]);
+
+  const handleSubmit = useCallback(() => {
+    if (!canSave) {
+      return false;
+    }
+    onSave(content);
+    return true;
+  }, [canSave, onSave, content]);
+
+  const handleKeyDown: React.KeyboardEventHandler<HTMLDivElement> = useCallback(
+    (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onCancel();
+      }
+    },
+    [onCancel],
+  );
+
+  return (
+    <InlineEditContainer onKeyDown={handleKeyDown}>
+      {renderUploadErrorModal()}
+      <StyledInlineFancyEditor
+        ref={fancyEditorRef}
+        initialContent={initialContent}
+        onContentChange={setContent}
+        onSubmit={handleSubmit}
+        uploadImageFile={uploadImageFile}
+        users={users}
+      />
+      <InlineEditButtons>
+        <Button variant="secondary" size="sm" onClick={onCancel}>
+          {t("chat.edit.cancel", "Cancel")}
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={handleSubmit}
+          disabled={!canSave}
+        >
+          {t("chat.edit.save", "Save")}
+        </Button>
+      </InlineEditButtons>
+    </InlineEditContainer>
+  );
+};
+
+// Exported for tests/unit/fork/client/ChatHistoryMessage.tsx
 export const ChatHistoryMessage = React.memo(
   ({
     message,
-    reactions,
     displayNames,
     isSystemMessage,
     isHighlighted,
-    isPinned,
-    isReplyTarget,
-    isPulsing,
     suppressSender,
     selfUserId,
     roles,
-    registerMessageRef,
-    scrollToMessage,
-    onReply,
-    imageOnLoad,
-    canDelete = false,
-    isEditing = false,
+    users,
+    isEditing,
     onEdit,
-    onEditDone,
     onDelete,
+    onSaveEdit,
+    onCancelEdit,
   }: {
     message: FilteredChatMessageType;
-    // The reactions to this message
-    reactions: FilteredChatMessageType[];
     displayNames: Map<string, string>;
     isSystemMessage: boolean;
     isHighlighted: boolean;
-    isPinned: boolean;
-    // A reply to this message is being written
-    isReplyTarget: boolean;
-    isPulsing: boolean;
     suppressSender: boolean;
     selfUserId: string;
     roles: string[];
-    // Absent for copies shown outside the history (the pinned pane), which
-    // scrolling must not land on
-    registerMessageRef?: (messageId: string, el: HTMLDivElement | null) => void;
-    scrollToMessage: (messageId: string) => void;
-    onReply: (messageId: string) => void;
-    imageOnLoad: () => void;
-    // The user sent it and may delete it now (a comment whose thread others
-    // have replied to is the board's to delete)
-    canDelete?: boolean;
-    // The message is being edited in place
+    users: Meteor.User[];
     isEditing?: boolean;
-    // Without these (as for the pinned pane's copy), the user's own messages
-    // offer no Edit or Delete
-    onEdit?: (messageId: string) => void;
-    onEditDone?: () => void;
+    onEdit?: (message: FilteredChatMessageType) => void;
     onDelete?: (message: FilteredChatMessageType) => void;
+    onSaveEdit?: (messageId: string, content: Descendant[]) => void;
+    onCancelEdit?: () => void;
   }) => {
     const { t } = useTranslation();
-
-    // On the whiteboard, comments and their replies can be found on the
-    // board.
-    const boardFocus = useContext(BoardFocusContext);
-    const commentThread = message.comment ? message._id : message.thread;
-    const cardPuzzle = message.comment?.puzzle;
-    const isComment = !!message.comment;
-    const commentTarget = useTracker(
-      () =>
-        boardFocus && isComment
-          ? describeCommentTarget(cardPuzzle, t)
-          : undefined,
-      [boardFocus, isComment, cardPuzzle, t],
-    );
-    const showOnBoard = useCallback(() => {
-      if (commentThread) {
-        boardFocus?.focusComment(commentThread);
-      }
-    }, [boardFocus, commentThread]);
 
     const senderDisplayName =
       message.sender !== undefined
         ? (displayNames.get(message.sender) ?? "???")
         : "jolly-roger";
 
-    const messageId = message._id;
-    const setMessageRef = useCallback(
-      (el: HTMLDivElement | null) => {
-        registerMessageRef?.(messageId, el);
+    const { content } = message;
+    const isDeleted = !content;
+    const isEditable = !isDeleted && message.sender === selfUserId;
+
+    const handleEdit = useCallback(() => {
+      onEdit?.(message);
+    }, [onEdit, message]);
+
+    const handleDelete = useCallback(() => {
+      onDelete?.(message);
+    }, [onDelete, message]);
+
+    const handleSave = useCallback(
+      (newContent: Descendant[]) => {
+        onSaveEdit?.(message._id, newContent);
       },
-      [registerMessageRef, messageId],
+      [onSaveEdit, message._id],
     );
 
-    const parentId = message.parentId;
+    const handleCancel = useCallback(() => {
+      onCancelEdit?.();
+    }, [onCancelEdit]);
 
-    const [showPicker, setShowPicker] = useState(false);
-    const pickerTargetRef = useRef<HTMLButtonElement>(null);
-    const togglePicker = useCallback(() => setShowPicker((s) => !s), []);
-    const hidePicker = useCallback(() => setShowPicker(false), []);
-
-    // A react, unreact or pin that failed, shown under the message
-    const [actionError, setActionError] = useState<string>();
-    const showActionError = useCallback((error: unknown) => {
-      setActionError(error instanceof Error ? error.message : String(error));
-    }, []);
-    const clearActionError = useCallback(() => setActionError(undefined), []);
-
-    const [pinning, setPinning] = useState(false);
-    const togglePin = useCallback(() => {
-      setPinning(true);
-      void (async () => {
-        try {
-          await setChatMessagePin.callPromise({
-            messageId,
-            pinned: !message.pinTs,
-          });
-        } catch (error) {
-          showActionError(error);
-        } finally {
-          setPinning(false);
-        }
-      })();
-    }, [messageId, message.pinTs, showActionError]);
-
-    const reply = useCallback(() => onReply(messageId), [onReply, messageId]);
-
-    // Its sender deleted it: it stays only to keep replies in context
-    const isDeleted = !!message.deletedAt;
-    const canEdit =
-      !!onEdit && message.sender !== undefined && message.sender === selfUserId;
-    const edit = useCallback(() => onEdit?.(messageId), [onEdit, messageId]);
-    const stopEditing = useCallback(() => onEditDone?.(), [onEditDone]);
-    const askToDelete = useCallback(
-      () => onDelete?.(message),
-      [onDelete, message],
-    );
+    const fork = Fork.useForkChatMessageExtras({
+      message,
+      selfUserId,
+      displayNames,
+      roles,
+      isEditing: !!isEditing,
+      onEdit: handleEdit,
+      onCancelEdit: handleCancel,
+    });
 
     return (
       <ChatMessageDiv
-        ref={setMessageRef}
+        ref={fork.ref}
+        {...fork.attrs}
         $isSystemMessage={isSystemMessage}
-        $isHighlighted={isHighlighted && !isSystemMessage && !isPinned}
-        $isPinned={isPinned}
-        $isReplyTarget={isReplyTarget}
-        $isPulsing={isPulsing}
+        $isHighlighted={isHighlighted && !isSystemMessage}
+        $isEditable={isEditable}
       >
-        {!isDeleted && !isEditing && (
-          <ChatMessageActions>
-            <SplitPill>
-              <PillSection
-                type="button"
-                ref={pickerTargetRef}
-                title={t("chat.react", "React")}
-                onClick={togglePicker}
-              >
-                <FontAwesomeIcon icon={faFaceSmile} />
-              </PillSection>
-              {boardFocus && commentThread && (
-                <PillSection
-                  type="button"
-                  title={t("whiteboard.chat.showOnBoard", "Show on board")}
-                  onClick={showOnBoard}
-                >
-                  <FontAwesomeIcon icon={faLocationCrosshairs} />
-                </PillSection>
-              )}
-              <PillSection
-                type="button"
-                title={t("chat.reply", "Reply")}
-                onClick={reply}
-              >
-                <FontAwesomeIcon icon={faReplyAll} />
-              </PillSection>
-              <PillSection
-                type="button"
-                title={
-                  message.pinTs
-                    ? t("chat.unpin", "Remove pin")
-                    : t("chat.pin", "Pin")
-                }
-                disabled={pinning}
-                onClick={togglePin}
-              >
-                <FontAwesomeIcon icon={faThumbtack} />
-              </PillSection>
-              {canEdit && (
-                <PillSection
-                  type="button"
-                  title={t("chat.actions.edit", "Edit message")}
-                  onClick={edit}
-                >
-                  <FontAwesomeIcon icon={faPencil} />
-                </PillSection>
-              )}
-              {canDelete && onDelete && (
-                <PillSection
-                  type="button"
-                  title={t("chat.actions.delete", "Delete message")}
-                  onClick={askToDelete}
-                >
-                  <FontAwesomeIcon icon={faTrash} />
-                </PillSection>
-              )}
-            </SplitPill>
+        {fork.actions}
+        {isEditable && !isEditing && !fork.replacesActions && (
+          <ChatMessageActions $suppressSender={suppressSender}>
+            <ActionIconButton
+              type="button"
+              title={t("chat.actions.edit", "Edit message")}
+              onClick={handleEdit}
+            >
+              <FontAwesomeIcon icon={faPencil} />
+            </ActionIconButton>
+            <DeleteIconButton
+              type="button"
+              title={t("chat.actions.delete", "Delete message")}
+              onClick={handleDelete}
+            >
+              <FontAwesomeIcon icon={faTrash} />
+            </DeleteIconButton>
           </ChatMessageActions>
         )}
         {!suppressSender && (
@@ -853,424 +830,192 @@ export const ChatHistoryMessage = React.memo(
             <CalendarTime date={message.timestamp} short />
           </ChatMessageTimestamp>
         )}
-        {message.editedAt && !isDeleted && !isEditing && (
-          <ChatMessageEditedMark editedAt={message.editedAt} />
-        )}
-        {(!suppressSender || parentId) && (
-          <ChatMessageSender>
-            {parentId && (
-              <ReplyThreadPopover
-                parentId={parentId}
-                displayNames={displayNames}
-                selfUserId={selfUserId}
-                roles={roles}
-                scrollToMessage={scrollToMessage}
-              />
-            )}
-            {isPinned && (
-              <span title={t("chat.pinned", "Pinned")}>
-                <FontAwesomeIcon icon={faThumbtack} />
-              </span>
-            )}
-            <strong>{senderDisplayName}</strong>
-          </ChatMessageSender>
-        )}
-        {isEditing && !isDeleted ? (
-          <InlineChatEditor message={message} onDone={stopEditing} />
+        {fork.sender ??
+          (!suppressSender && <strong>{senderDisplayName}</strong>)}
+        {isDeleted ? (
+          <div>
+            <DeletedChatMessage>
+              {t("chat.deleted", "(message deleted)")}
+            </DeletedChatMessage>
+          </div>
+        ) : isEditing && fork.editor ? (
+          fork.editor
+        ) : isEditing ? (
+          <InlineChatEditor
+            puzzleId={message.puzzle}
+            initialContent={messageContentToSlate(content)}
+            users={users}
+            onSave={handleSave}
+            onCancel={handleCancel}
+          />
         ) : (
           <ChatMessage
-            message={message.content}
+            message={content}
             displayNames={displayNames}
             selfUserId={selfUserId}
             roles={roles}
-            imageOnLoad={imageOnLoad}
-            deleted={isDeleted}
+            isEdited={message.edited}
           />
         )}
-        {boardFocus && message.comment && (
-          <CommentNote>
-            <FontAwesomeIcon icon={faComment} />{" "}
-            {t("whiteboard.chat.commentOn", "Comment on {{target}}", {
-              target: commentTarget,
-              // The target lands in a text node, so escaping would only show
-              // entities; this goes once both i18n inits switch escapeValue off
-              interpolation: { escapeValue: false },
-            })}
-            {message.comment.resolvedAt
-              ? ` ${t("whiteboard.comments.resolvedMark", "(resolved)")}`
-              : ""}{" "}
-            {/* Kept together, so a wrap doesn't strand the dot */}
-            <span className="text-nowrap">
-              ·{" "}
-              <CommentNoteLink variant="link" onClick={showOnBoard}>
-                {t("whiteboard.chat.showOnBoard", "Show on board")}
-              </CommentNoteLink>
-            </span>
-          </CommentNote>
-        )}
-        {!isDeleted && (
-          <ChatMessageReactions
-            messageId={messageId}
-            puzzleId={message.puzzle}
-            reactions={reactions}
-            displayNames={displayNames}
-            selfUserId={selfUserId}
-            pickerTarget={pickerTargetRef}
-            showPicker={showPicker}
-            onHidePicker={hidePicker}
-            onError={showActionError}
-          />
-        )}
-        {actionError && (
-          <Alert variant="danger" dismissible onClose={clearActionError}>
-            {actionError}
-          </Alert>
-        )}
+        {fork.afterBody}
       </ChatMessageDiv>
     );
   },
 );
 
 type ChatHistoryHandle = {
-  saveScrollBottomTarget: () => void;
-  snapToBottom: () => void;
-  scrollToTarget: () => void;
-  scrollToMessage: (messageId: string) => void;
+  scrollToBottom: () => void;
 };
 
 const ChatHistory = React.memo(
   ({
-    chatMessages,
-    reactionsByParent,
+    huntId,
+    puzzleId,
     displayNames,
     selfUser,
-    roles,
-    replyingTo,
-    onReply,
-    initialMessageId,
-    onInitialMessageShown,
+    users,
     ref,
   }: {
-    chatMessages: FilteredChatMessageType[];
-    reactionsByParent: Map<string, FilteredChatMessageType[]>;
+    huntId: string;
+    puzzleId: string;
     displayNames: Map<string, string>;
     selfUser: Meteor.User;
-    roles: string[];
-    replyingTo: string | undefined;
-    onReply: (messageId: string) => void;
-    // A message to land on when the history mounts, rather than the bottom
-    initialMessageId: string | undefined;
-    onInitialMessageShown: () => void;
+    users: Meteor.User[];
     ref: React.Ref<ChatHistoryHandle>;
   }) => {
-    // Reactions are shown on the message they belong to, not as messages
-    const visibleMessages = useMemo(
-      () => chatMessages.filter((message) => !isReaction(message)),
-      [chatMessages],
+    const chatMessages: FilteredChatMessageType[] = useObservedFind(
+      () => ChatMessages.find({ puzzle: puzzleId }, { sort: { timestamp: 1 } }),
+      [puzzleId],
     );
 
-    // Whiteboard comments that someone other than their author has replied
-    // to, which only an operator can delete (from the board)
-    const commentsWithOthersReplies = useMemo(() => {
-      const authors = new Map(
-        visibleMessages
-          .filter((message) => message.comment)
-          .map((message) => [message._id, message.sender]),
-      );
-      return new Set(
-        visibleMessages
-          .filter(
-            (message) =>
-              message.thread && message.sender !== authors.get(message.thread),
-          )
-          .map((message) => message.thread),
-      );
-    }, [visibleMessages]);
+    const { scrollRef, contentRef, scrollToBottom } = useStickToBottom();
+    const forkHistory = Fork.useForkChatHistory({
+      scrollRef,
+      scrollToBottom,
+      chatMessages,
+    });
 
-    // The message being edited in place, and the one being asked about
-    // deleting
-    const [editingId, setEditingId] = useState<string>();
-    const stopEditing = useCallback(() => setEditingId(undefined), []);
-    const [deleting, setDeleting] = useState<FilteredChatMessageType>();
-    const stopDeleting = useCallback(() => setDeleting(undefined), []);
+    useImperativeHandle(ref, () => ({ scrollToBottom }), [scrollToBottom]);
 
-    const historyRef = useRef<HTMLDivElement>(null);
-    const scrollBottomTarget = useRef(0);
-    const shouldIgnoreNextScrollEvent = useRef(false);
-    // Messages that arrived while scrolled up into the backlog
-    const [unreadCount, setUnreadCount] = useState(0);
-    const seenMessageCount = useRef(visibleMessages.length);
+    const roles = useMemo(
+      () => listAllRolesForHunt(selfUser, { _id: huntId }),
+      [selfUser, huntId],
+    );
 
-    const saveScrollBottomTarget = useCallback(() => {
-      if (historyRef.current) {
-        const rect = historyRef.current.getClientRects()[0]!;
-        const scrollHeight = historyRef.current.scrollHeight;
-        const scrollTop = historyRef.current.scrollTop;
-        const hiddenHeight = scrollHeight - rect.height;
-        const distanceFromBottom = hiddenHeight - scrollTop;
-        trace("ChatHistory saveScrollBottomTarget", {
-          distanceFromBottom,
-          scrollHeight,
-          scrollTop,
-          rectHeight: rect.height,
-          hiddenHeight,
-        });
-        scrollBottomTarget.current = distanceFromBottom;
-        if (distanceFromBottom < NEAR_BOTTOM_PX) {
-          setUnreadCount(0);
-        }
-      }
+    const { t } = useTranslation();
+
+    const [deleteTargetMessage, setDeleteTargetMessage] = useState<
+      FilteredChatMessageType | undefined
+    >();
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+
+    const [editingMessageId, setEditingMessageId] = useState<
+      string | undefined
+    >();
+
+    const handleDelete = useCallback((msg: FilteredChatMessageType) => {
+      setDeleteTargetMessage(msg);
+      setShowDeleteModal(true);
     }, []);
 
-    const onScrollObserved = useCallback(() => {
-      // When we call scrollToTarget and it actually changes scrollTop, this triggers a scroll event.
-      // If the element's scrollHeight or clientHeight changed after scrollToTarget was called, we'd
-      // mistakenly save an incorrect scrollBottomTarget.  So skip one scroll event when we self-induce
-      // this callback, so we only update the target distance from bottom when the user is actually
-      // scrolling.
-      trace("ChatHistory onScrollObserved", {
-        ignoring: shouldIgnoreNextScrollEvent.current,
-      });
-      if (shouldIgnoreNextScrollEvent.current) {
-        shouldIgnoreNextScrollEvent.current = false;
-      } else {
-        saveScrollBottomTarget();
-      }
-    }, [saveScrollBottomTarget]);
-
-    const scrollToTarget = useCallback(() => {
-      if (historyRef.current) {
-        const rect = historyRef.current.getClientRects()[0]!;
-        const scrollHeight = historyRef.current.scrollHeight;
-        const scrollTop = historyRef.current.scrollTop;
-        const hiddenHeight = scrollHeight - rect.height;
-        // if distanceFromBottom is hiddenHeight - scrollTop, then
-        // our desired scrollTop is hiddenHeight - distanceFromBottom
-        const scrollTopTarget = hiddenHeight - scrollBottomTarget.current;
-        trace("ChatHistory scrollToTarget", {
-          hasRef: true,
-          target: scrollBottomTarget.current,
-          scrollHeight,
-          scrollTop,
-          rectHeight: rect.height,
-          hiddenHeight,
-          alreadyIgnoringNextScrollEvent: shouldIgnoreNextScrollEvent.current,
-        });
-        if (scrollTop !== scrollTopTarget) {
-          shouldIgnoreNextScrollEvent.current = true;
-          historyRef.current.scrollTop = scrollTopTarget;
-        }
-      } else {
-        trace("ChatHistory scrollToTarget", {
-          hasRef: false,
-          target: scrollBottomTarget.current,
-        });
-      }
+    const handleHideDeleteModal = useCallback(() => {
+      setShowDeleteModal(false);
+      setDeleteTargetMessage(undefined);
     }, []);
 
-    const snapToBottom = useCallback(() => {
-      trace("ChatHistory snapToBottom");
-      scrollBottomTarget.current = 0;
-      scrollToTarget();
-      setUnreadCount(0);
-    }, [scrollToTarget]);
+    const handleConfirmDelete = useCallback(() => {
+      if (deleteTargetMessage) {
+        deleteChatMessage.call({
+          chatMessageId: deleteTargetMessage._id,
+        });
+      }
+      setShowDeleteModal(false);
+      setDeleteTargetMessage(undefined);
+    }, [deleteTargetMessage]);
 
-    // The rendered element of each message, so replies, pins and links can
-    // scroll to it
-    const messageRefs = useRef(new Map<string, HTMLDivElement>());
-    const registerMessageRef = useCallback(
-      (messageId: string, el: HTMLDivElement | null) => {
-        if (el) {
-          messageRefs.current.set(messageId, el);
-        } else {
-          messageRefs.current.delete(messageId);
+    const handleEdit = useCallback((msg: FilteredChatMessageType) => {
+      setEditingMessageId(msg._id);
+    }, []);
+
+    const handleCancelEdit = useCallback(() => {
+      setEditingMessageId(undefined);
+    }, []);
+
+    const handleSaveEdit = useCallback(
+      (messageId: string, newContent: Descendant[]) => {
+        if (!hasNonTrivialContent(newContent) || hasLoadingImage(newContent)) {
+          return;
         }
+        const cleanedMessage = slateToMessageContent(newContent);
+        editChatMessage.call({
+          chatMessageId: messageId,
+          content: JSON.stringify(cleanedMessage),
+        });
+        setEditingMessageId(undefined);
       },
       [],
     );
 
-    const [pulsingMessageId, setPulsingMessageId] = useState<string>();
-    const scrollToMessage = useCallback((messageId: string) => {
-      const el = messageRefs.current.get(messageId);
-      if (!el) {
-        trace("ChatHistory scrollToMessage: no such message", { messageId });
-        return;
-      }
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-      setPulsingMessageId(messageId);
-    }, []);
-    useEffect(() => {
-      if (!pulsingMessageId) {
-        return undefined;
-      }
-      const timeout = setTimeout(
-        () => setPulsingMessageId(undefined),
-        PULSE_MS,
-      );
-      return () => clearTimeout(timeout);
-    }, [pulsingMessageId]);
-
-    // Kept across renders, so the panes around the history can scroll it from
-    // their own layout effects before this one saves where it is
-    useImperativeHandle(
-      ref,
-      () => ({
-        saveScrollBottomTarget,
-        snapToBottom,
-        scrollToTarget,
-        scrollToMessage,
-      }),
-      [saveScrollBottomTarget, snapToBottom, scrollToTarget, scrollToMessage],
-    );
-
-    // Only the value at mount counts: the parent forgets it once shown
-    const [landingMessageId] = useState(initialMessageId);
-    useLayoutEffect(() => {
-      // Scroll to end of chat on initial mount, then on to the message it was
-      // opened for, if any.
-      trace("ChatHistory snapToBottom on mount");
-      snapToBottom();
-      if (!landingMessageId) {
-        return undefined;
-      }
-      scrollToMessage(landingMessageId);
-      onInitialMessageShown();
-      // ChatPeople renders nothing until its own subscriptions are ready, and
-      // keeping the distance from the bottom as it appears cuts the smooth
-      // scroll short, so land on the message again a moment later. It can
-      // still stop short when they take longer than that.
-      const timeout = setTimeout(
-        () => scrollToMessage(landingMessageId),
-        RESTORE_SETTLE_MS,
-      );
-      return () => clearTimeout(timeout);
-    }, [
-      snapToBottom,
-      scrollToMessage,
-      landingMessageId,
-      onInitialMessageShown,
-    ]);
-
-    useEffect(() => {
-      // Add resize handler that scrolls to target
-      window.addEventListener("resize", scrollToTarget);
-
-      return () => {
-        window.removeEventListener("resize", scrollToTarget);
-      };
-    }, [scrollToTarget]);
-
-    const scrollChat = useCallback(() => {
-      // Whenever we rerender due to new messages arriving, make our
-      // distance-from-bottom match the previous one, if it's larger than some
-      // small fudge factor.  But if the user has actually scrolled into the backlog,
-      // don't move the backlog while they're reading it -- instead, assume they want
-      // to see the same messages in the same position, and adapt the target bottom
-      // distance instead (and count what they haven't seen).
-      const newMessages = visibleMessages.length - seenMessageCount.current;
-      seenMessageCount.current = visibleMessages.length;
-      trace("ChatHistory useLayoutEffect", {
-        scrollBottomTarget: scrollBottomTarget.current,
-        action: scrollBottomTarget.current > NEAR_BOTTOM_PX ? "save" : "snap",
-        messageCount: visibleMessages.length,
-      });
-      if (scrollBottomTarget.current > NEAR_BOTTOM_PX) {
-        saveScrollBottomTarget();
-        if (newMessages > 0) {
-          setUnreadCount((count) => count + newMessages);
-        }
-      } else {
-        snapToBottom();
-      }
-    }, [visibleMessages.length, saveScrollBottomTarget, snapToBottom]);
-
-    useLayoutEffect(() => {
-      scrollChat();
-      // Keyed on every message, reactions included: a reaction on the last
-      // message adds a row of pills below the fold without adding a visible
-      // message
-    }, [scrollChat, chatMessages.length]);
-
-    const { t } = useTranslation();
-
-    trace("ChatHistory render", { messageCount: visibleMessages.length });
+    trace("ChatHistory render", { messageCount: chatMessages.length });
     return (
-      <ChatHistoryWrapper>
-        {unreadCount > 0 && (
-          <UnreadPill type="button" onClick={snapToBottom}>
-            <FontAwesomeIcon icon={faArrowDown} />{" "}
-            {t("chat.newMessages", {
-              count: unreadCount,
-              shown: unreadCount > 99 ? "99+" : unreadCount,
-            })}
-          </UnreadPill>
-        )}
-        <ChatHistoryDiv ref={historyRef} onScroll={onScrollObserved}>
-          {visibleMessages.length === 0 ? (
+      <ChatHistoryDiv ref={scrollRef}>
+        <DeleteChatMessageModal
+          show={showDeleteModal}
+          messageContent={deleteTargetMessage?.content}
+          displayNames={displayNames}
+          selfUserId={selfUser._id}
+          roles={roles}
+          onHide={handleHideDeleteModal}
+          onConfirm={handleConfirmDelete}
+        />
+        <ChatHistoryContent ref={contentRef}>
+          {forkHistory.shownMessages.length === 0 ? (
             <ChatMessageDiv
               key="no-message"
               $isSystemMessage={false}
               $isHighlighted={false}
+              $isEditable={false}
             >
               <span>
                 {t("chat.noChatter", "No chatter yet. Say something?")}
               </span>
             </ChatMessageDiv>
           ) : undefined}
-          {visibleMessages.map((msg, index, messages) => {
+          {forkHistory.shownMessages.map((msg, index, messages) => {
             // Only suppress sender and timestamp if:
             // * this is not the first message
             // * this message was sent by the same person as the previous message
             // * this message was sent within 60 seconds (60000 milliseconds) of the previous message
-            // * this message is not pinned
             const lastMessage = index > 0 ? messages[index - 1] : undefined;
-            const isPinned = !!msg.pinTs;
             const suppressSender =
               !!lastMessage &&
               lastMessage.sender === msg.sender &&
               lastMessage.timestamp.getTime() + 60000 >
                 msg.timestamp.getTime() &&
-              !isPinned;
+              !msg.pinTs;
             const isHighlighted = messageDingsUser(msg, selfUser);
             return (
               <ChatHistoryMessage
                 key={msg._id}
                 message={msg}
-                reactions={reactionsByParent.get(msg._id) ?? NO_REACTIONS}
                 displayNames={displayNames}
                 isSystemMessage={msg.sender === undefined}
                 isHighlighted={isHighlighted}
-                isPinned={isPinned}
-                isReplyTarget={replyingTo === msg._id}
-                isPulsing={pulsingMessageId === msg._id}
                 suppressSender={suppressSender}
                 selfUserId={selfUser._id}
                 roles={roles}
-                registerMessageRef={registerMessageRef}
-                scrollToMessage={scrollToMessage}
-                onReply={onReply}
-                imageOnLoad={scrollChat}
-                canDelete={
-                  msg.sender === selfUser._id &&
-                  !msg.deletedAt &&
-                  !(msg.comment && commentsWithOthersReplies.has(msg._id))
-                }
-                isEditing={editingId === msg._id}
-                onEdit={setEditingId}
-                onEditDone={stopEditing}
-                onDelete={setDeleting}
+                users={users}
+                isEditing={editingMessageId === msg._id}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+                onSaveEdit={handleSaveEdit}
+                onCancelEdit={handleCancelEdit}
               />
             );
           })}
-        </ChatHistoryDiv>
-        <DeleteChatMessageModal
-          message={deleting}
-          displayNames={displayNames}
-          selfUserId={selfUser._id}
-          roles={roles}
-          onHide={stopDeleting}
-        />
-      </ChatHistoryWrapper>
+        </ChatHistoryContent>
+        {forkHistory.extras}
+      </ChatHistoryDiv>
     );
   },
 );
@@ -1288,103 +1033,62 @@ const StyledFancyEditor = styled(FancyEditor)`
   resize: none;
 `;
 
-type ChatInputHandle = {
-  focus: () => void;
-};
+const initialValue: Descendant[] = [
+  {
+    type: "message",
+    children: [
+      {
+        text: "",
+      },
+    ],
+  },
+];
 
 const ChatInput = React.memo(
   ({
-    onHeightChange,
     onMessageSent,
-    huntId,
     puzzleId,
-    puzzles,
-    displayNames,
     disabled,
-    replyingTo,
-    onCancelReply,
-    scrollToMessage,
-    ref,
+    users,
   }: {
-    onHeightChange: () => void;
     onMessageSent: () => void;
-    huntId: string;
     puzzleId: string;
-    puzzles: PuzzleType[];
-    displayNames: Map<string, string>;
     disabled: boolean;
-    replyingTo: string | undefined;
-    onCancelReply: () => void;
-    scrollToMessage: (messageId: string) => void;
-    ref: React.Ref<ChatInputHandle>;
+    users: Meteor.User[];
   }) => {
-    const { t } = useTranslation();
-    const users = useMentionableUsers(huntId);
-    const [uploadImageError, setUploadImageError] = useState<string>();
-    const clearUploadImageError = useCallback(
-      () => setUploadImageError(undefined),
-      [],
-    );
-    const onHeightChangeCb = useCallback(
-      (newHeight: number) => {
-        if (onHeightChange) {
-          trace("ChatInput onHeightChange", { newHeight });
-          onHeightChange();
-        }
-      },
-      [onHeightChange],
-    );
-
-    const [content, setContent] = useState(emptyEditorContent);
+    const [content, setContent] = useState(initialValue);
     const fancyEditorRef = useRef<FancyEditorHandle | null>(null);
-    const onContentChange = useCallback(
-      (newContent: Descendant[]) => {
-        setContent(newContent);
-        onHeightChangeCb(0);
-      },
-      [onHeightChangeCb],
-    );
-    const hasNonTrivialContent = useMemo(
-      () => hasSendableContent(content),
-      [content],
-    );
-    const hasLoadingImage = useMemo(
-      () => hasLoadingImageInContent(content),
-      [content],
-    );
+    const { uploadImageFile, setUploadImageError, renderUploadErrorModal } =
+      Fork.useForkChatImageUpload({
+        puzzleId,
+        fancyEditorRef,
+      });
+    const forkInput = Fork.useForkChatInput({ fancyEditorRef });
 
-    const replyTargetName = useTracker(() => {
-      if (!replyingTo) {
-        return undefined;
-      }
-      const parent = ChatMessages.findOne(replyingTo);
-      if (!parent) {
-        return undefined;
-      }
-      return parent.sender
-        ? (displayNames.get(parent.sender) ?? "???")
-        : "jolly-roger";
-    }, [replyingTo, displayNames]);
-    // A reply is only sent as one while its target is here to be shown; a
-    // parent that has gone would be rejected and the message lost
-    const parentId = replyTargetName === undefined ? undefined : replyingTo;
+    const isContentNonTrivial = useMemo(() => {
+      return hasNonTrivialContent(content);
+    }, [content]);
 
-    // The reply bar takes its height from the history, so say when it comes,
-    // goes or changes, as ChatPeople does
-    useLayoutEffect(() => {
-      onHeightChange();
-    }, [onHeightChange, parentId, replyTargetName]);
+    const isImageLoading = useMemo(() => {
+      return hasLoadingImage(content);
+    }, [content]);
 
     const sendContentMessage = useCallback(() => {
-      if (hasNonTrivialContent && !hasLoadingImage) {
+      if (isContentNonTrivial && !isImageLoading) {
+        // Prepare to send message to server.
+
+        const cleanedMessage = slateToMessageContent(content);
+
+        // Send chat message.
         sendChatMessage.call({
           puzzleId,
-          content: JSON.stringify(cleanEditorMessage(content)),
-          ...(parentId ? { parentId } : {}),
+          content: JSON.stringify(cleanedMessage),
+          ...forkInput.sendArgs,
         });
-        setContent(emptyEditorContent());
+        setContent(initialValue);
         fancyEditorRef.current?.clearInput();
         fancyEditorRef.current?.focus();
+        forkInput.onSent();
         if (onMessageSent) {
           onMessageSent();
         }
@@ -1392,52 +1096,25 @@ const ChatInput = React.memo(
       }
       return false;
     }, [
-      hasNonTrivialContent,
-      hasLoadingImage,
+      isContentNonTrivial,
+      isImageLoading,
       content,
       puzzleId,
-      parentId,
       onMessageSent,
+      forkInput,
     ]);
 
     useBlockUpdate(
-      hasNonTrivialContent
+      isContentNonTrivial
         ? "You're in the middle of typing a message."
         : undefined,
     );
-
-    useImperativeHandle(ref, () => ({
-      focus: () => fancyEditorRef.current?.focus(),
-    }));
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const handleButtonClick = useCallback(() => {
       fileInputRef.current?.click();
     }, []);
-
-    const onUploadFailed = useCallback(
-      (failure: ChatImageUploadFailure) => {
-        if (failure.stage === "convert" || failure.stage === "tooBig") {
-          setUploadImageError(chatImageFailureReason(failure, t));
-        } else if (failure.stage === "request") {
-          setUploadImageError(
-            failure.error?.message ??
-              "S3 presignedPost creation failed, check server settings to ensure S3 image bucket is configured correctly.",
-          );
-        } else {
-          setUploadImageError(
-            `S3 upload failed: ${(failure.error as Error).message}`,
-          );
-        }
-      },
-      [t],
-    );
-    const uploadImageFile = useChatImageUpload(
-      puzzleId,
-      fancyEditorRef,
-      onUploadFailed,
-    );
 
     function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
       const file = e.target.files?.[0];
@@ -1447,53 +1124,21 @@ const ChatInput = React.memo(
         return;
       }
       uploadImageFile(file);
+      e.target.value = "";
     }
 
-    const enabledChatImage = useChatImagesEnabled();
-
-    const errorModal = (
-      <Modal show onHide={clearUploadImageError}>
-        <Modal.Header closeButton>Error uploading image to chat</Modal.Header>
-        <Modal.Body>
-          <p>
-            Something went wrong while uploading images to the chat. Contact
-            admin with the error message for help.
-          </p>
-          <p>Error message: {uploadImageError}</p>
-        </Modal.Body>
-      </Modal>
+    useSubscribe("enabledChatImage");
+    const enabledChatImage = useTracker(
+      () => EnabledChatImage.findOne("enabledChatImage")?.enabled ?? false,
+      [],
     );
 
-    const scrollToReplyTarget = useCallback(() => {
-      if (replyingTo) {
-        scrollToMessage(replyingTo);
-      }
-    }, [scrollToMessage, replyingTo]);
+    const { t } = useTranslation();
 
     return (
       <ChatInputRow>
-        {uploadImageError && createPortal(errorModal, document.body)}
-        {parentId && replyTargetName !== undefined && (
-          <ReplyingTo>
-            <ReplyingToTarget type="button" onClick={scrollToReplyTarget}>
-              <FontAwesomeIcon icon={faReply} />{" "}
-              {t("chat.replyingTo", "Replying to {{name}}", {
-                name: replyTargetName,
-                // The name lands in a text node, so escaping would only show
-                // entities; this goes once both i18n inits switch escapeValue
-                // off
-                interpolation: { escapeValue: false },
-              })}
-            </ReplyingToTarget>
-            <ReplyingToCancel
-              type="button"
-              title={t("chat.cancelReply", "Cancel reply")}
-              onClick={onCancelReply}
-            >
-              <FontAwesomeIcon icon={faTimes} />
-            </ReplyingToCancel>
-          </ReplyingTo>
-        )}
+        {renderUploadErrorModal()}
+        {forkInput.replyBar}
         <InputGroup>
           <StyledFancyEditor
             ref={fancyEditorRef}
@@ -1501,8 +1146,8 @@ const ChatInput = React.memo(
             initialContent={content}
             placeholder={t("chat.chatPrompt", "Chat")}
             users={users}
-            puzzles={puzzles}
-            onContentChange={onContentChange}
+            puzzles={forkInput.puzzles}
+            onContentChange={setContent}
             onSubmit={sendContentMessage}
             uploadImageFile={uploadImageFile}
             disabled={disabled}
@@ -1510,7 +1155,7 @@ const ChatInput = React.memo(
           <Button
             variant="secondary"
             onClick={sendContentMessage}
-            disabled={disabled || !hasNonTrivialContent || hasLoadingImage}
+            disabled={disabled || !isContentNonTrivial || isImageLoading}
           >
             <FontAwesomeIcon icon={faPaperPlane} />
           </Button>
@@ -1534,160 +1179,48 @@ const ChatInput = React.memo(
   },
 );
 
-interface ChatSectionHandle {
-  scrollHistoryToTarget: () => void;
-  // Says whether the history was there to scroll
-  scrollToMessage: (messageId: string) => boolean;
-}
-
 const ChatSection = React.memo(
   ({
     chatDataLoading,
     disabled,
     displayNames,
-    chatMessages,
-    puzzles,
     puzzleId,
     huntId,
     callState,
     callDispatch,
     joinCall,
     selfUser,
-    initialMessageId,
-    onInitialMessageShown,
-    ref,
   }: {
     chatDataLoading: boolean;
     disabled: boolean;
     displayNames: Map<string, string>;
-    chatMessages: FilteredChatMessageType[];
-    puzzles: PuzzleType[];
     puzzleId: string;
     huntId: string;
     callState: CallState;
     callDispatch: React.Dispatch<Action>;
-    joinCall: (options?: JoinCallOptions) => void;
+    joinCall: () => void;
     selfUser: Meteor.User;
-    // A message for the history to land on when it mounts
-    initialMessageId: string | undefined;
-    onInitialMessageShown: () => void;
-    ref: React.Ref<ChatSectionHandle>;
   }) => {
     const historyRef = useRef<React.ComponentRef<typeof ChatHistory>>(null);
-    const inputRef = useRef<ChatInputHandle>(null);
-    const scrollToTargetRequestRef = useRef(false);
-
-    const scrollHistoryToTarget = useCallback(() => {
-      trace("ChatSection scrollHistoryToTarget", {
-        hasRef: !!historyRef.current,
-        alreadyWantsDeferredScroll: scrollToTargetRequestRef.current,
-      });
-      if (historyRef.current) {
-        historyRef.current.scrollToTarget();
-      } else {
-        // useLayoutEffect runs effects depth-first, which means when this
-        // component is being rendered, the layout effects of our children
-        // will fire while historyRef is null.  So if we get a request to
-        // scroll to target during that time window, save it for later, and
-        // fire it off again in our own useLayoutEffect hook.
-        scrollToTargetRequestRef.current = true;
-      }
-    }, []);
-
-    // The message a reply is being written to. The page is reused when the
-    // route changes puzzle in place, and a reply only counts on the puzzle it
-    // was started on.
-    const [replyTarget, setReplyTarget] = useState<{
-      puzzleId: string;
-      messageId: string;
-    }>();
-    const replyingTo =
-      replyTarget?.puzzleId === puzzleId ? replyTarget.messageId : undefined;
-    const onReply = useCallback(
-      (messageId: string) => {
-        setReplyTarget({ puzzleId, messageId });
-        inputRef.current?.focus();
-      },
-      [puzzleId],
-    );
-    const cancelReply = useCallback(() => setReplyTarget(undefined), []);
 
     const onMessageSent = useCallback(() => {
       trace("ChatSection onMessageSent", { hasRef: !!historyRef.current });
-      setReplyTarget(undefined);
       if (historyRef.current) {
-        historyRef.current.snapToBottom();
+        historyRef.current.scrollToBottom();
       }
     }, []);
 
-    const scrollToMessage = useCallback((messageId: string) => {
-      if (!historyRef.current) {
-        return false;
-      }
-      historyRef.current.scrollToMessage(messageId);
-      return true;
-    }, []);
-
-    useImperativeHandle(ref, () => ({
-      scrollHistoryToTarget,
-      scrollToMessage,
-    }));
-
-    useLayoutEffect(() => {
-      trace("ChatSection useLayoutEffect", {
-        wantDeferredScroll: scrollToTargetRequestRef.current,
-        hasRef: !!historyRef.current,
-      });
-      if (scrollToTargetRequestRef.current && historyRef.current) {
-        scrollToTargetRequestRef.current = false;
-        historyRef.current.scrollToTarget();
-      }
-    });
-
-    // Assigned roles only, on purpose: an @operator mention only notifies
-    // assigned operators (queryOperatorsForHunt), so the hunt's default roles
-    // don't highlight it either
-    const roles = useMemo(
-      () => listAssignedRolesForHunt(selfUser, { _id: huntId }),
-      [selfUser, huntId],
-    );
-
-    // Reactions grouped by the message they belong to, built once here
-    // rather than queried by every message
-    const reactionsByParent = useMemo(() => {
-      const byParent = new Map<string, FilteredChatMessageType[]>();
-      chatMessages.forEach((message) => {
-        const parentId = message.parentId;
-        if (!parentId || !isReaction(message)) {
-          return;
-        }
-        let reactions = byParent.get(parentId);
-        if (!reactions) {
-          reactions = [];
-          byParent.set(parentId, reactions);
-        }
-        reactions.push(message);
-      });
-      return byParent;
-    }, [chatMessages]);
-
-    const pinnedMessage = useMemo(() => {
-      let newest: FilteredChatMessageType | undefined;
-      chatMessages.forEach((message) => {
-        if (
-          message.pinTs &&
-          !message.deletedAt &&
-          !isReaction(message) &&
-          (!newest?.pinTs || message.pinTs > newest.pinTs)
-        ) {
-          newest = message;
-        }
-      });
-      return newest;
-    }, [chatMessages]);
-    const pinnedReactions =
-      (pinnedMessage && reactionsByParent.get(pinnedMessage._id)) ??
-      NO_REACTIONS;
+    // We want to have hunt profile data around so we can autocomplete from multiple fields.
+    const profilesLoadingFunc = useSubscribe("huntProfiles", huntId);
+    const profilesLoading = profilesLoadingFunc();
+    const users = useTracker(() => {
+      return profilesLoading
+        ? []
+        : MeteorUsers.find({
+            hunts: huntId,
+            displayName: { $ne: undefined }, // no point completing a user with an unset displayName
+          }).fetch();
+    }, [huntId, profilesLoading]);
 
     trace("ChatSection render", { chatDataLoading });
 
@@ -1701,142 +1234,49 @@ const ChatSection = React.memo(
           huntId={huntId}
           puzzleId={puzzleId}
           disabled={disabled}
-          onHeightChange={scrollHistoryToTarget}
           callState={callState}
           callDispatch={callDispatch}
           joinCall={joinCall}
         />
-        <PinnedMessagePane
-          messageId={pinnedMessage?._id}
-          reactionCount={pinnedReactions.length}
-          onHeightChange={scrollHistoryToTarget}
-        >
-          {pinnedMessage && (
-            <ChatHistoryMessage
-              key={pinnedMessage._id}
-              message={pinnedMessage}
-              reactions={pinnedReactions}
-              displayNames={displayNames}
-              isSystemMessage={pinnedMessage.sender === undefined}
-              isHighlighted={false}
-              isPinned
-              isReplyTarget={false}
-              isPulsing={false}
-              suppressSender={false}
-              selfUserId={selfUser._id}
-              roles={roles}
-              scrollToMessage={scrollToMessage}
-              onReply={onReply}
-              imageOnLoad={scrollHistoryToTarget}
-            />
-          )}
-        </PinnedMessagePane>
-        <ChatHistory
-          ref={historyRef}
-          chatMessages={chatMessages}
-          reactionsByParent={reactionsByParent}
+        <Fork.ForkPinnedMessage
+          Message={ChatHistoryMessage}
           displayNames={displayNames}
           selfUser={selfUser}
-          roles={roles}
-          replyingTo={replyingTo}
-          onReply={onReply}
-          initialMessageId={initialMessageId}
-          onInitialMessageShown={onInitialMessageShown}
+          users={users}
+        />
+        <ChatHistory
+          ref={historyRef}
+          puzzleId={puzzleId}
+          displayNames={displayNames}
+          selfUser={selfUser}
+          huntId={huntId}
+          users={users}
         />
         <ChatInput
-          ref={inputRef}
-          huntId={huntId}
           puzzleId={puzzleId}
-          puzzles={puzzles}
-          displayNames={displayNames}
           disabled={disabled}
-          onHeightChange={scrollHistoryToTarget}
+          users={users}
           onMessageSent={onMessageSent}
-          replyingTo={replyingTo}
-          onCancelReply={cancelReply}
-          scrollToMessage={scrollToMessage}
         />
-        <HighlightsPanel
-          chatMessages={chatMessages}
-          displayNames={displayNames}
-          selfUserId={selfUser._id}
-          roles={roles}
-          scrollToMessage={scrollToMessage}
-          onHeightChange={scrollHistoryToTarget}
-        />
+        <Fork.ForkHighlights displayNames={displayNames} selfUser={selfUser} />
       </ChatSectionDiv>
     );
   },
 );
 
-// The desktop layout embeds the document, so the metadata only needs a way to
-// copy its link out
-const DocumentCopyLinkButton = ({
-  document,
-  user,
-}: {
-  document: GoogleDocumentType;
-  user: Meteor.User;
-}) => {
-  const { t } = useTranslation();
-  // The copy goes to someone else, so it mustn't name this viewer's account
-  const embedUrl = googleDocumentUrl(document, user);
-  const url = embedUrl === undefined ? undefined : shareableUrl(embedUrl);
-  let tooltipText: string;
-  switch (document.value.type) {
-    case "spreadsheet":
-      tooltipText = t(
-        "puzzle.document.copySheetLink",
-        "Copy link to spreadsheet for sharing or advanced features",
-      );
-      break;
-    case "document":
-      tooltipText = t(
-        "puzzle.document.copyDocLink",
-        "Copy link to document for sharing or advanced features",
-      );
-      break;
-    default:
-      return null;
-  }
-  if (!url) {
-    return null;
-  }
-  return (
-    <CopyToClipboardButton
-      variant="link"
-      size="sm"
-      tooltipPlacement="right"
-      tooltipText={tooltipText}
-      text={url}
-    >
-      <FontAwesomeIcon icon={faCopy} />
-    </CopyToClipboardButton>
-  );
-};
-
 const PuzzlePageMetadata = ({
   puzzle,
-  allPuzzles,
-  renderAsLocked,
   bookmarked,
   displayNames,
   document,
-  documentControls,
   isDesktop,
   selfUser,
   onMinimizeMetadata,
 }: {
   puzzle: PuzzleType;
-  // The hunt's puzzles, for the related puzzles under each tag
-  allPuzzles: PuzzleType[];
-  // Takes interest votes instead of guesses
-  renderAsLocked: boolean;
   bookmarked: boolean;
   displayNames: Map<string, string>;
   document?: DocumentType;
-  // The sheet/board switch, or the button that adds a board
-  documentControls?: React.ReactNode;
   isDesktop: boolean;
   selfUser: Meteor.User;
   onMinimizeMetadata: () => void;
@@ -1847,12 +1287,16 @@ const PuzzlePageMetadata = ({
 
   const hunt = useTracker(() => Hunts.findOne(huntId), [huntId]);
   const hasGuessQueue = hunt?.hasGuessQueue ?? false;
-  const huntHasWhiteboard = useHuntHasWhiteboard(huntId);
   const canUpdate = useTracker(
     () => userHasPermissionForAction(Meteor.user(), hunt, "editPuzzles"),
     [hunt],
   );
+  const locked = Fork.useForkLockedPuzzle(puzzle, canUpdate);
 
+  const allPuzzles = useTracker(
+    () => Puzzles.find({ hunt: huntId }).fetch(),
+    [huntId],
+  );
   const allTags = useTracker(
     () => Tags.find({ hunt: huntId }).fetch(),
     [huntId],
@@ -1861,19 +1305,6 @@ const PuzzlePageMetadata = ({
     () => Guesses.find({ hunt: huntId, puzzle: puzzleId }).fetch(),
     [huntId, puzzleId],
   );
-
-  const {
-    interests,
-    myInterest,
-    interestScore,
-    showInterestPopover,
-    interestButtonRef,
-    toggleInterestPopover,
-    hideInterestPopover,
-    renderUnlockModal,
-    unlockModalRef,
-    showUnlockModal,
-  } = usePuzzleInterest(puzzleId, renderAsLocked);
 
   const editModalRef = useRef<React.ComponentRef<typeof PuzzleModalForm>>(null);
   const guessModalRef =
@@ -1936,56 +1367,7 @@ const PuzzlePageMetadata = ({
   );
   const correctGuesses = guesses.filter((guess) => guess.state === "correct");
   const numGuesses = guesses.length;
-
-  // The tags sit on the action row while they fit beside everything else on
-  // one line; otherwise they get a row of their own. Measured from the
-  // elements' own widths (tags are laid out at their natural width in both
-  // places), so moving them doesn't change the answer.
-  const actionRowRef = useRef<HTMLDivElement>(null);
-  const tagsRef = useRef<HTMLDivElement>(null);
-  const [tagsOnOwnRow, setTagsOnOwnRow] = useState(false);
-  const measureTagLayout = useCallback(() => {
-    const row = actionRowRef.current;
-    const tagsEl = tagsRef.current;
-    if (!row || !tagsEl) {
-      return;
-    }
-    const outerWidth = (el: Element) => {
-      const style = window.getComputedStyle(el);
-      return (
-        el.getBoundingClientRect().width +
-        Number.parseFloat(style.marginLeft) +
-        Number.parseFloat(style.marginRight)
-      );
-    };
-    // The tag list renders with display: contents, so the tags themselves
-    // are the holder's grandchildren
-    const tagsWidth = [...tagsEl.querySelectorAll(":scope > * > *")].reduce(
-      (sum, el) => sum + outerWidth(el),
-      0,
-    );
-    const othersWidth = [...row.children]
-      .filter((el) => el !== tagsEl)
-      .reduce((sum, el) => sum + outerWidth(el), 0);
-    setTagsOnOwnRow(tagsWidth + othersWidth > row.clientWidth);
-  }, []);
-  useLayoutEffect(() => {
-    measureTagLayout();
-  }, [measureTagLayout, tags]);
-  useEffect(() => {
-    const row = actionRowRef.current;
-    if (!row) {
-      return undefined;
-    }
-    // The row doesn't wrap and the inline tag holder clips, so a sibling
-    // growing (the buttons operator mode adds, the document link once the
-    // sheet exists) leaves the row the same size: watch the children too,
-    // again once the tags have moved rows and the children have changed.
-    const observer = new ResizeObserver(() => measureTagLayout());
-    observer.observe(row);
-    [...row.children].forEach((child) => observer.observe(child));
-    return () => observer.disconnect();
-  }, [measureTagLayout, tagsOnOwnRow]);
+  const tagLayout = Fork.useInlineTagLayout(tags);
 
   const answersElement =
     correctGuesses.length > 0 ? (
@@ -2026,10 +1408,6 @@ const PuzzlePageMetadata = ({
     document && !isDesktop ? (
       <DocumentDisplay document={document} displayMode="link" user={selfUser} />
     ) : null;
-  const documentCopyLink =
-    document?.provider === "google" && isDesktop ? (
-      <DocumentCopyLinkButton document={document} user={selfUser} />
-    ) : null;
 
   const { t } = useTranslation();
 
@@ -2045,57 +1423,8 @@ const PuzzlePageMetadata = ({
     </Button>
   ) : null;
 
-  let guessButton = null;
-  if (renderAsLocked) {
-    guessButton = (
-      <>
-        <Button
-          ref={interestButtonRef}
-          variant="info"
-          size="sm"
-          onClick={toggleInterestPopover}
-        >
-          <FontAwesomeIcon
-            icon={myInterest ? faLightbulbSolid : faLightbulbRegular}
-          />{" "}
-          {myInterest
-            ? t("puzzle.interest.update", "Update interest")
-            : t("puzzle.interest.register", "I'm interested")}
-          {interestScore > 0 && (
-            <>
-              {" "}
-              <Badge bg="light" text="dark">
-                {interestScore}
-              </Badge>
-            </>
-          )}
-        </Button>
-        <PuzzleInterestPopover
-          puzzleId={puzzleId}
-          lockedSummary={puzzle.lockedSummary}
-          myInterest={myInterest}
-          target={interestButtonRef.current}
-          show={showInterestPopover}
-          placement="bottom"
-          onHide={hideInterestPopover}
-        />
-        {canUpdate && (
-          <Button variant="danger" size="sm" onClick={showUnlockModal}>
-            <FontAwesomeIcon icon={faUnlock} />{" "}
-            {t("puzzle.unlock.button", "Unlock")}
-          </Button>
-        )}
-        {renderUnlockModal && (
-          <PuzzleUnlockModal
-            ref={unlockModalRef}
-            puzzle={puzzle}
-            interests={interests}
-            showOnMount
-          />
-        )}
-      </>
-    );
-  } else if (puzzle.expectedAnswerCount > 0) {
+  let guessButton = locked.actions ?? null;
+  if (!locked.actions && puzzle.expectedAnswerCount > 0) {
     guessButton = hasGuessQueue ? (
       <>
         <Button variant="primary" size="sm" onClick={showGuessModal}>
@@ -2143,20 +1472,18 @@ const PuzzlePageMetadata = ({
   );
 
   const tagList = (
-    <PuzzleMetadataTags ref={tagsRef} $inline={!tagsOnOwnRow}>
-      <StyledTagList
-        puzzle={puzzle}
-        tags={tags}
-        onCreateTag={onCreateTag}
-        onRemoveTag={onRemoveTag}
-        linkToSearch={false}
-        showControls={isDesktop}
-        popoverRelated
-        allPuzzles={allPuzzles}
-        allTags={allTags}
-        emptyMessage={t("tags.puzzleNoTagsYet", "No tags yet")}
-      />
-    </PuzzleMetadataTags>
+    <StyledTagList
+      puzzle={puzzle}
+      tags={tags}
+      onCreateTag={onCreateTag}
+      onRemoveTag={onRemoveTag}
+      linkToSearch={false}
+      showControls={isDesktop}
+      popoverRelated
+      allPuzzles={allPuzzles}
+      allTags={allTags}
+      emptyMessage={t("tags.puzzleNoTagsYet", "No tags yet")}
+    />
   );
 
   return (
@@ -2169,21 +1496,22 @@ const PuzzlePageMetadata = ({
         tags={allTags}
         onSubmit={onEdit}
       />
-      <PuzzleMetadataActionRow ref={actionRowRef}>
+      <PuzzleMetadataActionRow ref={tagLayout.rowRef}>
         <BookmarkButton
           puzzleId={puzzleId}
           bookmarked={bookmarked}
           variant="link"
           size="sm"
         />
-        {huntHasWhiteboard && (
-          <ShowOnBoardLink huntId={huntId} puzzleId={puzzleId} />
-        )}
         {puzzleLink}
         {documentLink}
-        {documentCopyLink}
-        {documentControls}
-        {!tagsOnOwnRow && tagList}
+        <Fork.ForkMetadataLinks
+          puzzle={puzzle}
+          document={document}
+          isDesktop={isDesktop}
+          selfUser={selfUser}
+        />
+        {!tagLayout.onOwnRow && tagLayout.holder(tagList)}
         <PuzzleMetadataButtons>
           {editButton}
           {imageInsert}
@@ -2191,28 +1519,16 @@ const PuzzlePageMetadata = ({
           {minimizeMetadataButton}
         </PuzzleMetadataButtons>
       </PuzzleMetadataActionRow>
-      {renderAsLocked && puzzle.lockedSummary && (
-        <PuzzleMetadataRow>
-          {/* A margin, since the flex row drops a plain space */}
-          <strong className="me-1">
-            {t("puzzle.locked.summaryLabel", "Locked puzzle")}:
-          </strong>
-          {puzzle.lockedSummary}
-        </PuzzleMetadataRow>
+      {locked.summary && (
+        <PuzzleMetadataRow>{locked.summary}</PuzzleMetadataRow>
       )}
       <PuzzleMetadataRow>{answersElement}</PuzzleMetadataRow>
-      {tagsOnOwnRow && <PuzzleMetadataRow>{tagList}</PuzzleMetadataRow>}
+      {tagLayout.onOwnRow && (
+        <PuzzleMetadataRow>{tagLayout.holder(tagList)}</PuzzleMetadataRow>
+      )}
     </PuzzleMetadata>
   );
 };
-
-// Block-level, so the help text goes underneath, and wrapping, so every
-// option stays on screen in a phone-width modal
-const GuessToggleButtonGroup = styled(ToggleButtonGroup)`
-  display: flex;
-  flex-wrap: wrap;
-  width: fit-content;
-`;
 
 const GuessTable = styled.div`
   display: grid;
@@ -2221,8 +1537,8 @@ const GuessTable = styled.div`
     [answer] auto
     [timestamp] auto
     [submitter] auto
-    [direction] max-content
-    [confidence] max-content;
+    [direction] 4em
+    [confidence] 4em;
   border-bottom: 1px solid #ddd;
   ${mediaBreakpointDown(
     "sm",
@@ -2400,10 +1716,6 @@ type PuzzleGuessModalHandle = {
   show: () => void;
 };
 
-// New guesses start out as a confident forward solve, the common case
-const DEFAULT_GUESS_DIRECTION = 10;
-const DEFAULT_GUESS_CONFIDENCE = 100;
-
 const PuzzleGuessModal = ({
   puzzle,
   guesses,
@@ -2416,10 +1728,14 @@ const PuzzleGuessModal = ({
   ref: React.Ref<PuzzleGuessModalHandle>;
 }) => {
   const [guessInput, setGuessInput] = useState("");
-  const [directionInput, setDirectionInput] = useState(DEFAULT_GUESS_DIRECTION);
-  const [confidenceInput, setConfidenceInput] = useState(
-    DEFAULT_GUESS_CONFIDENCE,
+  const [directionInput, setDirectionInput] = useState(
+    Fork.DEFAULT_GUESS_DIRECTION,
   );
+  const [haveSetDirection, setHaveSetDirection] = useState(true);
+  const [confidenceInput, setConfidenceInput] = useState(
+    Fork.DEFAULT_GUESS_CONFIDENCE,
+  );
+  const [haveSetConfidence, setHaveSetConfidence] = useState(true);
   const [confirmingSubmit, setConfirmingSubmit] = useState(false);
   const [confirmationMessage, setConfirmationMessage] = useState("");
   const [submitState, setSubmitState] = useState(PuzzleGuessSubmitState.IDLE);
@@ -2442,95 +1758,93 @@ const PuzzleGuessModal = ({
       setConfirmingSubmit(false);
     }, []);
 
+  const onDirectionInputChange = useCallback((value: number) => {
+    setHaveSetDirection(true);
+    setDirectionInput(value);
+  }, []);
+
+  const onConfidenceInputChange = useCallback((value: number) => {
+    setHaveSetConfidence(true);
+    setConfidenceInput(value);
+  }, []);
+
   const solvedness = useMemo(() => {
     return computeSolvedness(puzzle);
   }, [puzzle]);
 
-  // Operators mark guesses from the notification toasts. Those reach anyone
-  // who may operate the queue and follows it (by default, those whose
-  // assigned role lets them, not the hunt's default roles), and stay hidden
-  // while the operator interface is off
-  const [followsGuessQueue] = useGuessQueueNotificationsForHunt(puzzle.hunt);
-  const getsGuessToasts = useTracker(() => {
-    const user = Meteor.user();
-    const hunt = Hunts.findOne(puzzle.hunt);
-    return (
-      userHasPermissionForAction(user, hunt, "operateGuessQueue") &&
-      (followsGuessQueue ??
-        userHasPermissionForAction(user, hunt, "operateGuessQueue", {
-          includeDefaultRoles: false,
-        }))
-    );
-  }, [puzzle.hunt, followsGuessQueue]);
-  // Only an explicit switch to Solver view hides the toasts (see
-  // NotificationCenter), not the mode someone starts in
-  const [operatorActionsHiddenByHunt] = useOperatorActionsHidden();
-  const operatorActionsHidden = operatorActionsHiddenByHunt[puzzle.hunt];
-
-  const onSubmitGuess = useCallback(
-    (hideModal: () => void) => {
-      const strippedGuess = guessInput.replaceAll(/\s/g, "");
-      const repeatGuess = guesses.find((g) => {
-        return g.guess.replaceAll(/\s/g, "") === strippedGuess;
-      });
-      if ((repeatGuess || solvedness !== "unsolved") && !confirmingSubmit) {
-        const repeatGuessStr = repeatGuess
-          ? t(
-              "puzzle.answerOrGuess.repeatAnswer",
-              "This answer has already been submitted. ",
-            )
-          : "";
-        const solvednessStr = {
-          solved: t(
-            "puzzle.answerOrGuess.alreadySolved",
-            "This puzzle has already been solved. ",
-          ),
-          noAnswers: t(
-            "puzzle.answerOrGuess.expectNoAnswer",
-            "This puzzle does not expect any answers to be submitted. ",
-          ),
-          unsolved: "",
-        }[solvedness];
-        const msg = `${solvednessStr} ${repeatGuessStr} ${t("puzzle.answerOrGuess.areYouSure", "Are you sure you want to submit this guess?")}`;
-        setConfirmationMessage(msg);
-        setConfirmingSubmit(true);
-      } else {
-        createGuess.call(
-          {
-            puzzleId: puzzle._id,
-            guess: guessInput,
-            direction: directionInput,
-            confidence: confidenceInput,
-          },
-          (error) => {
-            if (error) {
-              setSubmitError(error.message);
-              setSubmitState(PuzzleGuessSubmitState.FAILED);
-            } else {
-              // Reset for the next guess and dismiss the dialog
-              setGuessInput("");
-              setDirectionInput(DEFAULT_GUESS_DIRECTION);
-              setConfidenceInput(DEFAULT_GUESS_CONFIDENCE);
-              setSubmitError("");
-              setSubmitState(PuzzleGuessSubmitState.IDLE);
-              hideModal();
-            }
-            setConfirmingSubmit(false);
-          },
-        );
-      }
-    },
-    [
-      guesses,
-      puzzle._id,
-      solvedness,
-      guessInput,
-      directionInput,
-      confidenceInput,
-      confirmingSubmit,
-      t,
-    ],
-  );
+  const onSubmitGuess = useCallback(() => {
+    const strippedGuess = guessInput.replaceAll(/\s/g, "");
+    const repeatGuess = guesses.find((g) => {
+      return g.guess.replaceAll(/\s/g, "") === strippedGuess;
+    });
+    if ((repeatGuess || solvedness !== "unsolved") && !confirmingSubmit) {
+      const repeatGuessStr = repeatGuess
+        ? t(
+            "puzzle.answerOrGuess.repeatAnswer",
+            "This answer has already been submitted. ",
+          )
+        : "";
+      const solvednessStr = {
+        solved: t(
+          "puzzle.answerOrGuess.alreadySolved",
+          "This puzzle has already been solved. ",
+        ),
+        noAnswers: t(
+          "puzzle.answerOrGuess.expectNoAnswer",
+          "This puzzle does not expect any answers to be submitted. ",
+        ),
+        unsolved: "",
+      }[solvedness];
+      const msg = `${solvednessStr} ${repeatGuessStr} ${t("puzzle.answerOrGuess.areYouSure", "Are you sure you want to submit this guess?")}`;
+      setConfirmationMessage(msg);
+      setConfirmingSubmit(true);
+    } else if (!haveSetDirection || !haveSetConfidence) {
+      setSubmitError(
+        t(
+          "puzzle.answerOrGuess.needDirectionAndConfidence",
+          "Please set a direction and confidence for your guess.",
+        ),
+      );
+      setSubmitState(PuzzleGuessSubmitState.FAILED);
+    } else {
+      createGuess.call(
+        {
+          puzzleId: puzzle._id,
+          guess: guessInput,
+          direction: directionInput,
+          confidence: confidenceInput,
+        },
+        (error) => {
+          if (error) {
+            setSubmitError(error.message);
+            setSubmitState(PuzzleGuessSubmitState.FAILED);
+          } else {
+            // Reset for the next guess and dismiss the dialog
+            setGuessInput("");
+            setHaveSetConfidence(true);
+            setConfidenceInput(Fork.DEFAULT_GUESS_CONFIDENCE);
+            setHaveSetDirection(true);
+            setDirectionInput(Fork.DEFAULT_GUESS_DIRECTION);
+            setSubmitError("");
+            setSubmitState(PuzzleGuessSubmitState.IDLE);
+            formRef.current?.hide();
+          }
+          setConfirmingSubmit(false);
+        },
+      );
+    }
+  }, [
+    guesses,
+    puzzle._id,
+    solvedness,
+    guessInput,
+    directionInput,
+    confidenceInput,
+    confirmingSubmit,
+    haveSetDirection,
+    haveSetConfidence,
+    t,
+  ]);
 
   const idPrefix = useId();
 
@@ -2591,86 +1905,28 @@ const PuzzleGuessModal = ({
         </Col>
       </FormGroup>
 
-      <FormGroup as={Row} className="mb-3">
-        <FormLabel column xs={3} id={`${idPrefix}-guess-direction-label`}>
-          {t("puzzle.answerOrGuess.direction", "Solve direction")}:
-        </FormLabel>
-        <Col xs={9}>
-          <GuessToggleButtonGroup
-            type="radio"
-            name={`${idPrefix}-guess-direction`}
-            aria-labelledby={`${idPrefix}-guess-direction-label`}
-            value={directionInput}
-            onChange={setDirectionInput}
-          >
-            {GUESS_DIRECTION_LEVELS.map(({ level, value, toggle }) => (
-              <ToggleButton
-                key={level}
-                id={`${idPrefix}-guess-direction-${level}`}
-                variant={toggle.variant}
-                value={value}
-                disabled={puzzle.deleted}
-              >
-                {t(toggle.key, toggle.label)}
-              </ToggleButton>
-            ))}
-          </GuessToggleButtonGroup>
-          <FormText>
-            {t(
-              "puzzle.answerOrGuess.directionOptionsHelp",
-              "Select the direction of your solve.",
-            )}
-          </FormText>
-        </Col>
-      </FormGroup>
-
-      <FormGroup as={Row} className="mb-3">
-        <FormLabel column xs={3} id={`${idPrefix}-guess-confidence-label`}>
-          {t("puzzle.answerOrGuess.confidence", "Confidence")}
-        </FormLabel>
-        <Col xs={9}>
-          <GuessToggleButtonGroup
-            type="radio"
-            name={`${idPrefix}-guess-confidence`}
-            aria-labelledby={`${idPrefix}-guess-confidence-label`}
-            value={confidenceInput}
-            onChange={setConfidenceInput}
-          >
-            {GUESS_CONFIDENCE_LEVELS.map(({ level, value, toggle }) => (
-              <ToggleButton
-                key={level}
-                id={`${idPrefix}-guess-confidence-${level}`}
-                variant={toggle.variant}
-                value={value}
-                disabled={puzzle.deleted}
-              >
-                {t(toggle.key, toggle.label)}
-              </ToggleButton>
-            ))}
-          </GuessToggleButtonGroup>
-          <FormText>
-            {t(
-              "puzzle.answerOrGuess.confidenceOptionsHelp",
-              "Tell us how confident you are about your guess.",
-            )}
-          </FormText>
-        </Col>
-      </FormGroup>
+      <Fork.ForkGuessLevelInputs
+        direction={directionInput}
+        confidence={confidenceInput}
+        onDirection={onDirectionInputChange}
+        onConfidence={onConfidenceInputChange}
+        disabled={puzzle.deleted}
+      />
 
       {guesses.length === 0 ? (
         <div>
           {t("puzzle.answerOrGuess.noGuesses", "No previous submissions.")}{" "}
         </div>
       ) : (
-        <>
-          <div>
+        [
+          <div key="label">
             {t(
               "puzzle.answerOrGuess.previousSubmissions",
               "Previous submissions",
             )}
             :
-          </div>
-          <GuessTable>
+          </div>,
+          <GuessTable key="table">
             {sortedBy(guesses, (g) => g.createdAt)
               .toReversed()
               .map((guess) => {
@@ -2716,21 +1972,9 @@ const PuzzleGuessModal = ({
                   </GuessRow>
                 );
               })}
-          </GuessTable>
-          {getsGuessToasts && (
-            <Alert variant="info" className="mt-3">
-              {operatorActionsHidden
-                ? t(
-                    "puzzle.answerOrGuess.operatorHint.switchToDeputy",
-                    'To mark answers correct or incorrect, use the popup alerts. To see alerts, turn on Deputy View: open the profile menu in the top-right, and choose "Switch to Deputy".',
-                  )
-                : t(
-                    "puzzle.answerOrGuess.operatorHint.reload",
-                    "To mark answers correct or incorrect, use the popup alerts. If you've dismissed them, reload the page.",
-                  )}
-            </Alert>
-          )}
-        </>
+          </GuessTable>,
+          <Fork.ForkGuessOperatorHint key="hint" huntId={puzzle.hunt} />,
+        ]
       )}
       {confirmingSubmit ? (
         <Alert variant="warning">{confirmationMessage}</Alert>
@@ -2916,10 +2160,13 @@ const PuzzlePageMultiplayerDocument = React.memo(
   ({
     document,
     selfUser,
+    children,
   }: {
     document?: DocumentType;
     selfUser: Meteor.User;
+    children?: React.ReactNode;
   }) => {
+    const forkInner = Fork.useForkDocumentInner(selfUser);
     let inner = (
       <DocumentMessage>
         Attempting to load collaborative document...
@@ -2936,7 +2183,13 @@ const PuzzlePageMultiplayerDocument = React.memo(
       );
     }
 
-    return <PuzzleDocumentDiv>{inner}</PuzzleDocumentDiv>;
+    inner = forkInner ?? inner;
+    return (
+      <PuzzleDocumentDiv>
+        {inner}
+        {children}
+      </PuzzleDocumentDiv>
+    );
   },
 );
 
@@ -3036,73 +2289,34 @@ const PuzzleDeletedModal = ({
   return createPortal(modal, document.body);
 };
 
-const NarrowPaneToggle = styled.div`
-  display: flex;
-  justify-content: center;
-  padding: 4px;
-`;
-
-const NarrowPanes = styled.div`
-  flex: 1 1 auto;
-  min-height: 0;
-  position: relative;
-`;
-
-// Chat stays mounted (and laid out, which its scrolling relies on) while
-// hidden, so a call keeps playing and an unsent message survives switching
-// panes.
-const NarrowPane = styled.div<{ $hidden?: boolean }>`
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  visibility: ${({ $hidden }) => ($hidden ? "hidden" : "visible")};
-  z-index: ${({ $hidden }) => ($hidden ? -1 : "auto")};
-`;
-
+// The board page reuses this page's chat and call around its own canvas, on
+// its hidden puzzle: content replaces the puzzle's document and metadata, and
+// a new showContentFor brings it back into view on a narrow screen (a link to
+// a board comment).
 type PuzzlePageProps = {
-  // The whiteboard reuses this page's chat and call around its own canvas, on
-  // its hidden puzzle: content replaces the puzzle's document and metadata.
   puzzleIdOverride?: string;
   content?: React.ReactNode;
-  // A new value brings the content back into view on a narrow screen (a link
-  // to a whiteboard comment).
   showContentFor?: string;
 };
 
 const PuzzlePage = React.memo((props: PuzzlePageProps) => {
-  const { puzzleIdOverride, content, showContentFor } = props;
   const puzzlePageDivRef = useRef<HTMLDivElement | null>(null);
-  const chatSectionRef = useRef<ChatSectionHandle | null>(null);
-  // One chat width is kept across puzzles
-  const [persistedSidebarWidth, setPersistedSidebarWidth] =
-    usePersistedSidebarWidth(DefaultSidebarWidth);
-  const [sidebarWidth, setSidebarWidth] = useState(persistedSidebarWidth);
+  const [sidebarWidth, setSidebarWidth] = useState(
+    Fork.useRememberedSidebarWidth(DefaultSidebarWidth),
+  );
   const [isChatMinimized, setIsChatMinimized] = useState(false);
   const [isMetadataMinimized, setIsMetadataMinimized] = useState(false);
   const [isDesktop, setIsDesktop] = useState(
     window.innerWidth >= MinimumDesktopWidth,
   );
-  const [narrowPane, setNarrowPane] = useState<"content" | "chat">("content");
-  useEffect(() => {
-    if (showContentFor) setNarrowPane("content");
-  }, [showContentFor]);
-  const outerBoardFocus = useContext(BoardFocusContext);
 
   const huntId = useParams<"huntId">().huntId!;
   const routePuzzleId = useParams<"puzzleId">().puzzleId;
-  const puzzleId = puzzleIdOverride ?? routePuzzleId!;
+  const puzzleId = props.puzzleIdOverride ?? routePuzzleId!;
   const idPrefix = useId();
-  const location = useLocation();
-  // Chat notifications link straight to the message that dinged
-  const messageIdFromHash = /^#msg=(.+)$/.exec(location.hash)?.[1];
 
-  // Add the current user to the collection of people viewing this puzzle,
-  // noting whether the tab is actually visible (re-subscribing when that
-  // changes, which is what the viewer list's status dots go on).
+  // Add the current user to the collection of people viewing this puzzle.
   const subscribersTopic = `puzzle:${puzzleId}`;
-  const visible = useDocumentVisible();
-  const focused = useDocumentFocused();
 
   // Get the _list_ of subscribers to this puzzle and the _count_ of subscribers
   // for all puzzles (it's OK if the latter trickles in)
@@ -3114,10 +2328,6 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
 
   const displayNamesLoading = useSubscribeDisplayNames(huntId);
 
-  // The hunt's puzzles and tags, and the user's bookmarks, come from HuntApp's
-  // subscription, which stays up as the user moves between puzzles. This
-  // page's own subscription is just what's specific to this puzzle.
-  const huntPuzzlesLoading = useContext(HuntPuzzlesLoadingContext);
   const puzzleLoading = useTypedSubscribe(puzzleForPuzzlePage, {
     puzzleId,
     huntId,
@@ -3145,6 +2355,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   //   assume it's deleted until the puzzle loads)
   // * Puzzle metadata needs puzzles, tags, documents, guesses, and display
   //   names
+  const huntPuzzlesLoading = useContext(HuntPuzzlesLoadingContext);
   const puzzleDataLoading =
     huntPuzzlesLoading ||
     puzzleLoading() ||
@@ -3160,174 +2371,32 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     [puzzleDataLoading, chatDataLoading],
   );
 
-  // Unchanged messages keep their objects, so their memoised rows don't render
-  // again when another message arrives
-  const chatMessages: FilteredChatMessageType[] =
-    useObservedFind(
-      () =>
-        chatDataLoading
-          ? undefined
-          : ChatMessages.find({ puzzle: puzzleId }, { sort: { timestamp: 1 } }),
-      [puzzleId, chatDataLoading],
-    ) ?? NO_CHAT_MESSAGES;
-
-  // The hunt's puzzles (from HuntApp's subscription), for the editor's
-  // !-completion and for rendering puzzle links in messages
-  const puzzles = useTracker(
+  const chatMessageCount = useTracker(
     () =>
-      puzzleDataLoading
-        ? []
-        : Puzzles.find({ hunt: huntId, kind: { $ne: "whiteboard" } }).fetch(),
-    [puzzleDataLoading, huntId],
-  );
-  const puzzleTitles = useMemo(
-    () => new Map(puzzles.map((p) => [p._id, p.title])),
-    [puzzles],
+      chatDataLoading ? 0 : ChatMessages.find({ puzzle: puzzleId }).count(),
+    [puzzleId, chatDataLoading],
   );
 
-  // Sorted by when they were made, so the "first" document (the sheet)
-  // always has consistent meaning. A puzzle's board, when it has one, is
-  // the other side (see docs/puzzle-boards.md).
-  const documents = useTracker(
-    () =>
-      puzzleDataLoading
-        ? []
-        : Documents.find(
-            { puzzle: puzzleId },
-            { sort: { createdAt: 1 } },
-          ).fetch(),
-    [puzzleDataLoading, puzzleId],
-  );
-  const boardOff = useTracker(() => Flags.active("disable.board"), []);
-  const sheetDocument = documents.find((d) => d.provider !== "board");
-  const boardDocument = boardOff
-    ? undefined
-    : documents.flatMap((d) => (d.provider === "board" ? [d] : []))[0];
-  const bothSides = !!sheetDocument && !!boardDocument;
-
-  // Which side shows: what the address asks for (?doc=), else this
-  // browser's last choice, else wherever more people were when it first
-  // loaded, else the sheet
-  const [searchParams, setSearchParams] = useSearchParams();
-  const docParam = searchParams.get("doc");
-  const [savedSide, saveSide] = usePuzzleShownSide(puzzleId);
-  const [busierSide, setBusierSide] = useState<{
-    puzzleId: string;
-    side: Side;
-  }>();
-  useEffect(() => {
-    if (!bothSides || savedSide || busierSide?.puzzleId === puzzleId) return;
-    if (subscribersLoading()) return;
-    const counts = { sheet: 0, board: 0 };
-    Subscribers.find({
-      name: subscribersTopic,
-      visible: true,
-      user: { $ne: Meteor.userId() ?? "" },
-    }).forEach((s) => {
-      if (s.side) counts[s.side] += 1;
-    });
-    setBusierSide({
-      puzzleId,
-      side: counts.board > counts.sheet ? "board" : "sheet",
-    });
-  }, [
-    bothSides,
-    savedSide,
-    busierSide,
+  const fork = Fork.useForkPuzzlePage({
+    huntId,
     puzzleId,
-    subscribersLoading,
+    content: props.content,
+    showContentFor: props.showContentFor,
     subscribersTopic,
-  ]);
-  let shown: Side = boardDocument && !sheetDocument ? "board" : "sheet";
-  if (bothSides) {
-    if (docParam === "board" || docParam === "sheet") {
-      shown = docParam;
-    } else if (savedSide) {
-      shown = savedSide;
-    } else if (busierSide?.puzzleId === puzzleId) {
-      shown = busierSide.side;
-    }
-  }
-  const showSide = useCallback(
-    (side: Side) => {
-      saveSide(side);
-      if (searchParams.has("doc")) {
-        setSearchParams(
-          (params) => {
-            params.delete("doc");
-            return params;
-          },
-          { replace: true },
-        );
-      }
-    },
-    [saveSide, searchParams, setSearchParams],
-  );
-  const document = shown === "board" ? boardDocument : sheetDocument;
-  const { sheetMounted, boardMounted, boardPaused, preload } = useSideMounts({
-    hasBoard: bothSides,
-    shown,
-    visible,
+    subscribersLoading,
+    puzzleDataLoading,
+    chatDataLoading,
+    displayNames,
+    isDesktop,
+    isChatMinimized,
+    setIsChatMinimized,
   });
-
-  // Here, noting whether the tab is actually visible (re-subscribing when
-  // that changes, which is what the viewer list's status dots go on), and on
-  // a puzzle with a board, which side it shows and whether it has focus
   useSubscribe("subscribers.inc", subscribersTopic, {
     puzzle: puzzleId,
     hunt: huntId,
-    visible,
-    ...(bothSides ? { side: shown, focused } : {}),
+    ...fork.subscriberArgs,
   });
-
-  // How many others are on each side, for the switch
-  const sideCounts = useTracker(() => {
-    const counts = { sheet: 0, board: 0 };
-    if (!bothSides) return counts;
-    Subscribers.find({
-      name: subscribersTopic,
-      visible: true,
-      user: { $ne: Meteor.userId() ?? "" },
-    }).forEach((s) => {
-      if (s.side) counts[s.side] += 1;
-    });
-    return counts;
-  }, [bothSides, subscribersTopic]);
-
-  const goTo = useCallback(
-    (user: string, side: Side) => {
-      showSide(side);
-      setNarrowPane("content");
-      if (side === "board") followOnBoard(user);
-    },
-    [showSide],
-  );
-  const puzzleSides = useMemo<PuzzleSides | undefined>(
-    () =>
-      bothSides ? { topic: subscribersTopic, shown, goTo, preload } : undefined,
-    [bothSides, subscribersTopic, shown, goTo, preload],
-  );
-
-  // Showing a comment from chat switches to the board: on a narrow screen,
-  // to the board's pane, and on a puzzle with a board, to its side.
-  const boardFocus = useMemo<BoardFocus | undefined>(() => {
-    if (outerBoardFocus) {
-      return {
-        focusComment: (threadId) => {
-          setNarrowPane("content");
-          outerBoardFocus.focusComment(threadId);
-        },
-      };
-    }
-    if (!boardDocument) return undefined;
-    return {
-      focusComment: (threadId) => {
-        if (bothSides) showSide("board");
-        setNarrowPane("content");
-        focusBoardComment(threadId);
-      },
-    };
-  }, [outerBoardFocus, boardDocument, bothSides, showSide]);
+  const { document } = fork;
 
   const activePuzzle = useTracker(
     () => Puzzles.findOneAllowingDeleted(puzzleId),
@@ -3338,44 +2407,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     [puzzleId],
   );
 
-  // While locked (and the hunt allows locked puzzles) the puzzle takes
-  // interest votes instead of guesses
-  const allowUnlockablePuzzles = useTracker(
-    () => Hunts.findOne(huntId)?.allowUnlockablePuzzles ?? false,
-    [huntId],
-  );
-  const renderAsLocked =
-    (activePuzzle?.locked ?? false) && allowUnlockablePuzzles;
-  // The interest in it; fine for it to trickle in
-  useTypedSubscribe(renderAsLocked ? puzzleInterestsForHunt : undefined, {
-    huntId,
-    puzzleId,
-  });
-
   const selfUser = useTracker(() => Meteor.user()!, []);
-
-  // Operators give a puzzle a board, as they give it a sheet
-  const mayAddBoard = useTracker(
-    () =>
-      !Flags.active("disable.board") &&
-      !!Settings.findOne({ name: "board.service" }) &&
-      userMayWritePuzzlesForHunt(Meteor.user(), Hunts.findOne(huntId)),
-    [huntId],
-  );
-  const [addingBoard, setAddingBoard] = useState(false);
-  const [addBoardError, setAddBoardError] = useState<string>();
-  const addBoard = useCallback(() => {
-    setAddingBoard(true);
-    setAddBoardError(undefined);
-    ensureBoard.call({ huntId, puzzleId }, (error) => {
-      setAddingBoard(false);
-      if (error) {
-        setAddBoardError(error.reason ?? error.message);
-      } else {
-        showSide("board");
-      }
-    });
-  }, [huntId, puzzleId, showSide]);
 
   const { t } = useTranslation();
 
@@ -3407,203 +2439,31 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     dispatch,
     joinCall,
     joinElsewhere,
-  } = useCallState({
-    huntId,
-    puzzleId,
-    tabId,
-    // The chat holds the full call panel, so the navbar chip stands in only
-    // while that's off screen: minimised on desktop, or behind the board in
-    // the narrow layout
-    panelVisible: isDesktop
-      ? !isChatMinimized
-      : (!content && !boardDocument) || narrowPane === "chat",
-  });
+  } = useCallState({ huntId, puzzleId, tabId, ...fork.callArgs });
 
   const onResize = useCallback(() => {
     setIsDesktop(window.innerWidth >= MinimumDesktopWidth);
-    trace("PuzzlePage onResize", { hasRef: !!chatSectionRef.current });
-    if (chatSectionRef.current) {
-      chatSectionRef.current.scrollHistoryToTarget();
-    }
+    trace("PuzzlePage onResize");
   }, []);
-
-  // Messages that arrive while the chat is minimised show as ticker toasts
-  // and count on the restore button until it is restored or they are
-  // dismissed. The page is reused when the route changes puzzle in place, so
-  // each is kept with its puzzle and only shown on that one.
-  const [tickerQueue, setTickerQueue] = useState<TickerToastType[]>([]);
-  const [messagesWhileMinimized, setMessagesWhileMinimized] = useState<
-    { puzzleId: string; id: string }[]
-  >([]);
-  const tickerToasts = useMemo(
-    () => tickerQueue.filter((m) => m.puzzleId === puzzleId),
-    [tickerQueue, puzzleId],
-  );
-  const missedMessages = useMemo(
-    () => messagesWhileMinimized.filter((m) => m.puzzleId === puzzleId),
-    [messagesWhileMinimized, puzzleId],
-  );
-  const [isTickerHovered, setIsTickerHovered] = useState(false);
-  const tickerHoverTimeout = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const tickerChannel = useRef<BroadcastChannel>(undefined);
-  const lastSeenMessageTs = useRef(0);
-  // The puzzle that timestamp belongs to
-  const lastSeenPuzzleId = useRef(puzzleId);
-  // A message for the chat history to land on when it next mounts, rather
-  // than the bottom: one a ticker toast or a #msg= link brings the chat back
-  // for, or a link followed before the history is showing. The history says
-  // once it has.
-  const [pendingScrollTo, setPendingScrollTo] = useState<string>();
-  const clearPendingScrollTo = useCallback(
-    () => setPendingScrollTo(undefined),
-    [],
-  );
-
-  useEffect(() => {
-    const channel = new BroadcastChannel(`puzzle_ticker_${puzzleId}`);
-    channel.addEventListener("message", (event: MessageEvent) => {
-      const message: unknown = event.data;
-      if (!isTickerSyncMessage(message)) {
-        return;
-      }
-      switch (message.type) {
-        case "dismiss":
-          setTickerQueue((prev) => prev.filter((m) => m.id !== message.id));
-          if (!message.auto) {
-            setMessagesWhileMinimized((prev) =>
-              prev.filter((m) => m.id !== message.id),
-            );
-          }
-          break;
-        case "clear":
-          setTickerQueue([]);
-          setMessagesWhileMinimized([]);
-          break;
-        default:
-          message satisfies never;
-      }
-    });
-    tickerChannel.current = channel;
-    return () => {
-      channel.close();
-      tickerChannel.current = undefined;
-    };
-  }, [puzzleId]);
-
-  const broadcastTicker = useCallback((message: TickerSyncMessage) => {
-    tickerChannel.current?.postMessage(message);
-  }, []);
-
-  const clearTicker = useCallback(() => {
-    setTickerQueue([]);
-    setMessagesWhileMinimized([]);
-    setIsTickerHovered(false);
-    broadcastTicker({ type: "clear" });
-  }, [broadcastTicker]);
 
   const minimizeChat = useCallback(() => {
     setIsChatMinimized(true);
   }, []);
 
-  const restoreChatToMessage = useCallback(
-    (messageId?: string) => {
-      setPendingScrollTo(messageId);
+  const restoreChat = useCallback(() => {
+    setIsChatMinimized(false);
+  }, []);
+
+  useEffect(
+    () => {
+      // Any time a new chat message comes in, show the chat again.
+      if (Fork.minimisedChatShowsTicker) return;
       setIsChatMinimized(false);
-      clearTicker();
     },
-    [clearTicker],
+    // Trigger whenever chatMessageCount changes, even if we don't actually use
+    // it in the effect, since we want to restore the chat pane whenever a new message comes in.
+    [chatMessageCount],
   );
-
-  const restoreChat = useCallback(
-    () => restoreChatToMessage(),
-    [restoreChatToMessage],
-  );
-
-  useEffect(() => {
-    if (chatDataLoading) {
-      // chatMessages is empty until then, which is not the same as nothing
-      // having been seen
-      return;
-    }
-    const newest = chatMessages.at(-1)?.timestamp.getTime() ?? 0;
-    if (lastSeenPuzzleId.current !== puzzleId) {
-      // Another puzzle's history is not news
-      lastSeenPuzzleId.current = puzzleId;
-      lastSeenMessageTs.current = newest;
-      setIsTickerHovered(false);
-      return;
-    }
-    if (!isChatMinimized) {
-      lastSeenMessageTs.current = newest;
-      return;
-    }
-    const lastSeen = lastSeenMessageTs.current;
-    lastSeenMessageTs.current = newest;
-    const toasts: TickerToastType[] = [];
-    for (const message of chatMessages) {
-      if (
-        message.sender === undefined ||
-        message.timestamp.getTime() <= lastSeen ||
-        message.deletedAt ||
-        isReaction(message)
-      ) {
-        continue;
-      }
-      const text = chatMessagePlainText(
-        message.content,
-        displayNames,
-        puzzleTitles,
-      );
-      toasts.push({
-        puzzleId,
-        id: message._id,
-        text,
-        sender: displayNames.get(message.sender) ?? "???",
-        duration: tickerDuration(text),
-      });
-    }
-    if (toasts.length === 0) {
-      return;
-    }
-    setTickerQueue((prev) => [...prev, ...toasts]);
-    setMessagesWhileMinimized((prev) => [
-      ...prev,
-      ...toasts.map((toast) => ({ puzzleId, id: toast.id })),
-    ]);
-  }, [
-    chatMessages,
-    chatDataLoading,
-    puzzleId,
-    isChatMinimized,
-    displayNames,
-    puzzleTitles,
-  ]);
-
-  const dismissTickerMessage = useCallback(
-    (id: string, auto: boolean) => {
-      setTickerQueue((prev) => prev.filter((m) => m.id !== id));
-      if (!auto) {
-        // Dismissed by hand counts as read
-        setMessagesWhileMinimized((prev) => prev.filter((m) => m.id !== id));
-      }
-      broadcastTicker({ type: "dismiss", id, auto });
-    },
-    [broadcastTicker],
-  );
-
-  const onTickerMouseEnter = useCallback(() => {
-    clearTimeout(tickerHoverTimeout.current);
-    setIsTickerHovered(true);
-  }, []);
-  const onTickerMouseLeave = useCallback(() => {
-    // A short grace period before the countdown resumes
-    clearTimeout(tickerHoverTimeout.current);
-    tickerHoverTimeout.current = setTimeout(
-      () => setIsTickerHovered(false),
-      500,
-    );
-  }, []);
-  useEffect(() => () => clearTimeout(tickerHoverTimeout.current), []);
 
   useEffect(() => {
     // There's no point hiding the chat scrollback at mobile widths; we don't
@@ -3613,40 +2473,6 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     }
   }, [isDesktop]);
 
-  // Each link is followed once: a new location.key is a new one, even to the
-  // same message, but minimising the chat afterwards isn't
-  const followedLink = useRef<string>(undefined);
-  useEffect(() => {
-    const link = `${location.key}#msg=${messageIdFromHash}`;
-    if (!messageIdFromHash || followedLink.current === link) {
-      return;
-    }
-    followedLink.current = link;
-    if (isChatMinimized) {
-      restoreChatToMessage(messageIdFromHash);
-    } else if (!chatSectionRef.current?.scrollToMessage(messageIdFromHash)) {
-      // Still loading, as on arriving by the link
-      setPendingScrollTo(messageIdFromHash);
-    }
-  }, [messageIdFromHash, location.key, isChatMinimized, restoreChatToMessage]);
-
-  const followedCommentLink = useRef<string>(undefined);
-  useEffect(() => {
-    if (!messageIdFromHash || !boardDocument || chatDataLoading) return;
-    const link = `${location.key}#msg=${messageIdFromHash}`;
-    if (followedCommentLink.current === link) return;
-    followedCommentLink.current = link;
-    const message = ChatMessages.findOne(messageIdFromHash);
-    const thread = message?.comment ? message._id : message?.thread;
-    if (thread) boardFocus?.focusComment(thread);
-  }, [
-    messageIdFromHash,
-    location.key,
-    boardDocument,
-    chatDataLoading,
-    boardFocus,
-  ]);
-
   const onChangeSideBarSize = useCallback(
     (newSize: number) => {
       // Why only when !isChatMinimized?
@@ -3655,27 +2481,10 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
       // of 0.
       if (!isChatMinimized) {
         setSidebarWidth(newSize);
-        trace("PuzzlePage onChangeSideBarSize", {
-          hasRef: !!chatSectionRef.current,
-          newSize,
-        });
-        if (chatSectionRef.current) {
-          chatSectionRef.current.scrollHistoryToTarget();
-        }
+        trace("PuzzlePage onChangeSideBarSize", { newSize });
       }
     },
     [isChatMinimized],
-  );
-
-  // Remembered only once a drag ends: the window-resize clamp reports sizes
-  // too, and a briefly narrow window shouldn't shrink the chat for good
-  const onCommitSideBarSize = useCallback(
-    (newSize: number) => {
-      if (!isChatMinimized) {
-        setPersistedSidebarWidth(newSize);
-      }
-    },
-    [isChatMinimized, setPersistedSidebarWidth],
   );
 
   const toggleMetadata = useCallback(() => {
@@ -3691,20 +2500,6 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     // change so solvers don't miss that it was solved, so use answersCount as a
     // trigger for the effect even though the effect doesn't actually use it.
     [answersCount],
-  );
-
-  useLayoutEffect(
-    () => {
-      trace("PuzzlePage useLayoutEffect", { hasRef: !!chatSectionRef.current });
-      if (chatSectionRef.current) {
-        chatSectionRef.current.scrollHistoryToTarget();
-      }
-    },
-    // Use scrollbarWidth as a trigger for this effect (even though it's not
-    // actually used in the effect) so that when the sidebar width changes, we
-    // scroll to the target. Likewise isMetadataMinimized: on narrow screens
-    // the metadata sits above the chat.
-    [sidebarWidth, isMetadataMinimized],
   );
 
   useEffect(() => {
@@ -3754,57 +2549,15 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   }
   // The whiteboard's puzzle lives on the whiteboard page (or the board
   // page, for a service board's).
-  if (isWhiteboard && !content) {
+  if (isWhiteboard && !props.content) {
     return <Navigate to={whiteboardPath(huntId)} replace />;
   }
-  const canAddBoard =
-    mayAddBoard &&
-    !boardDocument &&
-    !activePuzzle.deleted &&
-    !Hunts.findOne(huntId)?.isArchived;
-  let documentControls: React.ReactNode = null;
-  if (bothSides && isDesktop) {
-    documentControls = (
-      <PuzzleSideSwitch
-        shown={shown}
-        sheetLabel={
-          sheetDocument?.provider === "google" &&
-          sheetDocument.value.type === "document"
-            ? t("puzzle.board.doc", "Doc")
-            : t("puzzle.board.sheet", "Sheet")
-        }
-        counts={sideCounts}
-        onShow={showSide}
-        onPreload={preload}
-      />
-    );
-  } else if (canAddBoard) {
-    documentControls = (
-      <>
-        <Button
-          variant="outline-secondary"
-          size="sm"
-          disabled={addingBoard}
-          onClick={addBoard}
-        >
-          <FontAwesomeIcon icon={faDiagramProject} />{" "}
-          {t("puzzle.board.add", "Add board")}
-        </Button>
-        {addBoardError && (
-          <span className="text-danger small">{addBoardError}</span>
-        )}
-      </>
-    );
-  }
   const metadata =
-    isMetadataMinimized || content ? null : (
+    isMetadataMinimized || props.content ? null : (
       <PuzzlePageMetadata
         puzzle={activePuzzle}
-        allPuzzles={puzzles}
-        renderAsLocked={renderAsLocked}
         bookmarked={bookmarked}
-        document={isDesktop ? document : sheetDocument}
-        documentControls={documentControls}
+        document={document}
         displayNames={displayNames}
         isDesktop={isDesktop}
         selfUser={selfUser}
@@ -3815,28 +2568,17 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   const effectiveSidebarWidth = isChatMinimized ? 0 : sidebarWidth;
 
   const chat = isChatMinimized ? null : (
-    <PuzzleSidesContext value={puzzleSides}>
-      <BoardFocusContext value={boardFocus}>
-        <ChatSection
-          ref={chatSectionRef}
-          chatDataLoading={chatDataLoading}
-          disabled={
-            activePuzzle.deleted ?? true /* disable while still loading */
-          }
-          displayNames={displayNames}
-          chatMessages={chatMessages}
-          puzzles={puzzles}
-          huntId={huntId}
-          puzzleId={puzzleId}
-          callState={callState}
-          callDispatch={dispatch}
-          joinCall={joinCall}
-          selfUser={selfUser}
-          initialMessageId={pendingScrollTo}
-          onInitialMessageShown={clearPendingScrollTo}
-        />
-      </BoardFocusContext>
-    </PuzzleSidesContext>
+    <ChatSection
+      chatDataLoading={chatDataLoading}
+      disabled={activePuzzle.deleted ?? true /* disable while still loading */}
+      displayNames={displayNames}
+      huntId={huntId}
+      puzzleId={puzzleId}
+      callState={callState}
+      callDispatch={dispatch}
+      joinCall={joinCall}
+      selfUser={selfUser}
+    />
   );
   const deletedModal = activePuzzle.deleted && (
     <PuzzleDeletedModal
@@ -3845,8 +2587,6 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
       replacedBy={activePuzzle.replacedBy}
     />
   );
-  // Every Join on the page goes through the hook, so one modal serves them
-  const joinElsewhereModal = <JoinCallElsewhereModal prompt={joinElsewhere} />;
 
   let debugPane: React.ReactNode | undefined;
   if (DEBUG_SHOW_CALL_STATE) {
@@ -3887,73 +2627,58 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     );
   }
 
-  const showMetadataButton =
-    isMetadataMinimized && !content ? (
-      <OverlayTrigger
-        placement="bottom-end"
-        overlay={
-          <Tooltip id={`${idPrefix}-show-puzzle-info`}>
-            {t("puzzle.pageView.showInfo", "Show puzzle info")}
-          </Tooltip>
-        }
+  const showMetadataButton = isMetadataMinimized ? (
+    <OverlayTrigger
+      placement="bottom-end"
+      overlay={
+        <Tooltip id={`${idPrefix}-show-puzzle-info`}>
+          {t("puzzle.pageView.showInfo", "Show puzzle info")}
+        </Tooltip>
+      }
+    >
+      <PuzzleMetadataFloatingButton
+        variant="secondary"
+        size="sm"
+        onClick={toggleMetadata}
       >
-        <PuzzleMetadataFloatingButton
-          variant="secondary"
-          size="sm"
-          onClick={toggleMetadata}
-        >
-          <FontAwesomeIcon icon={faAngleDoubleDown} />
-        </PuzzleMetadataFloatingButton>
-      </OverlayTrigger>
-    ) : null;
+        <FontAwesomeIcon icon={faAngleDoubleDown} />
+      </PuzzleMetadataFloatingButton>
+    </OverlayTrigger>
+  ) : null;
 
-  const ticker =
-    isChatMinimized && tickerToasts.length > 0 ? (
-      <ChatTicker
-        toasts={tickerToasts}
-        isHovered={isTickerHovered}
-        onMouseEnter={onTickerMouseEnter}
-        onMouseLeave={onTickerMouseLeave}
-        dismiss={dismissTickerMessage}
-        onRestore={restoreChatToMessage}
-      />
-    ) : null;
+  const chatToggleButton = isChatMinimized ? (
+    <MinimizedChatInfo
+      huntId={huntId}
+      puzzleId={puzzleId}
+      callState={callState}
+      callDispatch={dispatch}
+      joinCall={joinCall}
+      onRestore={restoreChat}
+    />
+  ) : (
+    <OverlayTrigger
+      placement="right"
+      overlay={
+        <Tooltip id={`${idPrefix}-hide-chat`}>
+          {t("chat.minimizeChat", "Minimize chat")}
+        </Tooltip>
+      }
+    >
+      <MinimizeChatButtonWrapper onClick={minimizeChat}>
+        <MinimizeChatButton
+          type="button"
+          aria-label={t("chat.minimizeChat", "Minimize chat")}
+        >
+          <FontAwesomeIcon icon={faChevronLeft} />
+        </MinimizeChatButton>
+      </MinimizeChatButtonWrapper>
+    </OverlayTrigger>
+  );
 
   if (isDesktop) {
-    const chatToggle = isChatMinimized ? (
-      <MinimizedChatInfo
-        huntId={huntId}
-        puzzleId={puzzleId}
-        callState={callState}
-        callDispatch={dispatch}
-        joinCall={joinCall}
-        onRestore={restoreChat}
-        missedMessages={missedMessages.length}
-      />
-    ) : (
-      <OverlayTrigger
-        placement="right"
-        overlay={
-          <Tooltip id={`${idPrefix}-hide-chat`}>
-            {t("chat.minimizeChat", "Minimize chat")}
-          </Tooltip>
-        }
-      >
-        <MinimizeChatButtonWrapper onClick={minimizeChat}>
-          <MinimizeChatButton
-            type="button"
-            aria-label={t("chat.minimizeChat", "Minimize chat")}
-          >
-            <FontAwesomeIcon icon={faChevronLeft} />
-          </MinimizeChatButton>
-        </MinimizeChatButtonWrapper>
-      </OverlayTrigger>
-    );
     return (
-      <>
+      <Fork.ForkPuzzlePageProvider fork={fork} joinElsewhere={joinElsewhere}>
         {deletedModal}
-        {joinElsewhereModal}
-        {ticker}
         <FixedLayout ref={puzzlePageDivRef}>
           <SplitPaneMinus
             split="vertical"
@@ -3962,102 +2687,52 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
             primary="first"
             size={effectiveSidebarWidth}
             onChanged={onChangeSideBarSize}
-            onCommitted={onCommitSideBarSize}
+            onCommitted={fork.commitSidebarWidth}
             allowResize={!isChatMinimized}
           >
             {chat}
             <PuzzleContent>
               {metadata}
               {showMetadataButton}
-              <PuzzlePane>
-                {content ??
-                  (bothSides ? (
-                    <PuzzleDocumentDiv>
-                      <PuzzleDocumentLayers
-                        sheet={sheetDocument}
-                        board={boardDocument}
-                        shown={shown}
-                        sheetMounted={sheetMounted}
-                        boardMounted={boardMounted}
-                        boardPaused={boardPaused}
-                        selfUser={selfUser}
-                      />
-                    </PuzzleDocumentDiv>
-                  ) : (
-                    <PuzzlePageMultiplayerDocument
-                      document={document}
-                      selfUser={selfUser}
-                    />
-                  ))}
-                {chatToggle}
-              </PuzzlePane>
+              <PuzzlePageMultiplayerDocument
+                document={document}
+                selfUser={selfUser}
+              >
+                {chatToggleButton}
+              </PuzzlePageMultiplayerDocument>
               {debugPane}
             </PuzzleContent>
           </SplitPaneMinus>
         </FixedLayout>
-      </>
+      </Fork.ForkPuzzlePageProvider>
     );
   }
 
-  // Non-desktop (narrow layout). The board page's board, or a puzzle's
-  // board, gets a pane of its own to switch to; the sheet stays a link.
-  const narrowContent =
-    content ??
-    (boardDocument ? (
-      <PuzzleDocumentDiv>
-        <DocumentDisplay
-          key={boardDocument._id}
-          document={boardDocument}
-          displayMode="embed"
-          user={selfUser}
-        />
-      </PuzzleDocumentDiv>
-    ) : undefined);
-  if (narrowContent) {
+  // The board page's board, or a puzzle's, gets a pane of its own to switch to
+  if (props.content || fork.boardDocument) {
     return (
-      <FixedLayout $narrow>
-        {joinElsewhereModal}
-        <NarrowPaneToggle>
-          <ButtonGroup size="sm">
-            <Button
-              variant={
-                narrowPane === "content" ? "secondary" : "outline-secondary"
-              }
-              onClick={() => setNarrowPane("content")}
-            >
-              {t("whiteboard.narrow.board", "Board")}
-            </Button>
-            <Button
-              variant={
-                narrowPane === "chat" ? "secondary" : "outline-secondary"
-              }
-              onClick={() => setNarrowPane("chat")}
-            >
-              {t("whiteboard.narrow.chat", "Chat")}
-            </Button>
-          </ButtonGroup>
-        </NarrowPaneToggle>
-        <NarrowPanes>
-          {narrowPane === "content" && <NarrowPane>{narrowContent}</NarrowPane>}
-          <NarrowPane $hidden={narrowPane !== "chat"}>
-            {!content && metadata}
-            {!content && showMetadataButton}
-            {chat}
-          </NarrowPane>
-        </NarrowPanes>
-      </FixedLayout>
+      <Fork.ForkNarrowLayout
+        fork={fork}
+        joinElsewhere={joinElsewhere}
+        selfUser={selfUser}
+        deletedModal={deletedModal}
+        metadata={metadata}
+        showMetadataButton={showMetadataButton}
+        chat={chat}
+      />
     );
   }
+
+  // Non-desktop (narrow layout)
   return (
-    <>
+    <Fork.ForkPuzzlePageProvider fork={fork} joinElsewhere={joinElsewhere}>
       {deletedModal}
-      {joinElsewhereModal}
       <FixedLayout $narrow>
         {metadata}
         {showMetadataButton}
         {chat}
       </FixedLayout>
-    </>
+    </Fork.ForkPuzzlePageProvider>
   );
 });
 

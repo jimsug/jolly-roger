@@ -1,9 +1,6 @@
 import { Meteor } from "meteor/meteor";
-import i18n from "i18next";
+import i18n, { t } from "i18next";
 import Flags from "../../Flags";
-import chatMessagePath, { commentThreadOf } from "../../lib/chatMessagePath";
-import isReaction from "../../lib/isReaction";
-import isWhiteboardPuzzle from "../../lib/isWhiteboardPuzzle";
 import Announcements from "../../lib/models/Announcements";
 import type { ChatMessageContentType } from "../../lib/models/ChatMessages";
 import ChatMessages from "../../lib/models/ChatMessages";
@@ -18,10 +15,16 @@ import nodeIsPuzzle from "../../lib/nodeIsPuzzle";
 import nodeIsRoleMention from "../../lib/nodeIsRoleMention";
 import nodeIsText from "../../lib/nodeIsText";
 import { computeSolvedness } from "../../lib/solvedness";
-import { type TagKind, tagKind, tagPrefixValue } from "../../lib/tagNames";
 import { DiscordBot } from "../discord";
+import {
+  chatMessageDiscordPath,
+  discordPuzzleLink,
+  formatTagsForDiscord,
+  skipsDiscordMirror,
+  withCreationChannel,
+  withRenameChannel,
+} from "../fork/discordHookExtras";
 import { serverLanguage } from "../lang";
-import currentTagSynonyms from "../tagSynonyms";
 import type Hookset from "./Hookset";
 
 async function makeDiscordBotFromSettings(): Promise<DiscordBot | undefined> {
@@ -41,49 +44,6 @@ async function makeDiscordBotFromSettings(): Promise<DiscordBot | undefined> {
   }
 
   return new DiscordBot(token);
-}
-
-// Embed field values render markdown, so anything a tag name could smuggle in
-// (a masked link, a spoiler, emphasis) is escaped. Discord hides the
-// backslashes when it renders, so ordinary names look unchanged.
-function escapeDiscordMarkdown(text: string): string {
-  return text.replaceAll(/[\\`*_~|[\]()<>#-]/g, "\\$&");
-}
-
-// The kinds of tag whose prefix an embed shows as an emoji, matching the
-// icons on the puzzle list's chips.
-const TAG_KIND_EMOJI: Partial<Record<TagKind, string>> = {
-  group: "📂",
-  metaFor: "⭐️",
-  location: "📍",
-};
-
-// Prefixed tags show an icon in place of the prefix so a long tag list stays
-// readable in an embed. A synonym ("loc:") shows as its canonical kind.
-export function formatTagForDiscord(tagName: string): string {
-  const synonyms = currentTagSynonyms();
-  const emoji = TAG_KIND_EMOJI[tagKind(tagName, synonyms)];
-  const value = tagPrefixValue(tagName, synonyms);
-  if (emoji && value !== undefined) {
-    return `${emoji} ${escapeDiscordMarkdown(value)}`;
-  }
-  return escapeDiscordMarkdown(tagName);
-}
-
-async function tagsFieldForPuzzle(puzzle: PuzzleType) {
-  const tagNameList = await Tags.find({
-    _id: { $in: puzzle.tags },
-  }).mapAsync((t) => t.name);
-  if (tagNameList.length === 0) {
-    return undefined;
-  }
-  return [
-    {
-      name: i18n.t("tags.tags", "Tags", { lng: serverLanguage }),
-      value: tagNameList.map(formatTagForDiscord).join(" • "),
-      inline: true,
-    },
-  ];
 }
 
 type DescriptionContent = { description: string };
@@ -108,14 +68,7 @@ async function renderChatMessageContent(
         return ` @${child.roleId} `;
       }
       if (nodeIsPuzzle(child)) {
-        const mentioned = await Puzzles.findOneAsync(child.puzzleId);
-        if (!mentioned) {
-          return " ??? ";
-        }
-        const url = Meteor.absoluteUrl(
-          `hunts/${mentioned.hunt}/puzzles/${mentioned._id}`,
-        );
-        return ` [${escapeDiscordMarkdown(mentioned.title)}](${url}) `;
+        return discordPuzzleLink(child.puzzleId);
       }
       const user = await MeteorUsers.findOneAsync(child.userId);
       return ` @${user?.displayName ?? child.userId} `;
@@ -158,12 +111,8 @@ const DiscordHooks: Hookset = {
     }
 
     const puzzle = (await Puzzles.findOneAsync(puzzleId))!;
-    const hunt = (await Hunts.findOneAsync(puzzle.hunt))!;
-    // Creation messages go to their own channel when one is configured, so
-    // the solve channel stays low-traffic.
-    const channel =
-      hunt.puzzleCreationDiscordChannel ?? hunt.puzzleHooksDiscordChannel;
-    if (channel) {
+    const hunt = withCreationChannel((await Hunts.findOneAsync(puzzle.hunt))!);
+    if (hunt.puzzleHooksDiscordChannel) {
       const title = i18n.t("discord.hooks.unlocked", "{{puzzle}} unlocked", {
         lng: serverLanguage,
         puzzle: puzzle.title,
@@ -172,14 +121,31 @@ const DiscordHooks: Hookset = {
       const url = Meteor.absoluteUrl(
         `hunts/${puzzle.hunt}/puzzles/${puzzle._id}`,
       );
+      const tagNameList = await Tags.find({
+        _id: { $in: puzzle.tags },
+      }).mapAsync((t) => t.name);
+      const tags = formatTagsForDiscord(tagNameList);
+      const fields =
+        tags.length > 0
+          ? [
+              {
+                name: i18n.t("tags.tags", "Tags", { lng: serverLanguage }),
+                value: tags,
+                inline: true,
+              },
+            ]
+          : undefined;
       const messageObj = {
         embed: {
           title,
           url,
-          fields: await tagsFieldForPuzzle(puzzle),
+          fields,
         },
       };
-      await bot.postMessageToChannel(channel.id, messageObj);
+      await bot.postMessageToChannel(
+        hunt.puzzleHooksDiscordChannel.id,
+        messageObj,
+      );
     }
   },
 
@@ -194,11 +160,8 @@ const DiscordHooks: Hookset = {
       return;
     }
 
-    const hunt = (await Hunts.findOneAsync(puzzle.hunt))!;
-    // Renames are chatter rather than progress, so they go to the firehose
-    // channel rather than the solve channel.
-    const channel = hunt.firehoseDiscordChannel;
-    if (channel) {
+    const hunt = withRenameChannel((await Hunts.findOneAsync(puzzle.hunt))!);
+    if (hunt.puzzleHooksDiscordChannel) {
       const title = i18n.t(
         "discord.hooks.renamed",
         "{{oldTitle}} renamed to {{newTitle}}",
@@ -212,14 +175,31 @@ const DiscordHooks: Hookset = {
       const url = Meteor.absoluteUrl(
         `hunts/${puzzle.hunt}/puzzles/${puzzle._id}`,
       );
+      const tagNameList = await Tags.find({
+        _id: { $in: puzzle.tags },
+      }).mapAsync((t) => t.name);
+      const tags = formatTagsForDiscord(tagNameList);
+      const fields =
+        tags.length > 0
+          ? [
+              {
+                name: t("tags.tags", "Tags", { lng: serverLanguage }),
+                value: tags,
+                inline: true,
+              },
+            ]
+          : undefined;
       const messageObj = {
         embed: {
           title,
           url,
-          fields: await tagsFieldForPuzzle(puzzle),
+          fields,
         },
       };
-      await bot.postMessageToChannel(channel.id, messageObj);
+      await bot.postMessageToChannel(
+        hunt.puzzleHooksDiscordChannel.id,
+        messageObj,
+      );
     }
   },
 
@@ -280,9 +260,11 @@ const DiscordHooks: Hookset = {
       return;
     }
 
-    const chatMessage = (await ChatMessages.findOneAsync(chatMessageId))!;
-    // Reactions are shown on the message they belong to, not mirrored.
-    if (isReaction(chatMessage)) {
+    const chatMessage = await ChatMessages.findOneAsync(chatMessageId);
+    if (!chatMessage?.content) {
+      return;
+    }
+    if (skipsDiscordMirror(chatMessage)) {
       return;
     }
     const puzzle = (await Puzzles.findOneAsync(chatMessage.puzzle))!;
@@ -303,17 +285,8 @@ const DiscordHooks: Hookset = {
         }
       }
 
-      // A whiteboard message links to the board (at its thread, for a
-      // comment) rather than the hidden puzzle, which would only redirect.
-      const whiteboard = isWhiteboardPuzzle(puzzle);
       const url = Meteor.absoluteUrl(
-        chatMessagePath({
-          hunt: chatMessage.hunt,
-          puzzle: chatMessage.puzzle,
-          whiteboard,
-          message: whiteboard ? chatMessage._id : undefined,
-          thread: commentThreadOf(chatMessage),
-        }),
+        chatMessageDiscordPath(chatMessage, puzzle),
       );
       let title = puzzle.title;
       if (title.length > 25) {

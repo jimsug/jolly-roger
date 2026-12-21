@@ -1,7 +1,7 @@
 import {
   dingwordsMatchingMessage,
   foldDingwordText,
-} from "../../lib/dingwordLogic";
+} from "../../lib/fork/dingwordMatch";
 import type { Rewrite } from "./calibration";
 import { applyRewrites } from "./calibration";
 import speechWindows from "./speechWindows";

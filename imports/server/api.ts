@@ -1,25 +1,17 @@
 import express from "express";
 import authenticator from "./api/authenticator";
-import health from "./api/resources/health";
 import hunts from "./api/resources/hunts";
-import updatePuzzleNote from "./api/resources/updatePuzzleNote";
 import users from "./api/resources/users";
+import forkHunts from "./fork/api/hunts";
+import forkPublicApi from "./fork/api/public";
 
 const api = express();
 
-// Routes mounted here answer without an API key. The health check returns
-// nothing but whether the database answers, for uptime monitors. The
-// puzzle-note endpoint is here because a script attached to a puzzle's Google
-// Sheet posts the sheet's notes and identifies the puzzle by hunt id and
-// document id, and it has no way to hold a key. Anyone who knows those two ids
-// can rewrite the notes of that puzzle, so keep this router to endpoints with
-// that risk profile or less.
-const publicApi = express.Router();
-publicApi.use("/health", health);
-publicApi.use("/updatePuzzleNote", updatePuzzleNote);
-api.use(publicApi);
-
+// The fork's keyless routes, ahead of the authenticator
+api.use(forkPublicApi);
 api.use(authenticator);
+// The fork's routes ahead of upstream's, which they don't overlap
+api.use("/hunts", forkHunts);
 api.use("/users", users);
 api.use("/hunts", hunts);
 

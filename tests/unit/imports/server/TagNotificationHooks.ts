@@ -1,7 +1,7 @@
 import { Accounts } from "meteor/accounts-base";
 import { Random } from "meteor/random";
 import { assert } from "chai";
-import { SUPPRESS_ALL_DINGWORDS } from "../../../../imports/lib/dingwordLogic";
+import { SUPPRESS_ALL_DINGWORDS } from "../../../../imports/lib/fork/dingwordMatch";
 import FeatureFlags from "../../../../imports/lib/models/FeatureFlags";
 import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
 import PuzzleNotifications from "../../../../imports/lib/models/PuzzleNotifications";

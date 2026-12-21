@@ -1,7 +1,7 @@
 import { Meteor } from "meteor/meteor";
 import type { z } from "zod";
 import isAdmin, { GLOBAL_SCOPE } from "./isAdmin";
-import type { HuntDefaultRole, HuntType } from "./models/Hunts";
+import type { HuntType } from "./models/Hunts";
 import MeteorUsers from "./models/MeteorUsers";
 import type { User } from "./models/User";
 import type {
@@ -14,42 +14,17 @@ import type {
 import type { Selector } from "./typedModel/Model";
 
 // The default required permission level to perform particular actions within a hunt.
-// Inviting people, one at a time or in bulk, and the invitation link are for
-// hunt owners (and admins) unless the hunt lets others do it: operators,
-// including everyone in a hunt that makes every member one, can't bring new
-// people in by default.
 export const DEFAULT_PERMISSION_LEVELS: CustomPermissionsType = {
-  inviteUsers: "hunt_owner",
-  bulkInviteUsers: "hunt_owner",
+  inviteUsers: "operator",
+  bulkInviteUsers: "operator",
   manageOperators: "operator",
-  manageInvitationLink: "hunt_owner",
+  manageInvitationLink: "operator",
   editPuzzles: "operator",
   deletePuzzles: "operator",
   operateGuessQueue: "operator",
   sendAnnouncements: "operator",
   purgeHunt: "hunt_owner",
 };
-
-type UserWithRoles = Pick<Meteor.User, "hunts" | "roles">;
-
-type HuntWithDefaultRoles = Pick<HuntType, "_id" | "defaultRoles">;
-
-type HuntForPermissions = Pick<
-  HuntType,
-  "_id" | "customPermissions" | "defaultRoles"
->;
-
-export type PermissionOptions = {
-  // Whether the hunt's default roles count. They do unless this is false.
-  includeDefaultRoles?: boolean;
-};
-
-// The hunt's default roles never count for these: they would let any member
-// of a hunt that makes everyone an operator write roles that outlive the
-// hunt's configuration.
-const ACTIONS_NEEDING_ASSIGNED_ROLES: ReadonlySet<ConfigurableAction> = new Set(
-  ["manageOperators"],
-);
 
 export function userHasAssignedRoleForHunt(
   user: Pick<Meteor.User, "roles">,
@@ -67,26 +42,6 @@ export function userIsInHunt(
   return user.hunts?.includes(huntId) ?? false;
 }
 
-// Whether the hunt grants this role to every member (Hunts.defaultRoles)
-export function huntGrantsRoleByDefault(
-  hunt: Pick<HuntType, "defaultRoles">,
-  role: HuntDefaultRole,
-): boolean {
-  return hunt.defaultRoles?.includes(role) ?? false;
-}
-
-// Default roles apply to members of the hunt only; they are never written to
-// the user's account.
-function defaultRolesForHunt(
-  user: Pick<Meteor.User, "hunts">,
-  hunt: HuntWithDefaultRoles,
-): readonly string[] {
-  if (!userIsInHunt(user, hunt._id)) {
-    return [];
-  }
-  return hunt.defaultRoles ?? [];
-}
-
 export function requiredPermissionForAction(
   hunt: Pick<HuntType, "customPermissions">,
   action: ConfigurableAction,
@@ -95,9 +50,8 @@ export function requiredPermissionForAction(
 }
 
 function effectivePermissionLevelForHunt(
-  user: UserWithRoles,
+  user: Pick<Meteor.User, "hunts" | "roles">,
   huntId: string,
-  defaultRoles: readonly string[] = [],
 ): EffectivePermissionLevel {
   if (isAdmin(user)) {
     return "admin";
@@ -106,10 +60,7 @@ function effectivePermissionLevelForHunt(
     return "none";
   } else if (userHasAssignedRoleForHunt(user, huntId, "hunt_owner")) {
     return "hunt_owner";
-  } else if (
-    userHasAssignedRoleForHunt(user, huntId, "operator") ||
-    defaultRoles.includes("operator")
-  ) {
+  } else if (userHasAssignedRoleForHunt(user, huntId, "operator")) {
     return "operator";
   } else {
     return "member";
@@ -142,37 +93,13 @@ function effectivePermissionCoversRequiredPermission(
   }
 }
 
-function effectivePermissionLevelForAction(
-  user: UserWithRoles,
-  hunt: HuntForPermissions,
-  action: ConfigurableAction,
-  { includeDefaultRoles = true }: PermissionOptions = {},
-): EffectivePermissionLevel {
-  const useDefaultRoles =
-    includeDefaultRoles && !ACTIONS_NEEDING_ASSIGNED_ROLES.has(action);
-  return effectivePermissionLevelForHunt(
-    user,
-    hunt._id,
-    useDefaultRoles ? defaultRolesForHunt(user, hunt) : [],
-  );
-}
-
-// Whether the user's level in the hunt, counting the hunt's default roles, is
-// at least `level`.
 export function userHasEffectiveRoleForHunt(
-  user: UserWithRoles | null | undefined,
-  hunt: HuntWithDefaultRoles | null | undefined,
+  user: Pick<Meteor.User, "hunts" | "roles">,
+  huntId: string,
   level: ConfiguredPermissionLevel,
 ): boolean {
-  if (!user || !hunt) {
-    return false;
-  }
   return effectivePermissionCoversRequiredPermission(
-    effectivePermissionLevelForHunt(
-      user,
-      hunt._id,
-      defaultRolesForHunt(user, hunt),
-    ),
+    effectivePermissionLevelForHunt(user, huntId),
     level,
   );
 }
@@ -181,8 +108,8 @@ export function userHasEffectiveRoleForHunt(
 // to ensure that we perform the appropriate checks for the action and also explain the error
 // along with the required permission level to perform the action.
 export function checkUserHasPermissionForAction(
-  user: UserWithRoles | null | undefined,
-  hunt: HuntForPermissions | null | undefined,
+  user: Pick<Meteor.User, "hunts" | "roles"> | null | undefined,
+  hunt: Pick<HuntType, "_id" | "customPermissions"> | null | undefined,
   action: ConfigurableAction,
 ) {
   if (!user) {
@@ -196,7 +123,7 @@ export function checkUserHasPermissionForAction(
   }
 
   const required = requiredPermissionForAction(hunt, action);
-  const effective = effectivePermissionLevelForAction(user, hunt, action);
+  const effective = effectivePermissionLevelForHunt(user, hunt._id);
   if (!effectivePermissionCoversRequiredPermission(effective, required)) {
     throw new Meteor.Error(
       401,
@@ -208,58 +135,29 @@ export function checkUserHasPermissionForAction(
 // This function is intended to be used conveniently in contexts where we want
 // to know if a user may take an action so we can show UI for it or not.
 export function userHasPermissionForAction(
-  user: UserWithRoles | null | undefined,
-  hunt: HuntForPermissions | null | undefined,
+  user: Pick<Meteor.User, "hunts" | "roles"> | null | undefined,
+  hunt: Pick<HuntType, "_id" | "customPermissions"> | null | undefined,
   action: ConfigurableAction,
-  options?: PermissionOptions,
 ): boolean {
   if (!user || !hunt) {
     return false;
   }
   const required = requiredPermissionForAction(hunt, action);
-  const effective = effectivePermissionLevelForAction(
-    user,
-    hunt,
-    action,
-    options,
-  );
+  const effective = effectivePermissionLevelForHunt(user, hunt._id);
   return effectivePermissionCoversRequiredPermission(effective, required);
 }
 
-// Global roles plus the roles assigned to the user for this hunt, without the
-// hunt's default roles.
-export function listAssignedRolesForHunt(
+export function listAllRolesForHunt(
   user: Pick<Meteor.User, "roles"> | null | undefined,
   hunt: Pick<HuntType, "_id"> | null | undefined,
 ): string[] {
-  if (!user || !hunt) {
+  if (!user?.roles || !hunt) {
     return [];
   }
 
-  const roles = new Set([
-    ...(user.roles?.[GLOBAL_SCOPE] ?? []),
-    ...(user.roles?.[hunt._id] ?? []),
-  ]);
-  return [...roles];
+  return [...(user.roles[GLOBAL_SCOPE] ?? []), ...(user.roles[hunt._id] ?? [])];
 }
 
-export function listAllRolesForHunt(
-  user: UserWithRoles | null | undefined,
-  hunt: HuntWithDefaultRoles | null | undefined,
-): string[] {
-  if (!user || !hunt) {
-    return [];
-  }
-
-  const roles = new Set([
-    ...listAssignedRolesForHunt(user, hunt),
-    ...defaultRolesForHunt(user, hunt),
-  ]);
-  return [...roles];
-}
-
-// Assigned operator roles only, on purpose: a hunt that makes every member an
-// operator by default shouldn't make every member look like one here.
 export function huntsUserIsOperatorFor(
   user: Pick<Meteor.User, "roles"> | null | undefined,
 ): Set<string> {
@@ -278,9 +176,6 @@ export function huntsUserIsOperatorFor(
     }, new Set<string>());
 }
 
-// Matches assigned operators only, on purpose: @operator mentions notify
-// everyone this finds, and a hunt that makes every member an operator by
-// default shouldn't ping every member.
 export function queryOperatorsForHunt(
   hunt: Pick<HuntType, "_id">,
 ): Selector<z.output<typeof User>> {
@@ -288,31 +183,6 @@ export function queryOperatorsForHunt(
     hunts: hunt._id,
     [`roles.${hunt._id}`]: "operator",
   };
-}
-
-export function userMaySeeUserInfoForHunt(
-  user: UserWithRoles | null | undefined,
-  hunt: HuntWithDefaultRoles | null | undefined,
-): boolean {
-  return userHasEffectiveRoleForHunt(user, hunt, "operator");
-}
-
-// The fork's operator tools (boards, locked puzzles, comment threads) follow
-// whoever may edit the hunt's puzzles.
-export function userMayWritePuzzlesForHunt(
-  user: UserWithRoles | null | undefined,
-  hunt: HuntForPermissions | null | undefined,
-): boolean {
-  return userHasPermissionForAction(user, hunt, "editPuzzles");
-}
-
-// Whether the user may promote and demote operators. Default roles don't count
-// (see ACTIONS_NEEDING_ASSIGNED_ROLES).
-export function userMayMakeOperatorForHunt(
-  user: UserWithRoles | null | undefined,
-  hunt: HuntForPermissions | null | undefined,
-): boolean {
-  return userHasPermissionForAction(user, hunt, "manageOperators");
 }
 
 export function checkAdmin(
@@ -330,12 +200,6 @@ export function userMayUseDiscordBotAPIs(
 }
 
 export function userMayConfigureGdrive(
-  user: Pick<Meteor.User, "roles"> | null | undefined,
-): boolean {
-  return isAdmin(user);
-}
-
-export function userMayConfigureBoard(
   user: Pick<Meteor.User, "roles"> | null | undefined,
 ): boolean {
   return isAdmin(user);
@@ -383,18 +247,6 @@ export function userMayConfigureTeamName(
   return isAdmin(user);
 }
 
-export function userMayConfigureDefaultHuntTags(
-  user: Pick<Meteor.User, "roles"> | null | undefined,
-): boolean {
-  return isAdmin(user);
-}
-
-export function userMayConfigureTagSynonyms(
-  user: Pick<Meteor.User, "roles"> | null | undefined,
-): boolean {
-  return isAdmin(user);
-}
-
 export function userMayConfigureAssets(
   user: Pick<Meteor.User, "roles"> | null | undefined,
 ): boolean {
@@ -402,8 +254,8 @@ export function userMayConfigureAssets(
 }
 
 export function userMayWritePuzzlesForAnyHunt(
-  user: UserWithRoles | null | undefined,
-  allHunts: HuntForPermissions[],
+  user: Pick<Meteor.User, "hunts" | "roles"> | null | undefined,
+  allHunts: Pick<HuntType, "_id" | "customPermissions">[],
 ): boolean {
   if (!user) {
     return false;
@@ -423,17 +275,13 @@ export function userMayCreateHunt(
 }
 
 export function userMayUpdateHunt(
-  user: UserWithRoles | null | undefined,
+  user: Pick<Meteor.User, "hunts" | "roles"> | null | undefined,
   hunt: Pick<HuntType, "_id"> | null | undefined,
 ): boolean {
   if (!user || !hunt) {
     return false;
   }
-  // Default roles only ever make operators, so they don't matter here
-  return effectivePermissionCoversRequiredPermission(
-    effectivePermissionLevelForHunt(user, hunt._id),
-    "hunt_owner",
-  );
+  return userHasEffectiveRoleForHunt(user, hunt._id, "hunt_owner");
 }
 
 // Hunt roles behave as a tri-state: every hunt owner also holds the operator
@@ -464,7 +312,7 @@ export const ROLES_FOR_HUNT_ROLE: Record<
 // Empty if `actor` may not change `target`'s role at all.
 export function huntRolesUserMayAssign(
   actor: Pick<Meteor.User, "_id" | "hunts" | "roles"> | null | undefined,
-  hunt: HuntForPermissions | null | undefined,
+  hunt: Pick<HuntType, "_id" | "customPermissions"> | null | undefined,
   target: Pick<Meteor.User, "_id" | "hunts" | "roles">,
 ): ConfiguredPermissionLevel[] {
   if (!actor || !hunt) {
@@ -476,7 +324,7 @@ export function huntRolesUserMayAssign(
 
   // Unlike operators, hunt owners can only be managed by other hunt owners (or
   // admins), since they can reconfigure every other permission.
-  if (userMayUpdateHunt(actor, hunt)) {
+  if (userHasEffectiveRoleForHunt(actor, hunt._id, "hunt_owner")) {
     return ["hunt_owner", "operator", "member"];
   }
   if (

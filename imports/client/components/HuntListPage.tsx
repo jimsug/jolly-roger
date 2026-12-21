@@ -1,7 +1,6 @@
 import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faBomb } from "@fortawesome/free-solid-svg-icons/faBomb";
-import { faBroom } from "@fortawesome/free-solid-svg-icons/faBroom";
 import { faEdit } from "@fortawesome/free-solid-svg-icons/faEdit";
 import { faMinus } from "@fortawesome/free-solid-svg-icons/faMinus";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -19,7 +18,6 @@ import Modal from "react-bootstrap/Modal";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import Flags from "../../Flags";
 import type { HuntType } from "../../lib/models/Hunts";
 import Hunts from "../../lib/models/Hunts";
 import {
@@ -30,82 +28,12 @@ import {
 import huntsAll from "../../lib/publications/huntsAll";
 import createFixtureHunt from "../../methods/createFixtureHunt";
 import destroyHunt from "../../methods/destroyHunt";
-import purgeHuntDocumentCache from "../../methods/purgeHuntDocumentCache";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
+import ArchivedHuntList from "./fork/huntList/ArchivedHuntList";
+import DocumentCachePurgeButton from "./fork/huntList/DocumentCachePurgeButton";
 import HuntPurgeModal from "./HuntPurgeModal";
 import type { ModalFormHandle } from "./ModalForm";
 import ModalForm from "./ModalForm";
-
-type DocumentCachePurgeModalHandle = {
-  show: () => void;
-};
-
-const DocumentCachePurgeModal = ({
-  ref,
-  hunt,
-}: {
-  ref: React.Ref<DocumentCachePurgeModalHandle>;
-  hunt: HuntType;
-}) => {
-  const huntId = hunt._id;
-  const formRef = useRef<ModalFormHandle>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | undefined>(undefined);
-
-  const show = useCallback(() => {
-    setError(undefined);
-    formRef.current?.show();
-  }, []);
-  useImperativeHandle(ref, () => ({ show }), [show]);
-
-  const onSubmit = useCallback(
-    (callback: () => void) => {
-      setSubmitting(true);
-      setError(undefined);
-      purgeHuntDocumentCache.call({ huntId }, (err) => {
-        setSubmitting(false);
-        if (err) {
-          setError(err.message);
-        } else {
-          callback();
-        }
-      });
-    },
-    [huntId],
-  );
-
-  const { t } = useTranslation();
-  return (
-    <ModalForm
-      ref={formRef}
-      title={t(
-        "huntList.purgeDocumentCache.confirm.title",
-        "Purge document cache",
-      )}
-      submitLabel={t("huntList.purgeDocumentCache.confirm.submit", "Purge")}
-      submitStyle="danger"
-      submitting={submitting}
-      onSubmit={onSubmit}
-    >
-      {t(
-        "huntList.purgeDocumentCache.confirm.text",
-        'Delete the cached Google documents for "{{huntName}}"? Documents already attached to puzzles are not affected. The cache refills itself while puzzles are being added or solved, so this is mostly useful once a hunt is over.',
-        {
-          huntName: hunt.name,
-          // Rendered as a text node, so i18next's HTML escaping would only
-          // show entities for a name with & or quotes. This goes once both
-          // i18n inits switch escapeValue off.
-          interpolation: { escapeValue: false },
-        },
-      )}
-      {error && (
-        <Alert variant="danger" className="mt-3">
-          {error}
-        </Alert>
-      )}
-    </ModalForm>
-  );
-};
 
 const Hunt = React.memo(({ hunt }: { hunt: HuntType }) => {
   const huntId = hunt._id;
@@ -120,12 +48,9 @@ const Hunt = React.memo(({ hunt }: { hunt: HuntType }) => {
       canPurge: userHasPermissionForAction(Meteor.user(), hunt, "purgeHunt"),
     };
   }, [hunt]);
-  const googleDisabled = useTracker(() => Flags.active("disable.google"), []);
 
   const deleteModalRef = useRef<ModalFormHandle>(null);
   const purgeModalRef = useRef<ModalFormHandle>(null);
-  const purgeDocumentCacheModalRef =
-    useRef<DocumentCachePurgeModalHandle>(null);
 
   const onDelete = useCallback(
     (callback: () => void) => {
@@ -146,16 +71,9 @@ const Hunt = React.memo(({ hunt }: { hunt: HuntType }) => {
     }
   }, []);
 
-  const showPurgeDocumentCacheModal = useCallback(() => {
-    if (purgeDocumentCacheModalRef.current) {
-      purgeDocumentCacheModalRef.current.show();
-    }
-  }, []);
-
   const { t } = useTranslation();
   return (
     <li>
-      <DocumentCachePurgeModal ref={purgeDocumentCacheModalRef} hunt={hunt} />
       <ModalForm
         ref={deleteModalRef}
         title={t("huntList.delete.confirm.title", "Delete Hunt")}
@@ -180,15 +98,7 @@ const Hunt = React.memo(({ hunt }: { hunt: HuntType }) => {
             <FontAwesomeIcon icon={faEdit} />
           </Link>
         ) : undefined}
-        {canPurge && !googleDisabled ? (
-          <Button
-            onClick={showPurgeDocumentCacheModal}
-            variant="outline-danger"
-            title={`${t("huntList.purgeDocumentCache.title", "Purge document cache")}...`}
-          >
-            <FontAwesomeIcon icon={faBroom} />
-          </Button>
-        ) : undefined}
+        <DocumentCachePurgeButton hunt={hunt} />
         {canPurge ? (
           <Button
             onClick={showPurgeModal}
@@ -320,11 +230,7 @@ const HuntListPage = () => {
     hunts.forEach((hunt) => {
       const huntTag = <Hunt key={hunt._id} hunt={hunt} />;
       if (myHunts.has(hunt._id)) {
-        if (hunt.isArchived) {
-          archivedHunts.push(huntTag);
-        } else {
-          joinedHunts.push(huntTag);
-        }
+        (hunt.isArchived ? archivedHunts : joinedHunts).push(huntTag);
       } else {
         otherHunts.push(huntTag);
       }
@@ -347,20 +253,7 @@ const HuntListPage = () => {
         </div>,
       );
     }
-    if (archivedHunts.length > 0) {
-      body.push(
-        <details key="archivedhunts">
-          <summary>{t("huntList.archivedHunts", "Archived hunts")}:</summary>
-          <p>
-            {t(
-              "huntList.archivedHelp",
-              "These hunts have been archived, but you can still use them as normal.",
-            )}
-          </p>
-          <ul>{archivedHunts}</ul>
-        </details>,
-      );
-    }
+    body.push(<ArchivedHuntList key="archivedhunts" hunts={archivedHunts} />);
     body.push(
       <h2 key="otherhuntsheader">
         {t("huntList.otherHunts", "Other hunts")}:

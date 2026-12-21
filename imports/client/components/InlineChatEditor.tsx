@@ -5,7 +5,10 @@ import Button from "react-bootstrap/Button";
 import { useTranslation } from "react-i18next";
 import type { Descendant } from "slate";
 import styled from "styled-components";
-import type { ChatMessageType } from "../../lib/models/ChatMessages";
+import type {
+  ChatMessageContentType,
+  ChatMessageType,
+} from "../../lib/models/ChatMessages";
 import Puzzles from "../../lib/models/Puzzles";
 import editChatMessage from "../../methods/editChatMessage";
 import {
@@ -62,7 +65,10 @@ const InlineChatEditor = ({
   message,
   onDone,
 }: {
-  message: Pick<ChatMessageType, "_id" | "hunt" | "puzzle" | "content">;
+  // Only a message that hasn't been deleted can be edited
+  message: Pick<ChatMessageType, "_id" | "hunt" | "puzzle"> & {
+    content: ChatMessageContentType;
+  };
   onDone: () => void;
 }) => {
   const { t } = useTranslation();
@@ -114,7 +120,7 @@ const InlineChatEditor = ({
     setSaving(true);
     setError(undefined);
     editChatMessage.call(
-      { messageId: message._id, content: cleaned },
+      { chatMessageId: message._id, content: cleaned },
       (err) => {
         if (!mounted.current) return;
         setSaving(false);

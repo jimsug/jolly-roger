@@ -3,12 +3,17 @@ files:
   - imports/client/boardFrame.ts
   - imports/client/components/BoardPage.tsx
   - imports/client/components/DocumentDisplay.tsx
+  - imports/client/components/fork/board/BoardDocumentDisplay.tsx
   - imports/client/components/HuntNav.tsx
+  - imports/client/components/fork/huntNav/useForkHuntNav.tsx
   - imports/client/whiteboardPath.ts
   - imports/lib/models/ChatMessages.ts
+  - imports/lib/fork/chatMessageFields.ts
   - imports/lib/models/Documents.ts
+  - imports/lib/fork/documentProviders.ts
   - imports/lib/models/FeatureFlags.ts
   - imports/lib/models/Settings.ts
+  - imports/lib/fork/settingsVariants.ts
   - imports/lib/models/User.ts
   - imports/lib/publications/boardForHunt.ts
   - imports/methods/boardServiceComment.ts
@@ -26,6 +31,7 @@ files:
   - imports/server/boardServiceAccount.ts
   - imports/server/commentThreads.ts
   - imports/server/jobs/purgeHunt.ts
+  - imports/server/fork/purgeHunt.ts
   - imports/server/methods/boardServiceComment.ts
   - imports/server/methods/boardServiceSetCommentAnchors.ts
   - imports/server/methods/boardToken.ts
@@ -35,12 +41,13 @@ files:
   - imports/server/methods/deleteBoard.ts
   - imports/server/methods/ensureBoard.ts
   - imports/server/methods/rotateBoardServiceCredentials.ts
-  - imports/server/migrations/61-drop-in-app-whiteboard.ts
+  - imports/server/fork/migrations/8-drop-in-app-whiteboard.ts
   - imports/server/publications/boardForHunt.ts
   - imports/server/publications/settingsAll.ts
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
-updated: 2026-12-20T00:00:00Z
+  - imports/server/fork/chat/sendChatMessageWithThreads.ts
+updated: 2026-12-21T07:35:00Z
 ---
 
 # The board as a document provider
@@ -53,7 +60,7 @@ embeds the page, and signs short-lived tokens so the service knows who is
 looking. Nothing on the board (nodes, lines, versions) is known to Jolly
 Roger. Its comments are the exception: they're chat messages here, which
 the service reads and writes for the people on the board (see Comments). This page covers the Jolly
-Roger side. It replaced the in-app whiteboard, which is gone (migration 61
+Roger side. It replaced the in-app whiteboard, which is gone (fork migration 8
 drops its collections).
 
 Everything here sits behind the `disable.board` feature flag, and nothing
@@ -109,10 +116,12 @@ completion never show it.
   (`destroyPuzzle`), and comes back with it (`undestroyPuzzle`).
 
 **The page.** `/hunts/:huntId/board` (`BoardPage`, lazy) renders the hunt
-board through `DocumentDisplay`, whose `board` case puts the board's page in
-the same iframe the Google embed uses (with its iOS sizing workaround). The
-nav shows "Board" to members once a board exists, and to operators as soon
-as a service is configured, so they can create one. Operators also get a
+board through `DocumentDisplay`, which hands board documents to the fork's
+`fork/board/BoardDocumentDisplay.tsx`. That puts the board's page in the
+same iframe the Google embed uses (with its iOS sizing workaround). The
+nav (the fork's bar in `fork/huntNav/useForkHuntNav.tsx`, which `HuntNav`
+shows in place of its own) shows "Board" to members once a board exists, and
+to operators as soon as a service is configured, so they can create one. Operators also get a
 "Remove board" button above the frame. `boardForHunt` publishes the hunt's
 board documents to members along with the fact that a service is set up
 (name and URL only).
@@ -129,22 +138,22 @@ board documents to members along with the fact that a service is set up
 id. `mayEdit` is true for a member of a hunt that isn't archived (the
 service applies its own edit policy on top and can only narrow it).
 `operator` is `userMayWritePuzzlesForHunt`: whoever the hunt's
-`editPuzzles` permission lets edit puzzles (by default operators, assigned
-or by the hunt's default roles, hunt owners and admins), the same notion
+`editPuzzles` permission lets edit puzzles (by default operators, hunt
+owners and admins; every member where the hunt allows it), the same notion
 the whiteboard's "operators only" policy uses. `assignedOperator` is
 `userMayMakeOperatorForHunt`: whoever the hunt's `manageOperators`
-permission lets manage operators, counting assigned roles only (by default
-assigned operators, hunt owners and admins), which is who may change the
+permission lets manage operators (by default operators, hunt owners and
+admins; never plain members), which is who may change the
 edit policy and lock the layout, as the fork's whiteboard gated them. `exp` is five minutes out, in milliseconds.
 The token is `base64url(JSON claims) + "." + base64url(HMAC-SHA256(that,
 secret))`, which is exactly what the service's `server/token.ts` verifies;
 the service also refuses an `exp` more than five minutes ahead.
 
 The iframe opens at `<value.url>?token=<token>`. Links into the board page
-can carry `?comment=`, `?puzzle=`, `?node=` and `?v=`, and `DocumentDisplay`
+can carry `?comment=`, `?puzzle=`, `?node=` and `?v=`, and the board display
 passes those four through to the iframe URL untouched. A minute before the
 token runs out the board asks the page framing it for a fresh one with
-`postMessage({ t: "token" })`. `DocumentDisplay` answers only messages whose
+`postMessage({ t: "token" })`. The board display answers only messages whose
 origin is the board URL's origin, mints a new token, and replies
 `{ t: "token", token }` to the asking window at that origin. The iframe's
 `src` isn't changed on renewal, so the board never reloads.
@@ -202,8 +211,8 @@ is there); this server judges the rest. A pin on a card carries the card's
 puzzle (`comment.puzzle`), which is how `boardCommentAudience` finds the
 people to tell. Chat here answers a service board's comments
 (`boardChatAccess.ts`): anyone in the hunt until it's archived. Deleting a
-comment from chat takes its thread with it, by the same rules as on the
-board (`commentThreads.ts`). "Show on board" in that chat posts `{ t: "focus", comment }`
+comment from chat (`deleteChatComment`; chat's own delete refuses one) takes
+its thread with it, by the same rules as on the board (`commentThreads.ts`). "Show on board" in that chat posts `{ t: "focus", comment }`
 to the board's iframe (`boardFrame.ts`), which pans to it without
 reloading; a face in a puzzle's chat can post `{ t: "follow", user }`.
 Messages wait until the board posts `{ t: "ready" }`, since one sent while

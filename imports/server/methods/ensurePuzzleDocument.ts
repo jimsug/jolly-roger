@@ -4,14 +4,13 @@ import Flags from "../../Flags";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import ensurePuzzleDocument from "../../methods/ensurePuzzleDocument";
-import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
-import { ensureDocument, queueHuntFolderPermission } from "../gdrive";
+import { queueHuntFolderPermission } from "../fork/gdrive";
+import { ensureDocument } from "../gdrive";
 import defineMethod from "./defineMethod";
 
 defineMethod(ensurePuzzleDocument, {
   async run({ puzzleId }) {
     check(this.userId, String);
-    await assertNotWhiteboardPuzzle(puzzleId);
 
     const user = (await MeteorUsers.findOneAsync(this.userId))!;
     const puzzle = await Puzzles.findOneAsync(puzzleId);

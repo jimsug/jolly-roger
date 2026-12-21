@@ -1,22 +1,21 @@
 import { z } from "zod";
+import { FORK_FLAG_NAMES } from "../fork/featureFlags";
 import type { ModelType } from "../typedModel/Model";
 import SoftDeletedModel from "../typedModel/SoftDeletedModel";
 import withCommon from "../typedModel/withCommon";
 
 export const FlagNames = [
-  "disable.board",
+  "disable.attention_reducer",
+  "disable.attention_reporting",
   "disable.dingwords",
   "disable.discord",
   "disable.gdrive_document_activity",
-  "disable.gdrive_document_cache",
   "disable.gdrive_permissions",
   "disable.google",
-  "disable.new_puzzle_notifications",
-  "disable.puzzle_notes",
   "disable.spectra",
-  "disable.voice_dingwords",
   "disable.webrtc",
   "test",
+  ...FORK_FLAG_NAMES,
 ] as const;
 
 const FeatureFlag = withCommon(

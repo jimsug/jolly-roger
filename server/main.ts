@@ -9,6 +9,8 @@ import "disposablestack/auto";
 // setup database management
 import "../imports/server/schemas";
 import "../imports/server/indexes";
+// The fork's migrations, whose startup hook must run before upstream's
+import "../imports/server/fork/migrations";
 import "../imports/server/migrations-run";
 
 // explicitly import all the stuff from lib/ since mainModule skips autoloading
@@ -46,12 +48,13 @@ import "../imports/server/site-manifest";
 import "../imports/server/server-render";
 import "../imports/server/setup";
 import "../imports/server/subscribers";
-import "../imports/server/tagSynonyms";
-import "../imports/server/userStatuses";
 import "../imports/server/users";
 import "../imports/server/mediasoup";
 import "../imports/server/mediasoup-api";
 import "../imports/server/i18n";
+
+// Everything the fork adds
+import "../imports/server/fork";
 
 // Imports are necessary to make sure the modules are in the bundle
 import ModelsFacade from "../imports/lib/models/facade";

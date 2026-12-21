@@ -8,7 +8,7 @@ import FormText from "react-bootstrap/FormText";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
 import Flags from "../../Flags";
-import { aliasesFor } from "../../lib/dingwordLogic";
+import { aliasesFor } from "../../lib/fork/dingwordMatch";
 import setDingwordAliases from "../../methods/setDingwordAliases";
 import setVoiceDingwordSettings from "../../methods/setVoiceDingwordSettings";
 import SaveStatus, { LabelRow, useSaveStatus } from "./SaveStatus";

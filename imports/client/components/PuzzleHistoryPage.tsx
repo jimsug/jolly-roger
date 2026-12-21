@@ -252,7 +252,7 @@ const PuzzleDetail = ({
       tags: Tags.find({}).fetch(),
       sentMessages: messages.filter((m) => m.sender === userId),
       mentions: messages.filter((m) =>
-        m.content.children.some(
+        m.content?.children.some(
           (child) => nodeIsMention(child) && child.userId === userId,
         ),
       ).length,

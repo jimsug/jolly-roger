@@ -17,14 +17,16 @@ import InputGroup from "react-bootstrap/InputGroup";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router";
 import styled from "styled-components";
-import { firehosePlainText } from "../../lib/chatMessagePlainText";
 import isReaction from "../../lib/isReaction";
-import isWhiteboardPuzzle from "../../lib/isWhiteboardPuzzle";
 import { indexedById } from "../../lib/listUtils";
 import type { ChatMessageType } from "../../lib/models/ChatMessages";
 import ChatMessages from "../../lib/models/ChatMessages";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
+import nodeIsImage from "../../lib/nodeIsImage";
+import nodeIsMention from "../../lib/nodeIsMention";
+import nodeIsPuzzle from "../../lib/nodeIsPuzzle";
+import nodeIsRoleMention from "../../lib/nodeIsRoleMention";
 import chatMessagesForFirehose from "../../lib/publications/chatMessagesForFirehose";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import useFocusRefOnFindHotkey from "../hooks/useFocusRefOnFindHotkey";
@@ -34,9 +36,8 @@ import useStickToBottom from "../hooks/useStickToBottom";
 import useSubscribeDisplayNames from "../hooks/useSubscribeDisplayNames";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
-import whiteboardPath from "../whiteboardPath";
 import CalendarTime from "./CalendarTime";
-import EditedMark from "./EditedMark";
+import firehosePuzzleLink from "./fork/chat/firehosePuzzleLink";
 import FixedLayout from "./styling/FixedLayout";
 
 const FirehosePageLayout = styled.div`
@@ -56,7 +57,6 @@ interface MessageProps {
   msg: ChatMessageType;
   displayNames: Map<string, string>;
   puzzle: PuzzleType | undefined;
-  puzzles: Map<string, PuzzleType>;
 }
 
 const PreWrapSpan = styled.span`
@@ -65,71 +65,69 @@ const PreWrapSpan = styled.span`
   padding-left: 1em;
 `;
 
-const DeletedSpan = styled.span`
-  color: ${({ theme }) => theme.colors.textSecondary};
-  font-style: italic;
-`;
-
 function asFlatString(
   chatMessage: ChatMessageType,
   displayNames: Map<string, string>,
-  puzzles: Map<string, PuzzleType>,
   t: TFunction,
 ): string {
-  return firehosePlainText(chatMessage.content, displayNames, puzzles, t);
+  if (!chatMessage.content) {
+    return t("chat.deleted", "(message deleted)");
+  }
+  const text = chatMessage.content.children
+    .map((child) => {
+      if (nodeIsMention(child)) {
+        return ` @${displayNames.get(child.userId) ?? "???"} `;
+      } else if (nodeIsRoleMention(child)) {
+        return ` @${child.roleId} `;
+      } else if (nodeIsImage(child)) {
+        return t("chat.image", "[image]");
+      } else if (nodeIsPuzzle(child)) {
+        return firehosePuzzleLink(child.puzzleId, t);
+      } else {
+        return child.text;
+      }
+    })
+    .join(" ");
+  return chatMessage.edited ? `${text} ${t("chat.edited", "(edited)")}` : text;
 }
 
-const Message = React.memo(
-  ({ msg, displayNames, puzzle, puzzles }: MessageProps) => {
-    const { t } = useTranslation();
-    const displayName = msg.sender
-      ? (displayNames.get(msg.sender) ?? "???")
-      : "jolly-roger";
-    const messageText = asFlatString(msg, displayNames, puzzles, t);
-    const hasNewline = messageText.includes("\n");
-    return (
-      <div>
-        <span>
-          [<CalendarTime date={msg.timestamp} short />] [
-          {puzzle !== undefined ? (
-            <>
-              <span>{puzzle.deleted ? "deleted: " : ""}</span>
-              <a
-                href={
-                  isWhiteboardPuzzle(puzzle)
-                    ? whiteboardPath(msg.hunt)
-                    : `/hunts/${msg.hunt}/puzzles/${msg.puzzle}`
-                }
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {puzzle.title}
-              </a>
-            </>
-          ) : (
-            <span>deleted: no data</span>
-          )}
-          {"] "}
-          {displayName}
-          {": "}
-        </span>
-        {msg.deletedAt ? (
-          <DeletedSpan>{t("chat.deleted", "Message deleted")}</DeletedSpan>
-        ) : hasNewline ? (
-          <PreWrapSpan>{messageText}</PreWrapSpan>
-        ) : (
-          <span>{messageText}</span>
-        )}
-        {msg.editedAt && !msg.deletedAt && (
+const Message = React.memo(({ msg, displayNames, puzzle }: MessageProps) => {
+  const { t } = useTranslation();
+  const displayName = msg.sender
+    ? (displayNames.get(msg.sender) ?? "???")
+    : "jolly-roger";
+  const messageText = asFlatString(msg, displayNames, t);
+  const hasNewline = messageText.includes("\n");
+  return (
+    <div>
+      <span>
+        [<CalendarTime date={msg.timestamp} short />] [
+        {puzzle !== undefined ? (
           <>
-            {" "}
-            <EditedMark editedAt={msg.editedAt} />
+            <span>{puzzle.deleted ? "deleted: " : ""}</span>
+            <a
+              href={`/hunts/${msg.hunt}/puzzles/${msg.puzzle}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {puzzle.title}
+            </a>
           </>
+        ) : (
+          <span>deleted: no data</span>
         )}
-      </div>
-    );
-  },
-);
+        {"] "}
+        {displayName}
+        {": "}
+      </span>
+      {hasNewline ? (
+        <PreWrapSpan>{messageText}</PreWrapSpan>
+      ) : (
+        <span>{messageText}</span>
+      )}
+    </div>
+  );
+});
 
 const MessagesPane = styled.div`
   overflow-y: scroll;
@@ -156,7 +154,6 @@ const MessageLog = ({
               key={msg._id}
               msg={msg}
               puzzle={puzzles.get(msg.puzzle)}
-              puzzles={puzzles}
               displayNames={displayNames}
             />
           );
@@ -183,7 +180,6 @@ function compileChatMessageMatcher(
     const haystackString = asFlatString(
       chatMessage,
       displayNames,
-      puzzles,
       t,
     ).toLowerCase();
     const senderDisplayName = (

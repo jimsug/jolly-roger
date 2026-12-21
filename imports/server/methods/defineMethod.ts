@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 import type TypedMethod from "../../methods/TypedMethod";
 import { severityFor } from "../../methods/TypedMethod";
 import assertStrictSchema from "../assertStrictSchema";
+import { runMethodAfterSteps, runMethodGuards } from "../fork/methodGuards";
 
 export default function defineMethod<
   Args extends z.ZodTuple,
@@ -44,7 +45,9 @@ export default function defineMethod<
             }
             throw error;
           });
+        await runMethodGuards(method.name, this, validatedArgs);
         const result = await run.apply(this, validatedArgs);
+        await runMethodAfterSteps(method.name, this, validatedArgs, result);
         // (Don't sanitize - a badly formatted return value is a server bug)
         return await method.return.parseAsync(result);
       } catch (error) {

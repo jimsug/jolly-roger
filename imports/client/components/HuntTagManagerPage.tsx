@@ -21,7 +21,6 @@ import FormCheck from "react-bootstrap/FormCheck";
 import FormControl from "react-bootstrap/FormControl";
 import FormGroup from "react-bootstrap/FormGroup";
 import FormLabel from "react-bootstrap/FormLabel";
-import FormText from "react-bootstrap/FormText";
 import InputGroup from "react-bootstrap/InputGroup";
 import Row from "react-bootstrap/Row";
 import Table from "react-bootstrap/Table";
@@ -39,16 +38,15 @@ import Tags from "../../lib/models/Tags";
 import puzzlesForPuzzleList from "../../lib/publications/puzzlesForPuzzleList";
 import type { Solvedness } from "../../lib/solvedness";
 import { computeSolvedness } from "../../lib/solvedness";
-import { normalizeTagName, tagNameMatcher } from "../../lib/tagNames";
 import addPuzzleTag from "../../methods/addPuzzleTag";
 import removePuzzleTag from "../../methods/removePuzzleTag";
-import removeTagAlias from "../../methods/removeTagAlias";
 import renameTag from "../../methods/renameTag";
+import { compileForkPuzzleMatcher } from "../fork/search";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import useTagSynonyms from "../hooks/useTagSynonyms";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
-import { compilePuzzleMatcher } from "../search";
-import ModalForm, { type ModalFormHandle } from "./ModalForm";
+import TagAliasesSection from "./fork/tags/TagAliasesSection";
+import useRenameTagExtras from "./fork/tags/useRenameTagExtras";
 import { mediaBreakpointDown } from "./styling/responsive";
 import TagList from "./TagList";
 
@@ -96,7 +94,6 @@ const RenameTagSection = ({ huntId }: { huntId: string }) => {
 
   const [selectedTagId, setSelectedTagId] = useState("");
   const [newTagName, setNewTagName] = useState("");
-  const [keepOldNameAsAlias, setKeepOldNameAsAlias] = useState(false);
 
   const allTags = useTracker(
     () => Tags.find({ hunt: huntId }).fetch(),
@@ -119,29 +116,13 @@ const RenameTagSection = ({ huntId }: { huntId: string }) => {
         ),
     [allTags],
   );
-  // null rather than undefined: react-select treats an undefined value as
-  // uncontrolled and keeps showing whatever was last picked
+  // null, not undefined, or react-select stops being controlled
   const selectedOption = useMemo(() => {
     return tagToRename
       ? { value: tagToRename._id, label: tagToRename.name }
       : null;
   }, [tagToRename]);
-
-  // The tag a rename would merge into, found the way the server finds it:
-  // another tag whose name or alias matches the new name
-  const mergeTarget = useMemo(() => {
-    const name = normalizeTagName(newTagName);
-    if (!tagToRename || !name) {
-      return undefined;
-    }
-    const matcher = tagNameMatcher(name);
-    return allTags.find(
-      (tag) =>
-        tag._id !== tagToRename._id &&
-        (matcher.test(tag.name) ||
-          (tag.aliases ?? []).some((alias) => matcher.test(alias))),
-    );
-  }, [allTags, tagToRename, newTagName]);
+  const extras = useRenameTagExtras({ allTags, tagToRename, newTagName });
 
   const dismissAlert = useCallback(() => {
     setSubmitState(SubmitState.IDLE);
@@ -164,19 +145,12 @@ const RenameTagSection = ({ huntId }: { huntId: string }) => {
     [],
   );
 
-  const onKeepOldNameAsAliasChanged = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      setKeepOldNameAsAlias(e.currentTarget.checked);
-    },
-    [],
-  );
-
   const onFormSubmit = useCallback<NonNullable<FormProps["onSubmit"]>>(
     (e) => {
       e.preventDefault();
       setSubmitState(SubmitState.SUBMITTING);
       renameTag.call(
-        { tagId: selectedTagId, name: newTagName, keepOldNameAsAlias },
+        { tagId: selectedTagId, name: newTagName, ...extras.extraArgs },
         (error?: Error) => {
           if (error) {
             setSubmitState(SubmitState.FAILED);
@@ -184,51 +158,24 @@ const RenameTagSection = ({ huntId }: { huntId: string }) => {
           } else {
             setSubmitState(SubmitState.SUCCESS);
             setErrorMessage("");
-            // The renamed tag may no longer exist (merged away), so start over.
-            setSelectedTagId("");
-            setNewTagName("");
-            setKeepOldNameAsAlias(false);
+            // The renamed tag may be gone (merged away), so start over
+            onSelectedTagChanged(null);
+            extras.reset();
           }
         },
       );
     },
-    [selectedTagId, newTagName, keepOldNameAsAlias],
+    [selectedTagId, newTagName, extras, onSelectedTagChanged],
   );
 
-  // Nothing to rename until there's a tag and a new name for it
-  const newName = newTagName.trim();
+  const isNameDirtied = tagToRename?.name.trim() !== newTagName.trim();
   const disableRename =
-    !tagToRename ||
-    !newName ||
-    tagToRename.name.trim() === newName ||
-    submitState === SubmitState.SUBMITTING;
+    !isNameDirtied || submitState === SubmitState.SUBMITTING;
 
   const idPrefix = useId();
   const theme = useTheme();
 
   const { t } = useTranslation();
-
-  const submitLabel = mergeTarget
-    ? t("tags.renameTagSection.mergeButton", "Merge into {{tag}}", {
-        tag: mergeTarget.name,
-        // Text node, so escaping only shows entities; goes once i18n stops escaping
-        interpolation: { escapeValue: false },
-      })
-    : t("tags.renameTagSection.renameButton", "Rename");
-  const mergeWarningId = `${idPrefix}-rename-merge-warning`;
-  const mergeWarning =
-    tagToRename && mergeTarget
-      ? t(
-          "tags.renameTagSection.mergeWarning",
-          "Merging removes “{{tag}}” and tags its puzzles “{{target}}” instead. This can't be undone.",
-          {
-            tag: tagToRename.name,
-            target: mergeTarget.name,
-            // Text node, so escaping only shows entities; goes once i18n stops escaping
-            interpolation: { escapeValue: false },
-          },
-        )
-      : undefined;
 
   return (
     <section>
@@ -282,215 +229,15 @@ const RenameTagSection = ({ huntId }: { huntId: string }) => {
                 variant="primary"
                 type="submit"
                 disabled={disableRename}
-                aria-describedby={mergeWarning ? mergeWarningId : undefined}
+                {...extras.buttonProps}
               >
-                {submitLabel}
+                {extras.submitLabel}
               </Button>
             </FormGroup>
           </Col>
         </Row>
-        {mergeWarning && (
-          <FormText as="p" id={mergeWarningId}>
-            {mergeWarning}
-          </FormText>
-        )}
-        <FormGroup className="mb-3" controlId={`${idPrefix}-rename-alias`}>
-          <FormCheck
-            type="checkbox"
-            label={t(
-              "tags.renameTagSection.aliasLabel",
-              "Keep the old name as an alias of the new one",
-            )}
-            checked={keepOldNameAsAlias}
-            onChange={onKeepOldNameAsAliasChanged}
-          />
-          <FormText>
-            {t(
-              "tags.renameTagSection.mergeHelp",
-              "If a tag with the new name already exists, the two are merged into it. Aliases resolve to the tag whenever someone adds a tag by that name.",
-            )}
-          </FormText>
-        </FormGroup>
+        {extras.below}
       </Form>
-    </section>
-  );
-};
-
-const AliasList = styled.ul`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-`;
-
-const AliasItem = styled.li`
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding-left: 6px;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: 4px;
-`;
-
-const AliasChip = ({
-  tag,
-  alias,
-  onRemove,
-}: {
-  tag: TagType;
-  alias: string;
-  onRemove: (tag: TagType, alias: string) => void;
-}) => {
-  const { t } = useTranslation();
-  const onClick = useCallback(
-    () => onRemove(tag, alias),
-    [onRemove, tag, alias],
-  );
-  const removeLabel = t(
-    "tags.aliasesSection.remove",
-    "Remove alias “{{alias}}”",
-    {
-      alias,
-      // Attributes, so escaping only shows entities; goes once i18n stops escaping
-      interpolation: { escapeValue: false },
-    },
-  );
-  return (
-    <AliasItem>
-      {alias}
-      <Button
-        variant="link"
-        size="sm"
-        title={removeLabel}
-        aria-label={removeLabel}
-        onClick={onClick}
-      >
-        <FontAwesomeIcon icon={faTimes} />
-      </Button>
-    </AliasItem>
-  );
-};
-
-const AliasesSection = ({
-  huntId,
-  loading,
-}: {
-  huntId: string;
-  loading: boolean;
-}) => {
-  const tagsWithAliases = useTracker(
-    () =>
-      Tags.find({ hunt: huntId })
-        .fetch()
-        .filter((tag) => (tag.aliases?.length ?? 0) > 0)
-        .toSorted((a, b) =>
-          a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
-        ),
-    [huntId],
-  );
-
-  const modalRef = useRef<ModalFormHandle>(null);
-  const [pending, setPending] = useState<{ tag: TagType; alias: string }>();
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-
-  const confirmRemove = useCallback((tag: TagType, alias: string) => {
-    setPending({ tag, alias });
-    setErrorMessage("");
-    modalRef.current?.show();
-  }, []);
-
-  const onRemove = useCallback(
-    (hide: () => void) => {
-      if (!pending) return;
-      setSubmitting(true);
-      removeTagAlias.call(
-        { tagId: pending.tag._id, alias: pending.alias },
-        (error?: Error) => {
-          setSubmitting(false);
-          if (error) {
-            setErrorMessage(error.message);
-          } else {
-            setErrorMessage("");
-            hide();
-          }
-        },
-      );
-    },
-    [pending],
-  );
-
-  const { t } = useTranslation();
-
-  return (
-    <section>
-      <h2>{t("tags.aliasesSection.title", "Aliases")}</h2>
-      <p>
-        {t(
-          "tags.aliasesSection.description",
-          "Adding a tag by one of these names finds the tag it belongs to. Remove an alias to stop that.",
-        )}
-      </p>
-      <ModalForm
-        ref={modalRef}
-        title={t("tags.aliasesSection.confirmTitle", "Remove alias")}
-        submitLabel={t("tags.aliasesSection.confirmButton", "Remove")}
-        submitStyle="danger"
-        submitting={submitting}
-        onSubmit={onRemove}
-      >
-        {errorMessage && <Alert variant="danger">{errorMessage}</Alert>}
-        {pending &&
-          t(
-            "tags.aliasesSection.confirmBody",
-            "Remove “{{alias}}” from “{{tag}}”? Adding a tag named “{{alias}}” will no longer find “{{tag}}” through this alias.",
-            {
-              alias: pending.alias,
-              tag: pending.tag.name,
-              // Text node, so escaping only shows entities; goes once i18n stops escaping
-              interpolation: { escapeValue: false },
-            },
-          )}
-      </ModalForm>
-      {!loading &&
-        (tagsWithAliases.length === 0 ? (
-          <p>
-            {t(
-              "tags.aliasesSection.none",
-              "No tags have aliases. Renaming a tag can keep its old name as one.",
-            )}
-          </p>
-        ) : (
-          <Table size="sm">
-            <thead>
-              <tr>
-                <th>{t("tags.aliasesSection.tag", "Tag")}</th>
-                <th>{t("tags.aliasesSection.aliases", "Aliases")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tagsWithAliases.map((tag) => (
-                <tr key={tag._id}>
-                  <td>{tag.name}</td>
-                  <td>
-                    <AliasList>
-                      {tag.aliases?.map((alias) => (
-                        <AliasChip
-                          key={alias}
-                          tag={tag}
-                          alias={alias}
-                          onRemove={confirmRemove}
-                        />
-                      ))}
-                    </AliasList>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        ))}
     </section>
   );
 };
@@ -771,11 +518,10 @@ const BulkAddRemoveSection = ({
         const searchKeysWithEmptyKeysRemoved = searchKeys.filter((key) => {
           return key.length > 0;
         });
-        const isInteresting = compilePuzzleMatcher(
+        const isInteresting = compileForkPuzzleMatcher(
           allTags,
           searchKeysWithEmptyKeysRemoved,
-          undefined,
-          tagSynonyms,
+          { synonyms: tagSynonyms },
         );
         return puzzles.filter(isInteresting);
       }
@@ -963,7 +709,7 @@ const HuntTagManagerPage = React.memo(() => {
       <h1>{t("tags.title", "Tag Manager")}</h1>
       <RenameTagSection huntId={huntId} />
       <hr />
-      <AliasesSection loading={loading} huntId={huntId} />
+      <TagAliasesSection loading={loading} huntId={huntId} />
       <hr />
       <BulkAddRemoveSection loading={loading} huntId={huntId} />
     </Container>

@@ -22,9 +22,9 @@ import { useBreadcrumb } from "../hooks/breadcrumb";
 import { useAddPuzzleLastSelectedHuntId } from "../hooks/persisted-state";
 import useDocumentTitle from "../hooks/useDocumentTitle";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
+import { useForkPuzzleForm as usePuzzleForm } from "./fork/puzzleForm";
 import Loading from "./Loading";
 import type { PuzzleModalFormSubmitPayload } from "./PuzzleFormHelpers";
-import { usePuzzleForm } from "./PuzzleFormHelpers";
 
 /**
  * Standalone page for adding a puzzle to a hunt, designed for use with

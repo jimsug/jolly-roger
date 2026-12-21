@@ -2,7 +2,7 @@ import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Flags from "../../Flags";
-import { foldDingwordText } from "../../lib/dingwordLogic";
+import { foldDingwordText } from "../../lib/fork/dingwordMatch";
 import Hunts from "../../lib/models/Hunts";
 import voiceDingwordVocabulary, {
   vocabularyId,

@@ -5,7 +5,7 @@ import ListGroupItem from "react-bootstrap/ListGroupItem";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import styled from "styled-components";
-import { pendingEnrollment } from "../../lib/models/User";
+import { pendingEnrollment } from "../../lib/fork/userFields";
 import RelativeTime from "./RelativeTime";
 
 const ListItemContainer = styled.div`

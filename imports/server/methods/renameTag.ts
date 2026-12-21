@@ -47,6 +47,6 @@ defineMethod(renameTag, {
       );
     }
 
-    await renameOrMergeTag(tag, newName, keepOldNameAsAlias);
+    await renameOrMergeTag(tag, newName, keepOldNameAsAlias ?? false);
   },
 });

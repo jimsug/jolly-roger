@@ -8,14 +8,12 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import { checkUserHasPermissionForAction } from "../../lib/permission_stubs";
 import destroyPuzzle from "../../methods/destroyPuzzle";
-import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import { copySheets, makeReadOnly } from "../gdrive";
 import defineMethod from "./defineMethod";
 
 defineMethod(destroyPuzzle, {
   async run({ puzzleId, replacedBy, copySheetsToReplacement }) {
     check(this.userId, String);
-    await assertNotWhiteboardPuzzle(puzzleId);
 
     const puzzle = await Puzzles.findOneAsync(puzzleId);
     if (!puzzle) {

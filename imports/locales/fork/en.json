@@ -1,0 +1,84 @@
+{
+  "chat": {
+    "deleted": "Message deleted",
+    "newMessages_one": "{{shown}} new message",
+    "newMessages_other": "{{shown}} new messages",
+    "ticker": {
+      "moreMessages_one": "+{{count}} more message",
+      "moreMessages_other": "+{{count}} more messages"
+    }
+  },
+  "puzzleList": {
+    "unsolvedInGroup_one": "{{unsolved}} of {{count}} puzzle unsolved",
+    "unsolvedInGroup_other": "{{unsolved}} of {{count}} puzzles unsolved",
+    "moreUsers_one": "{{count}} more user",
+    "moreUsers_other": "{{count}} more users",
+    "privilegedActions": "View",
+    "byUnlock": "When added",
+    "deletedPuzzlesGroup": {
+      "hunt_owner": "Deleted puzzles (admin only)",
+      "operator": "Deleted puzzles (admin only)",
+      "member": "Deleted puzzles (admin only)"
+    }
+  },
+  "history": {
+    "detail": {
+      "sentMessages_one": "You sent <strong>{{count}} message</strong>",
+      "sentMessages_other": "You sent <strong>{{count}} messages</strong>",
+      "mentionedIn_one": "You were mentioned in <strong>{{count}} message</strong>",
+      "mentionedIn_other": "You were mentioned in <strong>{{count}} messages</strong>",
+      "editedDocument_one": "You edited the sheet <strong>once</strong>",
+      "editedDocument_other": "You edited the sheet <strong>{{count}} times</strong>",
+      "guesses_one": "You submitted <strong>{{count}} guess</strong>",
+      "guesses_other": "You submitted <strong>{{count}} guesses</strong>",
+      "guessesWithCorrect_one": "You submitted <strong>{{count}} guess</strong> (<strong>correct</strong>)",
+      "guessesWithCorrect_other": "You submitted <strong>{{count}} guesses</strong> (<strong>{{correct}} correct</strong>)"
+    },
+    "graph": {
+      "activitySummary_one": "{{day}} {{from}} - {{to}}: {{count}} activity ({{breakdown}})",
+      "activitySummary_other": "{{day}} {{from}} - {{to}}: {{count}} activities ({{breakdown}})"
+    }
+  },
+  "profile": {
+    "voice": {
+      "fixesKept_one": "{{count}} fix kept",
+      "fixesKept_other": "{{count}} fixes kept"
+    },
+    "dingwords": {
+      "label": "Dingwords (comma-separated)",
+      "help": "If anyone sends a chat message, or adds a tag, that contains one of your dingwords, you'll get a notification. Separate dingwords by commas; spaces are allowed. Matching ignores case and only matches whole words or phrases, unless you pick “Match word starts” below."
+    }
+  },
+  "serverSetup": {
+    "teamNameHelp2": "in the names of the Google Drive folders Jolly Roger creates for each hunt",
+    "tagSynonyms": {
+      "resetConfirm": {
+        "body_zero": "This removes the saved table, which has no rules, so synonyms are turned back on with the rules Jolly Roger comes with. It can't be undone.",
+        "body_one": "This removes the saved table and its {{count}} rule, and goes back to the rules Jolly Roger comes with. It can't be undone.",
+        "body_other": "This removes the saved table and its {{count}} rules, and goes back to the rules Jolly Roger comes with. It can't be undone."
+      }
+    }
+  },
+  "huntEdit": {
+    "puzzleChannel": {
+      "help": "If this field is specified, when a puzzle in this hunt is solved, a message will be sent to the specified channel. Puzzle creation messages also go here unless a puzzle creation channel is set."
+    },
+    "firehoseChannel": {
+      "help": "If this field is specified, all chat messages written in puzzles associated with this hunt will be mirrored to the specified Discord channel. Puzzle renames are posted here too."
+    }
+  },
+  "notification": {
+    "guessMessage": {
+      "header": "Guess for <puzzleLink />",
+      "additionalNotes_intermediate": "Additional instructions passed on to the solver",
+      "additionalNotes_rejected": "Additional information on why this guess was rejected"
+    }
+  },
+  "guessQueue": {
+    "returnToQueue": "Re-queue"
+  },
+  "common": {
+    "hidden": "Hide",
+    "shown": "Show"
+  }
+}

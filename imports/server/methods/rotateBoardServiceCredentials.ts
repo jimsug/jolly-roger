@@ -1,8 +1,8 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
+import { userMayConfigureBoard } from "../../lib/fork/permissions";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Settings from "../../lib/models/Settings";
-import { userMayConfigureBoard } from "../../lib/permission_stubs";
 import rotateBoardServiceCredentials from "../../methods/rotateBoardServiceCredentials";
 import {
   addServiceAccountToAllHunts,

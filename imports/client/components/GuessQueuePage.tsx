@@ -10,7 +10,6 @@ import React, {
   useId,
   useMemo,
   useRef,
-  useState,
 } from "react";
 import Button from "react-bootstrap/Button";
 import ButtonToolbar from "react-bootstrap/ButtonToolbar";
@@ -26,10 +25,6 @@ import Tooltip from "react-bootstrap/Tooltip";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import styled, { css } from "styled-components";
-import type { GuessQueueFilterableState } from "../../lib/guessShownInQueue";
-import guessShownInQueue, {
-  GUESS_QUEUE_FILTERABLE_STATES,
-} from "../../lib/guessShownInQueue";
 import { indexedById } from "../../lib/listUtils";
 import type { GuessType } from "../../lib/models/Guesses";
 import Guesses from "../../lib/models/Guesses";
@@ -41,6 +36,7 @@ import { userHasPermissionForAction } from "../../lib/permission_stubs";
 import guessesForGuessQueue from "../../lib/publications/guessesForGuessQueue";
 import setGuessState from "../../methods/setGuessState";
 import { guessURL } from "../../model-helpers";
+import { compileForkGuessMatcher as compileGuessMatcher } from "../fork/search";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import { useGuessQueueNotificationsForHunt } from "../hooks/persisted-state";
 import useFocusRefOnFindHotkey from "../hooks/useFocusRefOnFindHotkey";
@@ -48,51 +44,31 @@ import useObservedFind from "../hooks/useObservedFind";
 import useSearchString from "../hooks/useSearchString";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
-import { compileGuessMatcher } from "../search";
 import CalendarTime from "./CalendarTime";
 import CopyToClipboardButton from "./CopyToClipboardButton";
 import GuessState from "./GuessState";
 import {
   formatGuessDirection,
-  GuessConfidenceBadge,
-  GuessDirectionBadge,
+  GuessConfidence,
+  GuessDirection,
 } from "./guessDetails";
 import Markdown from "./Markdown";
 import PuzzleAnswer from "./PuzzleAnswer";
 import Breakable from "./styling/Breakable";
-import ResponsiveToggleButtonGroup from "./styling/ResponsiveToggleButtonGroup";
 import type { Breakpoint } from "./styling/responsive";
 import { mediaBreakpointDown } from "./styling/responsive";
 
-const compactViewBreakpoint: Breakpoint = "md";
+// The fork's additions, in their own import chunk so upstream's list above
+// merges cleanly
 
-// How the state filter shows each state. The buttons follow
-// GUESS_QUEUE_FILTERABLE_STATES' order.
-const STATE_FILTER_BUTTONS: Record<
-  GuessQueueFilterableState,
-  { variant: string; key: string; label: string }
-> = {
-  correct: {
-    variant: "outline-success",
-    key: "guessQueue.stateFilter.correct",
-    label: "Correct",
-  },
-  intermediate: {
-    variant: "outline-warning",
-    key: "guessQueue.stateFilter.intermediate",
-    label: "Intermediate",
-  },
-  incorrect: {
-    variant: "outline-danger",
-    key: "guessQueue.stateFilter.incorrect",
-    label: "Incorrect",
-  },
-  rejected: {
-    variant: "outline-secondary",
-    key: "guessQueue.stateFilter.rejected",
-    label: "Rejected",
-  },
-};
+import {
+  GuessLevelCells,
+  RequeueButton,
+  useGuessQueueNotifyByDefault,
+  useGuessStateFilter,
+} from "./fork/guessQueue";
+
+const compactViewBreakpoint: Breakpoint = "md";
 
 const StyledTable = styled.div<{ $hasGuessQueue: boolean }>`
   display: grid;
@@ -153,6 +129,30 @@ const StyledCell = styled.div`
   overflow: hidden;
   padding: 4px;
   background-color: inherit;
+`;
+
+const StyledGuessDirection = styled(GuessDirection)`
+  padding: 4px;
+  background-color: inherit;
+  ${mediaBreakpointDown(
+    compactViewBreakpoint,
+    css`
+      padding: 0;
+      max-width: 200px;
+    `,
+  )}
+`;
+
+const StyledGuessConfidence = styled(GuessConfidence)`
+  padding: 4px;
+  background-color: inherit;
+  ${mediaBreakpointDown(
+    compactViewBreakpoint,
+    css`
+      padding: 0;
+      max-width: 200px;
+    `,
+  )}
 `;
 
 const StyledCopyToClipboardButton = styled(CopyToClipboardButton)`
@@ -228,6 +228,29 @@ const StyledGuessDetails = styled.div`
   )}
 `;
 
+const StyledGuessDetailWithLabel = styled(StyledCell)`
+  display: contents;
+  ${mediaBreakpointDown(
+    compactViewBreakpoint,
+    css`
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      flex-grow: 1;
+    `,
+  )}
+`;
+
+const StyledGuessDetailLabel = styled.span`
+  display: none;
+  ${mediaBreakpointDown(
+    compactViewBreakpoint,
+    css`
+      display: inline;
+    `,
+  )}
+`;
+
 const StyledAdditionalNotes = styled(StyledCell)`
   grid-column: 1 / -1;
   overflow: hidden;
@@ -269,11 +292,6 @@ const GuessBlock = React.memo(
         {t("guessQueue.openDiscussionTooltip", "Open Jolly Roger discussion")}
       </Tooltip>
     );
-    const requeueTooltip = (
-      <Tooltip id={`${idPrefix}-requeue-tooltip`}>
-        {t("guessQueue.returnToQueueTooltip", "Return this guess to the queue")}
-      </Tooltip>
-    );
     return (
       <StyledRow $state={guess.state}>
         <StyledPuzzleTimestampAndSubmitter>
@@ -313,14 +331,7 @@ const GuessBlock = React.memo(
         </StyledGuessCell>
         {hunt.hasGuessQueue && (
           <StyledGuessDetails>
-            <StyledCell>
-              <GuessDirectionBadge value={guess.direction} />
-            </StyledCell>
-            <StyledCell>
-              {/* A legacy guess with no confidence recorded reads as low
-                  here (the guess history and toast read it as medium) */}
-              <GuessConfidenceBadge value={guess.confidence ?? 0} />
-            </StyledCell>
+            <GuessLevelCells guess={guess} />
           </StyledGuessDetails>
         )}
         <StyledCell>
@@ -329,15 +340,13 @@ const GuessBlock = React.memo(
         {hunt.hasGuessQueue && (
           <StyledCell>
             {canEdit && guess.state !== "pending" && (
-              <OverlayTrigger placement="top" overlay={requeueTooltip}>
-                <Button
-                  variant="outline-secondary"
-                  size="sm"
-                  onClick={markPending}
-                >
-                  {t("guessQueue.returnToQueue", "Re-queue")}
-                </Button>
-              </OverlayTrigger>
+              <RequeueButton
+                variant="outline-secondary"
+                size="sm"
+                onClick={markPending}
+              >
+                {t("guessQueue.returnToQueue", "Return to queue")}
+              </RequeueButton>
             )}
           </StyledCell>
         )}
@@ -360,10 +369,6 @@ const GuessQueuePage = () => {
   const huntId = useParams<"huntId">().huntId!;
   const [searchString, setSearchString] = useSearchString();
   const deferredSearchString = useDeferredValue(searchString);
-  // Which non-pending states to list; pending guesses are always shown
-  const [shownStates, setShownStates] = useState<GuessQueueFilterableState[]>([
-    ...GUESS_QUEUE_FILTERABLE_STATES,
-  ]);
 
   const guessesLoading = useTypedSubscribe(guessesForGuessQueue, { huntId });
   const loading = guessesLoading();
@@ -381,14 +386,15 @@ const GuessQueuePage = () => {
 
   const { t } = useTranslation();
 
-  let pageTitle;
-  if (loading || !hunt) {
-    pageTitle = `${t("common.loading", "loading")}...`;
-  } else if (hunt.hasGuessQueue) {
-    pageTitle = t("guessQueue.title.guess", "Guess queue");
-  } else {
-    pageTitle = t("guessQueue.title.answer", "Answer log");
-  }
+  const pageTitle = useTracker(() => {
+    if (loading || !hunt) {
+      return `${t("common.loading", "loading")}...`;
+    } else if (hunt.hasGuessQueue) {
+      return t("guessQueue.title.guess", "Guess queue");
+    } else {
+      return t("guessQueue.title.answer", "Answer log");
+    }
+  }, [hunt, loading, t]);
 
   useBreadcrumb({ title: pageTitle, path: `/hunts/${huntId}/guesses` });
 
@@ -417,16 +423,9 @@ const GuessQueuePage = () => {
     () => userHasPermissionForAction(Meteor.user(), hunt, "operateGuessQueue"),
     [hunt],
   );
-  // Matches the notification center's default: an assigned role, not the
-  // hunt's default roles, turns notifications on until you choose.
-  const notifyByDefault = useTracker(
-    () =>
-      userHasPermissionForAction(Meteor.user(), hunt, "operateGuessQueue", {
-        includeDefaultRoles: false,
-      }),
-    [hunt],
-  );
+  const notifyByDefault = useGuessQueueNotifyByDefault(hunt);
   const showNotifications = explicitShowNotifications ?? notifyByDefault;
+  const [shownGuesses, stateFilter] = useGuessStateFilter();
 
   const searchBarRef = useRef<HTMLInputElement>(null);
   useFocusRefOnFindHotkey(searchBarRef);
@@ -443,22 +442,32 @@ const GuessQueuePage = () => {
     setSearchString("");
   }, [setSearchString]);
 
-  const filteredGuesses = useMemo(() => {
-    if (!guesses) return [];
-    const searchKeys = deferredSearchString
-      .split(" ")
-      .filter((key) => key.length > 0);
-    const matchesSearch =
-      searchKeys.length > 0
-        ? compileGuessMatcher(puzzles, displayNames, searchKeys)
-        : () => true;
-    return guesses.filter(
-      (guess) =>
-        puzzles.has(guess.puzzle) &&
-        guessShownInQueue(guess, shownStates) &&
-        matchesSearch(guess),
-    );
-  }, [guesses, puzzles, displayNames, deferredSearchString, shownStates]);
+  const filteredGuesses = useCallback(
+    (allGuesses: GuessType[], puzzleMap: Map<string, PuzzleType>) => {
+      const searchKeys = deferredSearchString.split(" ");
+      const guessesForKnownPuzzles = allGuesses.filter((guess) =>
+        puzzleMap.has(guess.puzzle),
+      );
+      let interestingGuesses;
+
+      if (searchKeys.length === 1 && searchKeys[0] === "") {
+        interestingGuesses = guessesForKnownPuzzles;
+      } else {
+        const searchKeysWithEmptyKeysRemoved = searchKeys.filter((key) => {
+          return key.length > 0;
+        });
+        const isInteresting = compileGuessMatcher(
+          puzzles,
+          displayNames,
+          searchKeysWithEmptyKeysRemoved,
+        );
+        interestingGuesses = guessesForKnownPuzzles.filter(isInteresting);
+      }
+
+      return interestingGuesses;
+    },
+    [deferredSearchString, puzzles, displayNames],
+  );
 
   const idPrefix = useId();
 
@@ -469,8 +478,8 @@ const GuessQueuePage = () => {
   const directionTooltip = (
     <Tooltip id={`${idPrefix}-direction-tooltip`}>
       Direction this puzzle was solved, ranging from completely backsolved (
-      {formatGuessDirection(-10, t)}) to completely forward solved (
-      {formatGuessDirection(10, t)})
+      {formatGuessDirection(-10)}) to completely forward solved (
+      {formatGuessDirection(10)})
     </Tooltip>
   );
   const confidenceTooltip = (
@@ -539,33 +548,7 @@ const GuessQueuePage = () => {
           </Button>
         </InputGroup>
       </FormGroup>
-      <FormGroup className="mb-3">
-        <FormLabel id={`${idPrefix}-state-filter-label`}>
-          {t("guessQueue.stateFilter.label", "Guesses to show")}
-        </FormLabel>
-        <ButtonToolbar>
-          <ResponsiveToggleButtonGroup
-            type="checkbox"
-            value={shownStates}
-            onChange={setShownStates}
-            aria-labelledby={`${idPrefix}-state-filter-label`}
-          >
-            {GUESS_QUEUE_FILTERABLE_STATES.map((state) => {
-              const { variant, key, label } = STATE_FILTER_BUTTONS[state];
-              return (
-                <ToggleButton
-                  key={state}
-                  id={`${idPrefix}-state-filter-${state}`}
-                  variant={variant}
-                  value={state}
-                >
-                  {t(key, label)}
-                </ToggleButton>
-              );
-            })}
-          </ResponsiveToggleButtonGroup>
-        </ButtonToolbar>
-      </FormGroup>
+      {stateFilter}
       <StyledTable $hasGuessQueue={hunt.hasGuessQueue}>
         <StyledHeaderRow>
           <StyledHeader>
@@ -599,7 +582,7 @@ const GuessQueuePage = () => {
           </StyledHeader>
           {hunt.hasGuessQueue && <StyledHeader>&nbsp;</StyledHeader>}
         </StyledHeaderRow>
-        {filteredGuesses.map((guess) => {
+        {filteredGuesses(shownGuesses(guesses), puzzles).map((guess) => {
           return (
             <GuessBlock
               key={guess._id}
@@ -614,6 +597,15 @@ const GuessQueuePage = () => {
       </StyledTable>
     </div>
   );
+};
+
+// Upstream's labelled guess detail cells, which the fork swaps for level
+// badges. Exported so they stay as upstream has them.
+export {
+  StyledGuessConfidence,
+  StyledGuessDetailLabel,
+  StyledGuessDetailWithLabel,
+  StyledGuessDirection,
 };
 
 export default GuessQueuePage;

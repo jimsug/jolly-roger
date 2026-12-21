@@ -8,13 +8,10 @@ import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
 import { checkUserHasPermissionForAction } from "../../lib/permission_stubs";
 import updatePuzzle from "../../methods/updatePuzzle";
-import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
+import getOrCreateTagsByName from "../fork/getOrCreateTagsByName";
 import GlobalHooks from "../GlobalHooks";
 import { ensureDocument, puzzleDocumentName, renameDocument } from "../gdrive";
-import { getOrCreateTagsByName } from "../getOrCreateTagByName";
 import defineMethod from "./defineMethod";
-
-type OptionalPuzzleField = "url" | "completedWithNoAnswer" | "lockedSummary";
 
 defineMethod(updatePuzzle, {
   async run({
@@ -24,11 +21,8 @@ defineMethod(updatePuzzle, {
     tags,
     expectedAnswerCount,
     completedWithNoAnswer,
-    locked,
-    lockedSummary,
   }) {
     check(this.userId, String);
-    await assertNotWhiteboardPuzzle(puzzleId);
 
     const oldPuzzle = await Puzzles.findOneAllowingDeletedAsync(puzzleId);
     if (!oldPuzzle) {
@@ -41,13 +35,6 @@ defineMethod(updatePuzzle, {
       "editPuzzles",
     );
 
-    if (locked && !hunt?.allowUnlockablePuzzles) {
-      throw new Meteor.Error(
-        400,
-        `Hunt ${oldPuzzle.hunt} does not allow locked puzzles`,
-      );
-    }
-
     // Look up each tag by name and map them to tag IDs.
     const tagIds = await getOrCreateTagsByName(oldPuzzle.hunt, tags);
 
@@ -57,7 +44,6 @@ defineMethod(updatePuzzle, {
       title,
       expectedAnswerCount,
       completedWithNoAnswer,
-      locked,
     });
 
     const update: Mongo.Modifier<PuzzleType> = {
@@ -67,66 +53,26 @@ defineMethod(updatePuzzle, {
         tags: tagIds,
       },
     };
-    // Every cleared optional field lands in the one $unset, so clearing
-    // several at once works.
-    const unset = (field: OptionalPuzzleField) => {
-      update.$unset = { ...update.$unset, [field]: "" };
-    };
-
     if (url) {
       update.$set = { ...update.$set, url };
     } else {
-      unset("url");
+      update.$unset = { ...update.$unset, url: "" };
     }
     if (completedWithNoAnswer) {
       update.$set = { ...update.$set, completedWithNoAnswer };
     } else {
-      unset("completedWithNoAnswer");
+      update.$unset = { ...update.$unset, completedWithNoAnswer: "" };
     }
-    // Marking a puzzle done without an answer, or taking that back, is when
-    // it was solved as far as the board's feeder order goes.
+    // When the puzzle was solved, as far as the board's feeder order goes
     if (!!completedWithNoAnswer !== !!oldPuzzle.completedWithNoAnswer) {
       update.$set = { ...update.$set, answersUpdatedAt: new Date() };
     }
-    // Omitting `locked` leaves the lock as it was, so callers that don't know
-    // about locked puzzles can't unlock one by accident.
-    if (locked) {
-      update.$set = { ...update.$set, locked };
-      const trimmedSummary = lockedSummary?.trim();
-      if (trimmedSummary) {
-        update.$set = { ...update.$set, lockedSummary: trimmedSummary };
-      } else {
-        unset("lockedSummary");
-      }
-    }
     await Puzzles.updateAsync(puzzleId, update);
-
-    // Unlocking clears the lock in its own update, and only if it's still
-    // there, so when two unlocks race (this and Puzzles.methods.unlock, say)
-    // only the one that clears it announces the puzzle.
-    let unlocked = false;
-    if (locked === false) {
-      const cleared = await Puzzles.updateAsync(
-        { _id: puzzleId, locked: true },
-        { $unset: { locked: "", lockedSummary: "" } },
-      );
-      unlocked = cleared > 0;
-    }
 
     // Run any puzzle update hooks
     Meteor.defer(() => {
       void GlobalHooks.runPuzzleUpdatedHooks(puzzleId, oldPuzzle);
     });
-
-    // Unlocking through the edit form skips the chat announcement that
-    // Puzzles.methods.unlock posts, but the puzzle still needs announcing to
-    // the world now that it exists. Operators can edit deleted puzzles too,
-    // and those stay unannounced.
-    if (unlocked && !oldPuzzle.deleted) {
-      Meteor.defer(() => {
-        void GlobalHooks.runPuzzleCreatedHooks(puzzleId);
-      });
-    }
 
     if (oldPuzzle.title !== title) {
       Meteor.defer(() => {
@@ -136,7 +82,7 @@ defineMethod(updatePuzzle, {
             title,
             hunt: oldPuzzle.hunt,
           });
-          await renameDocument(doc.value.id, puzzleDocumentName(title));
+          await renameDocument(doc.value.id, await puzzleDocumentName(title));
         })().catch((error) => {
           Logger.error("Error renaming puzzle document", {
             puzzle: puzzleId,

@@ -1,0 +1,60 @@
+{
+  "audio": {
+    "joinElsewhere": {
+      "title": "加入这个通话？",
+      "body": "你正在另一个标签页参与 {{puzzle}} 的通话。退出那个通话并加入这个？",
+      "confirm": "退出并加入"
+    }
+  },
+  "callChip": {
+    "label": "通话控制",
+    "details": "通话详情",
+    "thisPuzzle": "此题",
+    "inAnotherTab": "在另一个标签页",
+    "labelFor": "{{title}}的通话控制",
+    "labelForElsewhere": "{{title}}的通话控制，在另一个标签页",
+    "you": "{{name}}（你）",
+    "status": {
+      "muted": "已关麦",
+      "deafened": "已静音",
+      "speaking": "正在说话"
+    },
+    "goToCall": "前往通话",
+    "notificationsDenied": "前往通话需要通知权限，而本站未获准显示通知。关麦和退出通话仍可在此操作。",
+    "findMe": {
+      "title": "你在 {{puzzle}} 的通话在这个标签页",
+      "body": "点击前往。"
+    }
+  },
+  "puzzleList": {
+    "deletedPuzzlesGroup": {
+      "hunt_owner": "已删除的谜题（仅管理员可见）",
+      "operator": "已删除的谜题（仅管理员可见）",
+      "member": "已删除的谜题（仅管理员可见）"
+    }
+  },
+  "huntEdit": {
+    "puzzleChannel": {
+      "help": "解开谜题时，会自动发送消息到该频道。未设置谜题创建频道时，新加谜题的消息也会发送到这里。"
+    },
+    "firehoseChannel": {
+      "help": "所有谜题内的聊天消息会自动发送到该频道。谜题改名的消息也会发送到这里。"
+    }
+  },
+  "serverSetup": {
+    "teamNameHelp2": "in the names of the Google Drive folders Jolly Roger creates for each hunt"
+  },
+  "profile": {
+    "dingwords": {
+      "label": "Dingwords (comma-separated)",
+      "help": "If anyone sends a chat message, or adds a tag, that contains one of your dingwords, you'll get a notification. Separate dingwords by commas; spaces are allowed. Matching ignores case and only matches whole words or phrases, unless you pick “Match word starts” below."
+    }
+  },
+  "notification": {
+    "guessMessage": {
+      "header": "<puzzleLink /> 的猜测",
+      "additionalNotes_intermediate": "传达给解谜者的额外说明",
+      "additionalNotes_rejected": "该猜测被退回的理由"
+    }
+  }
+}

@@ -1,25 +1,17 @@
 import { Meteor } from "meteor/meteor";
 import { useSubscribe, useTracker } from "meteor/react-meteor-data";
-import { useMemo } from "react";
 import { useParams } from "react-router";
 import Hunts from "../../lib/models/Hunts";
 import InvitationCodes from "../../lib/models/InvitationCodes";
 import MeteorUsers from "../../lib/models/MeteorUsers";
-import Puzzles from "../../lib/models/Puzzles";
-import UserStatuses from "../../lib/models/UserStatuses";
 import {
   listAllRolesForHunt,
   userHasPermissionForAction,
   userMayUseDiscordBotAPIs,
 } from "../../lib/permission_stubs";
 import invitationCodesForHunt from "../../lib/publications/invitationCodesForHunt";
-import puzzlesForHuntProfileList from "../../lib/publications/puzzlesForHuntProfileList";
-import userStatusesForHunt from "../../lib/publications/userStatusesForHunt";
-import sortUsersByDisplayName from "../../lib/sortUsersByDisplayName";
-import summarizeUserStatuses from "../../lib/summarizeUserStatuses";
-import useDocumentVisible from "../hooks/useDocumentVisible";
-import useNow from "../hooks/useNow";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
+import useHuntProfileListExtras from "./fork/profiles/useHuntProfileListExtras";
 import ProfileList from "./ProfileList";
 
 const HuntProfileListPage = () => {
@@ -30,91 +22,41 @@ const HuntProfileListPage = () => {
   const invitationCodesLoading = useTypedSubscribe(invitationCodesForHunt, {
     huntId,
   });
-  const statusesLoading = useTypedSubscribe(userStatusesForHunt, { huntId });
-  // Puzzle titles for the "last active on" links
-  const puzzlesLoading = useTypedSubscribe(puzzlesForHuntProfileList, {
-    huntId,
-  });
+  const extras = useHuntProfileListExtras(huntId);
   const loading =
     profilesLoading() ||
     userRolesLoading() ||
     invitationCodesLoading() ||
-    statusesLoading() ||
-    puzzlesLoading();
-
-  const userStatuses = useTracker(
-    () =>
-      loading
-        ? {}
-        : summarizeUserStatuses(UserStatuses.find({ hunt: huntId }).fetch()),
-    [huntId, loading],
-  );
-  const puzzleTitles = useTracker(() => {
-    const titles = new Map<string, string>();
-    Puzzles.find({ hunt: huntId }, { projection: { title: 1 } }).forEach(
-      (puzzle) => {
-        titles.set(puzzle._id, puzzle.title);
-      },
-    );
-    return titles;
-  }, [huntId]);
-  // Someone on the whiteboard's chat or call links to the board itself
-  const whiteboardPuzzle = useTracker(
-    () =>
-      Puzzles.findOne(
-        { hunt: huntId, kind: "whiteboard" },
-        { projection: { _id: 1 } },
-      )?._id,
-    [huntId],
-  );
-  // One clock for every badge, so the list re-renders once a minute rather
-  // than one badge at a time. It stops while the tab is hidden.
-  const visible = useDocumentVisible();
-  const now = useNow(visible ? 60 * 1000 : null);
-  const presence = useMemo(
-    () => ({ userStatuses, puzzleTitles, whiteboardPuzzle, now }),
-    [userStatuses, puzzleTitles, whiteboardPuzzle, now],
-  );
+    extras.loading;
 
   const users = useTracker(
     () =>
       loading
         ? []
-        : sortUsersByDisplayName(
-            MeteorUsers.find({
-              hunts: huntId,
-              displayName: { $ne: undefined },
-            }).fetch(),
-          ),
+        : MeteorUsers.find(
+            { hunts: huntId, displayName: { $ne: undefined } },
+            { sort: { displayName: 1 } },
+          ).fetch(),
     [huntId, loading],
   );
 
   const hunt = useTracker(() => Hunts.findOne(huntId), [huntId]);
-  const {
-    canInvite,
-    canSyncDiscord,
-    canMakeOperator,
-    canUpdateHuntInvitationCode,
-  } = useTracker(() => {
-    const user = Meteor.user();
-    return {
-      canInvite: userHasPermissionForAction(user, hunt, "inviteUsers"),
-      canSyncDiscord: userMayUseDiscordBotAPIs(user),
-      canMakeOperator: userHasPermissionForAction(
-        user,
-        hunt,
-        "manageOperators",
-      ),
-      canUpdateHuntInvitationCode: userHasPermissionForAction(
-        user,
-        hunt,
-        "manageInvitationLink",
-      ),
-    };
-  }, [hunt]);
+  const { canInvite, canSyncDiscord, canUpdateHuntInvitationCode } =
+    useTracker(() => {
+      const user = Meteor.user();
+      return {
+        canInvite: userHasPermissionForAction(user, hunt, "inviteUsers"),
+        canSyncDiscord: userMayUseDiscordBotAPIs(user),
+        canUpdateHuntInvitationCode: userHasPermissionForAction(
+          user,
+          hunt,
+          "manageInvitationLink",
+        ),
+      };
+    }, [hunt]);
   const roles = useTracker(
     () =>
-      loading || !canMakeOperator
+      loading
         ? {}
         : Object.fromEntries(
             MeteorUsers.find({ hunts: huntId }).map((u) => [
@@ -122,7 +64,7 @@ const HuntProfileListPage = () => {
               listAllRolesForHunt(u, hunt),
             ]),
           ),
-    [huntId, hunt, loading, canMakeOperator],
+    [huntId, hunt, loading],
   );
   const invitationCode = useTracker(
     () => InvitationCodes.findOne({ hunt: huntId })?.code,
@@ -140,10 +82,9 @@ const HuntProfileListPage = () => {
       hunt={hunt}
       canInvite={canInvite}
       canSyncDiscord={canSyncDiscord}
-      canMakeOperator={canMakeOperator}
       canUpdateHuntInvitationCode={canUpdateHuntInvitationCode}
       invitationCode={invitationCode}
-      presence={presence}
+      fork={extras.profileList}
     />
   );
 };

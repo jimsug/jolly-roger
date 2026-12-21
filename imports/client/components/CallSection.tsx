@@ -5,6 +5,7 @@ import { faCaretRight } from "@fortawesome/free-solid-svg-icons/faCaretRight";
 import { faMicrophoneSlash } from "@fortawesome/free-solid-svg-icons/faMicrophoneSlash";
 import { faVolumeMute } from "@fortawesome/free-solid-svg-icons/faVolumeMute";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import type { MouseEvent } from "react";
 import React, {
   useCallback,
   useEffect,
@@ -27,11 +28,18 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import type { PeerType } from "../../lib/models/mediasoup/Peers";
 import mediasoupRemoteMutePeer from "../../methods/mediasoupRemoteMutePeer";
 import type { Action, CallState } from "../hooks/useCallState";
-import type { VoiceTranscriptionControls } from "../voice/useVoiceTranscription";
 import Avatar from "./Avatar";
+import type { VoiceTranscriptionControls } from "./fork/call";
+import {
+  CallVoiceContext,
+  PeerActions,
+  PeerSideBadge,
+  PeerSideWords,
+  SelfVoiceBadge,
+  SelfVoiceTooltipLines,
+  unmutedFirst,
+} from "./fork/call";
 import Loading from "./Loading";
-import { PersonActions, SideBadge, useSideWords } from "./PersonActions";
-import { usePersonSide } from "./puzzleSides";
 import Spectrum from "./Spectrum";
 import {
   AVActions,
@@ -41,11 +49,6 @@ import {
   PeopleItemDiv,
   PeopleListDiv,
 } from "./styling/PeopleComponents";
-import {
-  SelfTranscribingBadge,
-  selfVoiceLine,
-  selfVoiceTopUpLine,
-} from "./VoiceTranscriptionBadge";
 
 const CallStateIcon = styled.span`
   font-size: 10px;
@@ -115,14 +118,12 @@ const SelfBox = ({
   audioContext,
   stream,
   popperBoundaryRef,
-  voice,
 }: {
   muted: boolean;
   deafened: boolean;
   audioContext: AudioContext;
   stream: MediaStream;
   popperBoundaryRef: React.RefObject<HTMLElement | null>;
-  voice?: VoiceTranscriptionControls;
 }) => {
   const spectraDisabled = useTracker(() => Flags.active("disable.spectra"));
   const { userId, name, discordAccount, customAvatar } = useTracker(() => {
@@ -173,12 +174,7 @@ const SelfBox = ({
               )}
             </div>
           )}
-          {voice && selfVoiceLine(voice.status, t) && (
-            <div>{selfVoiceLine(voice.status, t)}</div>
-          )}
-          {voice && selfVoiceTopUpLine(voice.newWords, t) && (
-            <div>{selfVoiceTopUpLine(voice.newWords, t)}</div>
-          )}
+          <SelfVoiceTooltipLines />
         </Tooltip>
       }
     >
@@ -202,13 +198,7 @@ const SelfBox = ({
               <FontAwesomeIcon icon={faVolumeMute} />
             </DeafenedIcon>
           )}
-          {voice && (
-            <SelfTranscribingBadge
-              status={voice.status}
-              onPause={voice.pauseForCall}
-              onResume={voice.resume}
-            />
-          )}
+          <SelfVoiceBadge />
           {!spectraDisabled && !muted && !deafened ? (
             <Spectrum
               width={44}
@@ -394,17 +384,19 @@ const PeerBox = ({
 
   const [renderMuteModal, setRenderMuteModal] = useState(false);
   const muteModalRef = useRef<PeerMuteConfirmModalHandle>(null);
-  const showMuteModal = useCallback(() => {
-    if (renderMuteModal && muteModalRef.current) {
-      muteModalRef.current.show();
-    } else {
-      setRenderMuteModal(true);
-    }
-  }, [renderMuteModal]);
+  const showMuteModal = useCallback(
+    (e: MouseEvent) => {
+      e.preventDefault();
+      if (renderMuteModal && muteModalRef.current) {
+        muteModalRef.current.show();
+      } else {
+        setRenderMuteModal(true);
+      }
+    },
+    [renderMuteModal],
+  );
 
   const { muted, deafened } = peer;
-  const side = usePersonSide(peer.createdBy);
-  const sideWords = useSideWords();
 
   const tooltipId = useId();
 
@@ -451,7 +443,7 @@ const PeerBox = ({
           <ChatterTooltip id={tooltipId}>
             <div>
               {name}
-              {side && `, ${sideWords(side)}`}
+              <PeerSideWords user={peer.createdBy} />
             </div>
             {muted && (
               <div>
@@ -478,52 +470,49 @@ const PeerBox = ({
         }
       >
         <PeopleItemDiv>
-          <PersonActions
-            user={userId ?? peer.createdBy}
-            side={side}
-            audio={{
-              locallyMuted: isLocalMuted,
-              onToggleLocalMute: toggleLocalMute,
-              onMuteForEveryone: muted ? undefined : showMuteModal,
-            }}
-          >
-            <Avatar
-              _id={userId}
-              displayName={name}
-              discordAccount={discordAccount}
-              customAvatar={customAvatar}
-              size={44}
+          <Avatar
+            _id={userId}
+            displayName={name}
+            discordAccount={discordAccount}
+            customAvatar={customAvatar}
+            size={44}
+          />
+          <div>
+            {muted && (
+              <MutedIcon>
+                <FontAwesomeIcon icon={faMicrophoneSlash} />
+              </MutedIcon>
+            )}
+            {!muted && isLocalMuted && (
+              <MutedIcon $local>
+                <FontAwesomeIcon icon={faMicrophoneSlash} />
+              </MutedIcon>
+            )}
+            {deafened && (
+              <DeafenedIcon>
+                <FontAwesomeIcon icon={faVolumeMute} />
+              </DeafenedIcon>
+            )}
+            {!spectraDisabled &&
+            !muted &&
+            stream &&
+            stream.getTracks().length > 0 ? (
+              <Spectrum
+                width={44}
+                height={44}
+                audioContext={audioContext}
+                stream={stream}
+              />
+            ) : null}
+            <PeerActions
+              peer={peer}
+              name={name}
+              locallyMuted={isLocalMuted}
+              onToggleLocalMute={toggleLocalMute}
+              onMuteForEveryone={showMuteModal}
             />
-            <div>
-              {muted && (
-                <MutedIcon>
-                  <FontAwesomeIcon icon={faMicrophoneSlash} />
-                </MutedIcon>
-              )}
-              {!muted && isLocalMuted && (
-                <MutedIcon $local>
-                  <FontAwesomeIcon icon={faMicrophoneSlash} />
-                </MutedIcon>
-              )}
-              {deafened && (
-                <DeafenedIcon>
-                  <FontAwesomeIcon icon={faVolumeMute} />
-                </DeafenedIcon>
-              )}
-              {!spectraDisabled &&
-              !muted &&
-              stream &&
-              stream.getTracks().length > 0 ? (
-                <Spectrum
-                  width={44}
-                  height={44}
-                  audioContext={audioContext}
-                  stream={stream}
-                />
-              ) : null}
-            </div>
-          </PersonActions>
-          {side && <SideBadge side={side} />}
+          </div>
+          <PeerSideBadge user={peer.createdBy} />
           <audio autoPlay muted={selfDeafened || isLocalMuted} ref={audioRef} />
         </PeopleItemDiv>
       </OverlayTrigger>
@@ -540,7 +529,6 @@ const Callers = ({
   onToggleCallersExpanded,
   otherPeers,
   peerStreams,
-  voice,
 }: {
   muted: boolean;
   deafened: boolean;
@@ -550,7 +538,6 @@ const Callers = ({
   onToggleCallersExpanded: () => void;
   otherPeers: PeerType[];
   peerStreams: Map<string, MediaStream>;
-  voice?: VoiceTranscriptionControls;
 }) => {
   const callersHeaderIcon = callersExpanded ? faCaretDown : faCaretRight;
   const callerCount = otherPeers.length + 1; // +1 for self
@@ -558,12 +545,7 @@ const Callers = ({
 
   const { t } = useTranslation();
 
-  // Unmuted callers first; each group keeps its subscription order
-  const sortedPeers = otherPeers.toSorted(
-    (a, b) => Number(a.muted) - Number(b.muted),
-  );
-
-  const peerBoxes = sortedPeers.map((peer) => {
+  const peerBoxes = unmutedFirst(otherPeers).map((peer) => {
     const stream = peerStreams.get(peer._id);
     return (
       <PeerBox
@@ -590,7 +572,6 @@ const Callers = ({
           audioContext={audioContext}
           stream={localStream}
           popperBoundaryRef={chatterRef}
-          voice={voice}
         />
         {peerBoxes}
       </PeopleListDiv>
@@ -685,7 +666,7 @@ const CallSection = ({
   const idPrefix = useId();
 
   return (
-    <>
+    <CallVoiceContext value={voice}>
       <AVActions>
         {!joiningCallAlert && (
           <>
@@ -719,11 +700,7 @@ const CallSection = ({
       {joiningCallAlert}
       <Overlay
         target={muteRef.current}
-        show={
-          callState.allowInitialPeerStateNotification &&
-          muted &&
-          !callState.initialMuted
-        }
+        show={callState.allowInitialPeerStateNotification && muted}
         placement="bottom"
       >
         <Tooltip id={`${idPrefix}-muted-on-join-notification`}>
@@ -770,10 +747,9 @@ const CallSection = ({
           onToggleCallersExpanded={onToggleCallersExpanded}
           otherPeers={callState.otherPeers}
           peerStreams={callState.peerStreams}
-          voice={voice}
         />
       )}
-    </>
+    </CallVoiceContext>
   );
 };
 

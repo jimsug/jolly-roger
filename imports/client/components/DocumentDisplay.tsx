@@ -1,20 +1,22 @@
 import type { Meteor } from "meteor/meteor";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
 import { faFileAlt } from "@fortawesome/free-solid-svg-icons/faFileAlt";
 import { faTable } from "@fortawesome/free-solid-svg-icons/faTable";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import styled from "styled-components";
 import type {
-  BoardDocumentType,
   DocumentType,
   GoogleDocumentType,
 } from "../../lib/models/Documents";
-import boardToken from "../../methods/boardToken";
-import { setBoardFrame } from "../boardFrame";
+import { subscribeWindowFocus, useIframeAttention } from "./AttentionReporter";
+import { forkDocumentDisplay } from "./fork/board/BoardDocumentDisplay";
 
 // Google Sheets steals focus during initialization. The number of times
 // depends on the browser engine: Chromium does it twice, Firefox once, and
@@ -32,34 +34,7 @@ interface DocumentDisplayProps {
   user: Meteor.User;
 }
 
-// The URL a document opens at, or undefined for a type we can't link to.
-export const googleDocumentUrl = (
-  document: GoogleDocumentType,
-  user: Meteor.User,
-) => {
-  // If the user has linked their Google account, try to force usage of that specific account.
-  // Otherwise, they may open the document anonymously. If the user isn't signed in, they will be
-  // redirected to the default account in their browser session anyway.
-  const authUserParam = user.googleAccount
-    ? `authuser=${user.googleAccount}&`
-    : "";
-  switch (document.value.type) {
-    case "spreadsheet":
-      return `https://docs.google.com/spreadsheets/d/${document.value.id}/edit?${authUserParam}ui=2&rm=embedded&gid=0#gid=0`;
-    case "document":
-      return `https://docs.google.com/document/d/${document.value.id}/edit?${authUserParam}ui=2&rm=embedded#gid=0`;
-    default:
-      return undefined;
-  }
-};
-
 const StyledDeepLink = styled.a`
-  display: inline-block;
-  font-weight: bold;
-  white-space: nowrap;
-`;
-
-const StyledBoardLink = styled(Link)`
   display: inline-block;
   font-weight: bold;
   white-space: nowrap;
@@ -109,6 +84,28 @@ export const DocumentMessage = styled.span`
   height: 100%;
   background-color: ${({ theme }) => theme.colors.documentMessageBackground};
 `;
+
+// As with the focus guard below, we don't get direct focus or blur events from
+// a cross-origin iframe, so instead we monitor for when the *window* loses
+// focus. If that happens and the iframe is the currently active element, that
+// means that focus went to the iframe.
+//
+// And ignore all of this while we're guarding against Google Sheets stealing
+// focus during initial page load.
+const IframeAttentionReporter = ({
+  iframeRef,
+  focusGuarded,
+}: {
+  iframeRef: React.RefObject<HTMLIFrameElement | null>;
+  focusGuarded: boolean;
+}) => {
+  const iframeFocused = useSyncExternalStore(
+    subscribeWindowFocus,
+    () => !focusGuarded && window.document.activeElement === iframeRef.current,
+  );
+  useIframeAttention(iframeFocused);
+  return null;
+};
 
 const GoogleDocumentDisplay = ({
   document,
@@ -203,15 +200,23 @@ const GoogleDocumentDisplay = ({
     lastStolenAtRef.current ??= Date.now();
   }, []);
 
-  const url = googleDocumentUrl(document, user);
+  let url: string;
   let title: string;
   let icon: IconDefinition;
+  // If the user has linked their Google account, try to force usage of that specific account.
+  // Otherwise, they may open the document anonymously. If the user isn't signed in, they will be
+  // redirected to the default account in their browser session anyway.
+  const authUserParam = user.googleAccount
+    ? `authuser=${user.googleAccount}&`
+    : "";
   switch (document.value.type) {
     case "spreadsheet":
+      url = `https://docs.google.com/spreadsheets/d/${document.value.id}/edit?${authUserParam}ui=2&rm=embedded&gid=0#gid=0`;
       title = "Sheet";
       icon = faTable;
       break;
     case "document":
+      url = `https://docs.google.com/document/d/${document.value.id}/edit?${authUserParam}ui=2&rm=embedded#gid=0`;
       title = "Doc";
       icon = faFileAlt;
       break;
@@ -253,6 +258,10 @@ const GoogleDocumentDisplay = ({
               </FocusGuardLabel>
             </FocusGuard>
           )}
+          <IframeAttentionReporter
+            iframeRef={iframeRef}
+            focusGuarded={focusGuarded}
+          />
         </>
       );
     default:
@@ -262,147 +271,16 @@ const GoogleDocumentDisplay = ({
   }
 };
 
-// What a link into the board page may ask it to show, passed on to the
-// board as-is
-const BOARD_PASSTHROUGH_PARAMS = ["comment", "puzzle", "node", "v"];
-
-// The board's page with the viewer's token and whatever the page's own URL
-// asks the board to show
-export const boardDocumentUrl = (
-  document: BoardDocumentType,
-  token: string,
-  params: URLSearchParams,
-) => {
-  const url = new URL(document.value.url);
-  url.searchParams.set("token", token);
-  for (const name of BOARD_PASSTHROUGH_PARAMS) {
-    const value = params.get(name);
-    if (value !== null) url.searchParams.set(name, value);
-  }
-  return url.toString();
-};
-
-const BoardDocumentDisplay = ({
-  document,
-  displayMode,
-}: Pick<DocumentDisplayProps, "displayMode"> & {
-  document: BoardDocumentType;
-}) => {
-  const { t } = useTranslation();
-  const [searchParams] = useSearchParams();
-  const { hunt, puzzle } = document;
-  const mintToken = useCallback(
-    () =>
-      boardToken.callPromise({
-        huntId: hunt,
-        ...(puzzle ? { puzzleId: puzzle } : {}),
-      }),
-    [hunt, puzzle],
-  );
-
-  // The token the iframe is opened with. Renewals go to the iframe by
-  // message instead, so its src (and so the board) never reloads.
-  const [initialToken, setInitialToken] = useState<string>();
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    if (displayMode !== "embed") return undefined;
-    let cancelled = false;
-    void mintToken().then(
-      (token) => {
-        if (!cancelled) setInitialToken(token);
-      },
-      (err: Meteor.Error) => {
-        if (!cancelled) setError(err.reason ?? err.message);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [displayMode, mintToken]);
-
-  // The board asks for a fresh token before its one runs out. Only the
-  // board's own origin is answered, and the answer goes back to whoever
-  // asked, at that origin.
-  const boardOrigin = useMemo(
-    () => new URL(document.value.url).origin,
-    [document.value.url],
-  );
-  useEffect(() => {
-    if (displayMode !== "embed") return undefined;
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== boardOrigin) return;
-      const data = event.data as { t?: unknown } | null;
-      if (data?.t !== "token" || !event.source) return;
-      // A cross-origin frame's window only lets us post to it
-      const source = event.source as WindowProxy;
-      void mintToken().then(
-        (token) => {
-          source.postMessage({ t: "token", token }, event.origin);
-        },
-        () => {
-          // The board shows its own "reload" notice once the token runs out
-        },
-      );
-    };
-    window.addEventListener("message", onMessage);
-    return () => {
-      window.removeEventListener("message", onMessage);
-    };
-  }, [displayMode, boardOrigin, mintToken]);
-
-  const url = useMemo(
-    () =>
-      initialToken
-        ? boardDocumentUrl(document, initialToken, searchParams)
-        : undefined,
-    [document, initialToken, searchParams],
-  );
-
-  // Kept so the page around it can ask the board to show a comment
-  const registerFrame = useCallback(
-    (element: HTMLIFrameElement | null) => {
-      setBoardFrame(element, boardOrigin);
-      return () => setBoardFrame(null, boardOrigin);
-    },
-    [boardOrigin],
-  );
-
-  const title = t("board.title", "Board");
-  switch (displayMode) {
-    case "link":
-      return (
-        <StyledBoardLink to={`/hunts/${hunt}/board`}>
-          <FontAwesomeIcon icon={faDiagramProject} /> <span>{title}</span>
-        </StyledBoardLink>
-      );
-    case "embed":
-      if (error) {
-        return (
-          <DocumentMessage>
-            {t("board.openFailed", "Couldn't open the board")}: {error}
-          </DocumentMessage>
-        );
-      }
-      if (!url) {
-        return (
-          <DocumentMessage>
-            {t("board.opening", "Opening the board")}...
-          </DocumentMessage>
-        );
-      }
-      return <StyledIframe title={title} src={url} ref={registerFrame} />;
-    default:
-      return (
-        <DocumentMessage>Unknown displayMode {displayMode}</DocumentMessage>
-      );
-  }
-};
+// For the fork's board display (fork/board), which can't import them from here
+const documentUi = { StyledIframe, DocumentMessage };
 
 const DocumentDisplay = ({
   document,
   displayMode,
   user,
 }: DocumentDisplayProps) => {
+  const forkDisplay = forkDocumentDisplay(document, displayMode, documentUi);
+  if (forkDisplay) return forkDisplay;
   switch (document.provider) {
     case "google":
       return (
@@ -412,22 +290,16 @@ const DocumentDisplay = ({
           user={user}
         />
       );
-    case "board":
-      return (
-        <BoardDocumentDisplay document={document} displayMode={displayMode} />
-      );
-    default: {
-      // Every provider is handled above; this is for a row the client's
-      // model doesn't know yet
-      const unknown: never = document;
+    default:
       return (
         <DocumentMessage>
-          Unable to display document from provider{" "}
-          {(unknown as { provider: string }).provider}
+          Unable to display document from provider {document.provider}
         </DocumentMessage>
       );
-    }
   }
 };
+
+// The fork's copy-link button on the puzzle page imports this from here
+export { googleDocumentUrl } from "./fork/documents/googleDocumentUrl";
 
 export default DocumentDisplay;

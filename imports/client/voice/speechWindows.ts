@@ -1,4 +1,7 @@
-import { foldDingwordText, SPACING_MIN_LETTERS } from "../../lib/dingwordLogic";
+import {
+  foldDingwordText,
+  SPACING_MIN_LETTERS,
+} from "../../lib/fork/dingwordMatch";
 
 // How many words either side of a possible dingword go to the server
 export const WINDOW_RADIUS = 10;

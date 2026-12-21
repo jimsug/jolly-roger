@@ -18,7 +18,7 @@ const HAS_EMOJI = /[\p{Extended_Pictographic}\p{Regional_Indicator}⃣]/u;
 // reacted to and whose only content is an emoji. The chat history hides them
 // and shows them as pills on the parent instead.
 export default function isReaction(message: PartialChatMessageType): boolean {
-  if (!message.parentId) {
+  if (!message.parentId || !message.content) {
     return false;
   }
   const { children } = message.content;
@@ -33,6 +33,6 @@ export default function isReaction(message: PartialChatMessageType): boolean {
 // The emoji a reaction carries, trimmed so the same emoji from different
 // clients counts as one.
 export function reactionEmoji(message: PartialChatMessageType): string {
-  const child = message.content.children[0];
+  const child = message.content?.children[0];
   return child && nodeIsText(child) ? child.text.trim() : "";
 }

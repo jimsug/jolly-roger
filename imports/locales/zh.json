@@ -61,11 +61,6 @@
     "undeafen": "取消静音",
     "mutedOnJoin": "鉴于通话人数较多，我们暂时帮你静音了。你可以随时取消静音。",
     "mutedBySomeone": "你被 {{mutedBy}} 静音了。这通常发生在你离开电脑但麦克风仍然开启的时候。你可以随时取消静音。",
-    "joinElsewhere": {
-      "title": "加入这个通话？",
-      "body": "你正在另一个标签页参与 {{puzzle}} 的通话。退出那个通话并加入这个？",
-      "confirm": "退出并加入"
-    },
     "tooltip": {
       "inTheCall": "你加入了通话。",
       "selfMuted": "你现在是关麦模式。",
@@ -82,26 +77,6 @@
       "muteForEveryone": "对所有人关麦",
       "muteForEveryoneHelp": "这将使通话中的<strong>所有人</strong>都听不到 {{name}} 的声音。仅在他们造成干扰且无法自行关麦时，才作为最后手段使用。只有他们本人可以开麦。",
       "areYouSure": "你确定要将 {{name}} 关麦吗？"
-    }
-  },
-  "callChip": {
-    "label": "通话控制",
-    "details": "通话详情",
-    "thisPuzzle": "此题",
-    "inAnotherTab": "在另一个标签页",
-    "labelFor": "{{title}}的通话控制",
-    "labelForElsewhere": "{{title}}的通话控制，在另一个标签页",
-    "you": "{{name}}（你）",
-    "status": {
-      "muted": "已关麦",
-      "deafened": "已静音",
-      "speaking": "正在说话"
-    },
-    "goToCall": "前往通话",
-    "notificationsDenied": "前往通话需要通知权限，而本站未获准显示通知。关麦和退出通话仍可在此操作。",
-    "findMe": {
-      "title": "你在 {{puzzle}} 的通话在这个标签页",
-      "body": "点击前往。"
     }
   },
   "chat": {
@@ -277,7 +252,6 @@
     "bookmarked": "已关注",
     "noGroupSpecified": "未指定分区",
     "deletedPuzzlesGroup": {
-      "admin": "已删除的谜题（仅管理员可见）",
       "hunt_owner": "已删除的谜题（仅活动负责人可见）",
       "operator": "已删除的谜题（仅管理员可见）",
       "member": "已删除的谜题"
@@ -499,11 +473,11 @@
     },
     "puzzleChannel": {
       "field": "Discord 谜题频道",
-      "help": "解开谜题时，会自动发送消息到该频道。未设置谜题创建频道时，新加谜题的消息也会发送到这里。"
+      "help": "新加谜题和解开谜题时，会自动发送消息到该频道。"
     },
     "firehoseChannel": {
       "field": "Discord 聊天频道",
-      "help": "所有谜题内的聊天消息会自动发送到该频道。谜题改名的消息也会发送到这里。"
+      "help": "所有谜题内的聊天消息会自动发送到该频道。"
     },
     "discordRole": {
       "field": "Discord 角色",

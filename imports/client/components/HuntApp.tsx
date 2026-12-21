@@ -16,15 +16,12 @@ import {
   userMayUpdateHunt,
 } from "../../lib/permission_stubs";
 import huntForHuntApp from "../../lib/publications/huntForHuntApp";
-import puzzlesForPuzzleList from "../../lib/publications/puzzlesForPuzzleList";
-import tagSynonymsForHuntApp from "../../lib/publications/tagSynonymsForHuntApp";
-import userStatusForHuntApp from "../../lib/publications/userStatusForHuntApp";
 import acceptUserHuntTerms from "../../methods/acceptUserHuntTerms";
 import addHuntUser from "../../methods/addHuntUser";
 import undestroyHunt from "../../methods/undestroyHunt";
 import { useBreadcrumb } from "../hooks/breadcrumb";
+import useForkHuntSubscriptions from "../hooks/fork/useForkHuntSubscriptions";
 import useDocumentTitle from "../hooks/useDocumentTitle";
-import useDocumentVisible from "../hooks/useDocumentVisible";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import HuntPuzzlesLoadingContext from "./HuntPuzzlesLoadingContext";
 import Markdown from "./Markdown";
@@ -146,32 +143,7 @@ const HuntApp = React.memo(() => {
     [huntId],
   );
 
-  // Presence in the hunt: online while the tab is visible, away while it's
-  // hidden, offline once we leave. This subscription is the only thing that
-  // records it. It's made again with the new status when the tab is shown or
-  // hidden, and stopping it (leaving the hunt, closing the tab, losing the
-  // connection) marks this connection offline.
-  const visible = useDocumentVisible();
-  useTypedSubscribe(member ? userStatusForHuntApp : undefined, {
-    hunt: huntId,
-    status: visible ? "online" : "away",
-  });
-
-  // The server-wide tag synonym table, which tag chips, sorting and search
-  // read tags through (see useTagSynonyms). Until it arrives they use the
-  // built-in one.
-  useTypedSubscribe(tagSynonymsForHuntApp);
-
-  // The hunt's puzzles and tags (and the user's bookmarks), for the puzzle
-  // list and every puzzle page. Held here so they stay up while the user moves
-  // between puzzles, instead of each puzzle page publishing the whole hunt
-  // again. Only for members of a hunt that isn't deleted, the people the
-  // hunt's pages are shown to.
-  const huntPuzzlesLoading = useTypedSubscribe(
-    member && hunt && !hunt.deleted ? puzzlesForPuzzleList : undefined,
-    { huntId, includeDeleted: false },
-  );
-  const puzzlesLoading = huntPuzzlesLoading();
+  const puzzlesLoading = useForkHuntSubscriptions(huntId, member, hunt);
 
   useBreadcrumb({
     title: loading || !hunt ? "loading..." : hunt.name,

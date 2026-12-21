@@ -1,28 +1,15 @@
 import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import type { SetStateAction } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useEventListener, useLocalStorage } from "usehooks-ts";
+import { useCallback, useMemo } from "react";
+import { useLocalStorage } from "usehooks-ts";
 import isAdmin from "../../lib/isAdmin";
-import { listAssignedRolesForHunt } from "../../lib/permission_stubs";
+import { listAllRolesForHunt } from "../../lib/permission_stubs";
+import { useBestEffortLocalStorage } from "./fork/persistedState";
 
 export type AppThemeState = "dark" | "light" | "auto";
 export const useAppThemeState = () => {
   return useLocalStorage<AppThemeState>("appTheme", "auto");
-};
-
-// The dragged width of the puzzle page's chat pane, shared across puzzles
-export const usePersistedSidebarWidth = (defaultWidth: number) => {
-  return useLocalStorage("persistentSidebarWidth", defaultWidth);
-};
-
-export type NotesPageViewMode = "list" | "table" | "fullwidth";
-export const useNotesPageViewMode = () => {
-  return useLocalStorage<NotesPageViewMode>("notesPageViewMode", "list");
-};
-
-export const useNotesPageShowSolved = () => {
-  return useLocalStorage<boolean>("notesPageShowSolved", false);
 };
 
 export type OperatorActionsHiddenState = Record<string /* huntId */, boolean>;
@@ -37,14 +24,14 @@ export const useOperatorActionsHidden = () => {
 export const useOperatorActionsHiddenForHunt = (huntId: string) => {
   const [operatorActionsHidden, setOperatorActionsHidden] =
     useOperatorActionsHidden();
-  // Until they pick a mode, people who are operators only because the hunt
-  // makes every member one start in Solver mode (#308). Assigned operators
-  // and admins start in Deputy mode, as before.
+  // Until they pick a mode, people who may operate only because the hunt lets
+  // every member start in Solver mode (#308). Assigned operators and admins
+  // start in Deputy mode, as before.
   const hiddenByDefault = useTracker(() => {
     const user = Meteor.user();
     return (
       !isAdmin(user) &&
-      !listAssignedRolesForHunt(user, { _id: huntId }).includes("operator")
+      !listAllRolesForHunt(user, { _id: huntId }).includes("operator")
     );
   }, [huntId]);
   return [
@@ -118,8 +105,6 @@ const defaultPuzzleListState = () => {
   } as PuzzleListState;
 };
 
-const viewersShown = (state: PuzzleListState) =>
-  state.showViewers ?? state.showSolvers !== "hide";
 export const useHuntPuzzleListState = (huntId: string) => {
   const [puzzleListView, setPuzzleListView] = useLocalStorage<
     Record<string /* huntId */, PuzzleListState>
@@ -190,6 +175,9 @@ export const useHuntPuzzleListShowSolved = (huntId: string) => {
   ] as const;
 };
 
+const viewersShown = (state: PuzzleListState) =>
+  state.showViewers ?? state.showSolvers !== "hide";
+
 export const useHuntPuzzleListLockedDisplayMode = (huntId: string) => {
   const [huntPuzzleListView, setHuntPuzzleListView] =
     useHuntPuzzleListState(huntId);
@@ -259,96 +247,6 @@ export const useHuntPuzzleListCollapseGroups = (huntId: string) => {
   ] as const;
 };
 
-// None of the settings below are functions, so a function is an update.
-function isUpdate<T>(update: SetStateAction<T>): update is (previous: T) => T {
-  return typeof update === "function";
-}
-
-function readStored<T>(key: string, fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw === null ? fallback : JSON.parse(raw);
-  } catch {
-    return fallback;
-  }
-}
-
-// Tells the other hooks in this tab using a key about a new value, which
-// "storage" events only do for other tabs. The value travels with the event
-// so that it arrives even when storage wouldn't take it. The event's type is
-// declared in types/window-events.d.ts.
-const SAME_TAB_CHANGE = "jr:bestEffortStorage";
-
-// Values this visit couldn't save, so that a hook mounted later starts from
-// them rather than from what storage still has.
-const unsaved = new Map<string, unknown>();
-
-function readSetting<T>(key: string, fallback: T): T {
-  return unsaved.has(key) ? (unsaved.get(key) as T) : readStored(key, fallback);
-}
-
-// Like useLocalStorage, but React state holds the value and saving it is best
-// effort. useLocalStorage only takes a new value once it has written it, so
-// with storage blocked or full a setting couldn't change at all; here it still
-// changes for the visit. Values saved in other tabs come through as well.
-function useBestEffortLocalStorage<T>(key: string, initialValue: T) {
-  const [setting, setSetting] = useState(() => ({
-    key,
-    value: readSetting(key, initialValue),
-    changed: false,
-  }));
-  let current = setting;
-  if (setting.key !== key) {
-    // Another key (another board's, say) starts from what's saved under it.
-    current = { key, value: readSetting(key, initialValue), changed: false };
-    setSetting(current);
-  }
-
-  useEffect(() => {
-    if (!setting.changed) return;
-    try {
-      window.localStorage.setItem(setting.key, JSON.stringify(setting.value));
-      unsaved.delete(setting.key);
-    } catch {
-      unsaved.set(setting.key, setting.value);
-    }
-    window.dispatchEvent(
-      new CustomEvent(SAME_TAB_CHANGE, {
-        detail: { key: setting.key, value: setting.value },
-      }),
-    );
-  }, [setting]);
-
-  useEventListener(SAME_TAB_CHANGE, (event) => {
-    const change = event.detail;
-    if (change.key !== key) return;
-    // The hook that made the change already has it, so it doesn't render
-    // again.
-    setSetting((previous) =>
-      previous.key === key && previous.value === change.value
-        ? previous
-        : { key, value: change.value as T, changed: false },
-    );
-  });
-
-  useEventListener("storage", (event) => {
-    if (event.key === key) {
-      unsaved.delete(key);
-      setSetting({ key, value: readStored(key, initialValue), changed: false });
-    }
-  });
-
-  const setValue = useCallback((update: SetStateAction<T>) => {
-    setSetting((previous) => ({
-      key: previous.key,
-      value: isUpdate(update) ? update(previous.value) : update,
-      changed: true,
-    }));
-  }, []);
-
-  return [current.value, setValue] as const;
-}
-
 export const useAddPuzzleLastSelectedHuntId = () => {
   return useLocalStorage<string | undefined>(
     "addPuzzleLastSelectedHuntId",
@@ -395,30 +293,4 @@ export const useAddPuzzleHuntRecentTags = (huntId?: string) => {
   );
 
   return [recentTags, addPuzzleHuntRecentTags] as const;
-};
-
-const NO_SIDES: Record<string /* puzzleId */, "sheet" | "board"> = {};
-// How many puzzles' choices are kept, newest last
-const PUZZLE_SIDES_LIMIT = 200;
-
-// Which side (sheet or board) this browser last showed for each puzzle with
-// a board, so it opens there again. Undefined for a puzzle never switched.
-export const usePuzzleShownSide = (puzzleId: string) => {
-  const [all, setAll] = useBestEffortLocalStorage<
-    Record<string, "sheet" | "board">
-  >("puzzleSides", NO_SIDES);
-  const saved = all?.[puzzleId];
-  const side = saved === "sheet" || saved === "board" ? saved : undefined;
-  const setSide = useCallback(
-    (next: "sheet" | "board") =>
-      setAll((previous) => {
-        const entries = Object.entries(previous ?? {}).filter(
-          ([id]) => id !== puzzleId,
-        );
-        entries.push([puzzleId, next]);
-        return Object.fromEntries(entries.slice(-PUZZLE_SIDES_LIMIT));
-      }),
-    [setAll, puzzleId],
-  );
-  return [side, setSide] as const;
 };

@@ -1,9 +1,9 @@
 import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import Logger from "../../Logger";
+import { userMayConfigureBoard } from "../../lib/fork/permissions";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Settings from "../../lib/models/Settings";
-import { userMayConfigureBoard } from "../../lib/permission_stubs";
 import { Url } from "../../lib/typedModel/regexes";
 import configureBoardService from "../../methods/configureBoardService";
 import {

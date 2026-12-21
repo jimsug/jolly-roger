@@ -3,7 +3,7 @@ import { assert } from "chai";
 import {
   normalizeDingwordText,
   SUPPRESS_ALL_DINGWORDS,
-} from "../../../../imports/lib/dingwordLogic";
+} from "../../../../imports/lib/fork/dingwordMatch";
 import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
 import findDingwordRecipients from "../../../../imports/server/findDingwordRecipients";
 import createTestHunt from "../../../lib/createTestHunt";

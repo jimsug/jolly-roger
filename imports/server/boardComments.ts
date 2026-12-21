@@ -20,11 +20,13 @@ import {
   parseChatMessageContent,
 } from "./chatMessageContent";
 import { deleteComment, setCommentResolved } from "./commentThreads";
-import deleteChatMessageAs from "./deleteChatMessageAs";
-import editChatMessageAs from "./editChatMessageAs";
+import {
+  deleteChatMessageAs,
+  editChatMessageAs,
+} from "./fork/chat/chatMessageAs";
+import sendChatMessageWithThreads from "./fork/chat/sendChatMessageWithThreads";
 import { isDuplicateKeyError } from "./ignoringDuplicateKeyErrors";
 import removeChatReactionAs from "./removeChatReactionAs";
-import sendChatMessageInternal from "./sendChatMessageInternal";
 
 // A service board's comments, written by the board service: it calls these
 // for whoever's board token it passes (so a stolen service password alone
@@ -136,7 +138,7 @@ async function post(
   await assertStoredChatImages(contentObj, huntId);
 
   try {
-    return await sendChatMessageInternal({
+    return await sendChatMessageWithThreads({
       puzzleId: chatPuzzle,
       content: contentObj,
       sender: userId,
@@ -176,7 +178,7 @@ async function react(
     throw badRequest("That isn't a reaction");
   }
   if (on) {
-    await sendChatMessageInternal({
+    await sendChatMessageWithThreads({
       puzzleId: chatPuzzle,
       content,
       sender: userId,

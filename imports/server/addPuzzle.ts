@@ -1,6 +1,7 @@
 import { check, Match } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import { Random } from "meteor/random";
+import Flags from "../Flags";
 import Logger from "../Logger";
 import type { GdriveMimeTypesType } from "../lib/GdriveMimeTypes";
 import GdriveMimeTypes from "../lib/GdriveMimeTypes";
@@ -8,13 +9,12 @@ import Hunts from "../lib/models/Hunts";
 import MeteorUsers from "../lib/models/MeteorUsers";
 import Puzzles from "../lib/models/Puzzles";
 import { checkUserHasPermissionForAction } from "../lib/permission_stubs";
+import { deleteUnusedDocument } from "./fork/gdrive";
+import getOrCreateTagsByName from "./fork/getOrCreateTagsByName";
+import newPuzzleLock from "./fork/newPuzzleLock";
 import GlobalHooks from "./GlobalHooks";
-import {
-  deleteUnusedDocument,
-  ensureDocument,
-  isGoogleAvailable,
-} from "./gdrive";
-import { getOrCreateTagsByName } from "./getOrCreateTagByName";
+import { ensureDocument } from "./gdrive";
+import GoogleClient from "./googleClientRefresher";
 import withLock from "./withLock";
 
 async function checkForDuplicatePuzzle(huntId: string, url: string) {
@@ -35,7 +35,7 @@ async function createDocumentAndInsertPuzzle(
   url: string | undefined,
   docType: GdriveMimeTypesType,
   completedWithNoAnswer: boolean | undefined,
-  lock: { locked: true; lockedSummary?: string } | undefined,
+  lock: ReturnType<typeof newPuzzleLock>,
 ): Promise<string> {
   // Look up each tag by name and map them to tag IDs.
   const tagIds = await getOrCreateTagsByName(huntId, tags);
@@ -45,7 +45,7 @@ async function createDocumentAndInsertPuzzle(
     title,
     expectedAnswerCount,
     _id: Random.id(),
-    tags: tagIds,
+    tags: [...new Set(tagIds)],
     answers: [],
     url,
     completedWithNoAnswer,
@@ -56,7 +56,7 @@ async function createDocumentAndInsertPuzzle(
   // else has a chance to create a document with the wrong config. (This
   // requires us to have an _id for the puzzle, which is why we generate it
   // manually above instead of letting Meteor do it)
-  if (await isGoogleAvailable()) {
+  if (GoogleClient.ready() && !(await Flags.activeAsync("disable.google"))) {
     await ensureDocument(fullPuzzle, docType);
   }
 
@@ -114,8 +114,6 @@ export default async function addPuzzle({
   );
   check(allowDuplicateUrls, Match.Optional(Boolean));
   check(completedWithNoAnswer, Match.Optional(Boolean));
-  check(locked, Match.Optional(Boolean));
-  check(lockedSummary, Match.Optional(String));
   if (title === "") {
     throw new Meteor.Error(400, "Puzzle title is required");
   }
@@ -130,17 +128,7 @@ export default async function addPuzzle({
     hunt,
     "editPuzzles",
   );
-
-  if (locked && !hunt.allowUnlockablePuzzles) {
-    throw new Meteor.Error(400, `Hunt ${huntId} does not allow locked puzzles`);
-  }
-  const trimmedSummary = lockedSummary?.trim();
-  const lock = locked
-    ? ({
-        locked: true,
-        ...(trimmedSummary ? { lockedSummary: trimmedSummary } : {}),
-      } as const)
-    : undefined;
+  const lock = newPuzzleLock(hunt, locked, lockedSummary);
 
   // Before we do any writes, try an opportunistic check for duplicates. If a
   // puzzle with this URL already exists, we can short-circuit without
@@ -189,13 +177,12 @@ export default async function addPuzzle({
   }
 
   // Run any puzzle-creation hooks, like creating a default document
-  // attachment or announcing the puzzle to Slack. A locked puzzle isn't
-  // announced until it is unlocked (see unlockPuzzle), so they wait.
-  if (!lock) {
-    Meteor.defer(() => {
-      void GlobalHooks.runPuzzleCreatedHooks(puzzleId);
-    });
-  }
+  // attachment or announcing the puzzle to Slack.
+  Meteor.defer(() => {
+    // A locked puzzle isn't announced until it's unlocked (see unlockPuzzle)
+    if (lock) return;
+    void GlobalHooks.runPuzzleCreatedHooks(puzzleId);
+  });
 
   return puzzleId;
 }

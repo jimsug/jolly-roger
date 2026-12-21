@@ -1,7 +1,7 @@
+import { userMayWritePuzzlesForHunt } from "../../lib/fork/permissions";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import PuzzleInterests from "../../lib/models/PuzzleInterests";
-import { userMayWritePuzzlesForHunt } from "../../lib/permission_stubs";
 import puzzleInterestsForHunt from "../../lib/publications/puzzleInterestsForHunt";
 import definePublication from "./definePublication";
 

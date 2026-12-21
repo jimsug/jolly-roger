@@ -3,7 +3,7 @@ import { Accounts } from "meteor/accounts-base";
 import { Meteor } from "meteor/meteor";
 import { assert } from "chai";
 import z from "zod";
-import { SUPPRESS_ALL_DINGWORDS } from "../../imports/lib/dingwordLogic";
+import { SUPPRESS_ALL_DINGWORDS } from "../../imports/lib/fork/dingwordMatch";
 import type { ChatMessageContentType } from "../../imports/lib/models/ChatMessages";
 import ChatMessages from "../../imports/lib/models/ChatMessages";
 import type { ChatNotificationType } from "../../imports/lib/models/ChatNotifications";
@@ -117,7 +117,6 @@ if (Meteor.isClient) {
     name: "Dingword hunt",
     mailingLists: [],
     hasGuessQueue: true,
-    defaultRoles: [],
     allowUnlockablePuzzles: false,
     isArchived: false,
     customLinkEmbed: false,
@@ -154,20 +153,14 @@ if (Meteor.isClient) {
 
   // Provisions the admin, who creates a hunt (making them its operator),
   // joins it and adds a puzzle
-  const setUpHunt = async (
-    testName: string,
-    defaultRoles: EditableHuntType["defaultRoles"] = [],
-  ) => {
+  const setUpHunt = async (testName: string) => {
     await resetDatabase(testName);
     await provisionFirstUser.callPromise({
       email: USER_EMAIL,
       password: USER_PASSWORD,
     });
     await loginAs(USER_EMAIL);
-    const huntId = await createHunt.callPromise({
-      ...huntFields,
-      defaultRoles,
-    });
+    const huntId = await createHunt.callPromise(huntFields);
     await addHuntUser.callPromise({ huntId, email: USER_EMAIL });
     const puzzleId = await newPuzzle(huntId, "Dinged puzzle");
     return { huntId, puzzleId };
@@ -176,11 +169,8 @@ if (Meteor.isClient) {
   // On top of setUpHunt: a second puzzle, another hunt with a puzzle of its
   // own, the sender, the dinged member (dingwords "foo" and "bar") and the
   // mentioned member in the first hunt, and the outsider in the other
-  const setUpDings = async (
-    testName: string,
-    defaultRoles: EditableHuntType["defaultRoles"] = [],
-  ) => {
-    const { huntId, puzzleId } = await setUpHunt(testName, defaultRoles);
+  const setUpDings = async (testName: string) => {
+    const { huntId, puzzleId } = await setUpHunt(testName);
     const otherPuzzleId = await newPuzzle(huntId, "Other puzzle");
     const otherHuntId = await createHunt.callPromise({
       ...huntFields,
@@ -348,13 +338,12 @@ if (Meteor.isClient) {
         ]);
       });
 
-      it("clears a dingword notification on a message that mentioned a role the user only holds by default", async function () {
-        // With "operator" as a default role, the hook still only
-        // role-notifies explicit operators, so this notification exists for
-        // the dingword alone and the mute must clear it
+      it("clears a dingword notification on a message that mentioned a role the user doesn't hold", async function () {
+        // The role mention doesn't notify a plain member, so this
+        // notification exists for the dingword alone and the mute must clear
+        // it
         const { huntId, puzzleId } = await setUpDings(
-          "dingwords mute with a default role",
-          ["operator"],
+          "dingwords mute with another role mentioned",
         );
         await loginAs(SENDER_EMAIL);
         await send(puzzleId, {
@@ -669,7 +658,7 @@ if (Meteor.isClient) {
           ).fetchAsync()
         )
           .filter((message) => !message.sender)
-          .map((message) => message.content.children[0])
+          .map((message) => message.content?.children[0])
           .map((child) => (child && nodeIsText(child) ? child.text : ""));
         return lines.find((line) => line.includes("was marked"));
       };

@@ -6,15 +6,13 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import { userIsInHunt } from "../../lib/permission_stubs";
 import addPuzzleTag from "../../methods/addPuzzleTag";
-import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
-import GlobalHooks from "../GlobalHooks";
+import ForkHooks from "../fork/ForkHooks";
 import getOrCreateTagByName from "../getOrCreateTagByName";
 import defineMethod from "./defineMethod";
 
 defineMethod(addPuzzleTag, {
   async run({ puzzleId, tagName }) {
     check(this.userId, String);
-    await assertNotWhiteboardPuzzle(puzzleId);
     const user = await MeteorUsers.findOneAsync(this.userId);
     if (!user) {
       throw new Meteor.Error(500, `Logged-in user ${this.userId} not found`);
@@ -68,6 +66,6 @@ defineMethod(addPuzzleTag, {
       },
     );
 
-    await GlobalHooks.runPuzzleTagAddedHooks(puzzleId, tagId, this.userId);
+    await ForkHooks.runPuzzleTagAddedHooks(puzzleId, tagId, this.userId);
   },
 });

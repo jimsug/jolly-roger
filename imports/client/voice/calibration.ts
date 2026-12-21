@@ -1,4 +1,4 @@
-import { foldDingwordText } from "../../lib/dingwordLogic";
+import { foldDingwordText } from "../../lib/fork/dingwordMatch";
 
 // What reading dingwords aloud taught this device (docs/voice-dingwords.md,
 // "Calibration"): rewrites from how this speaker's words come out to the

@@ -45,6 +45,17 @@ enum InsertImageSubmitState {
 
 export class InvalidImage extends Error {}
 
+export const MAX_IMAGE_SIZE = 20 * 1024 * 1024; // 20 MiB
+
+export const IMAGE_SIZE_LIMIT_ERROR =
+  "Image must be less than 20 MiB. Please crop or scale the image to avoid slowing down loading the puzzle document.";
+
+export const validateImageSize = (file: File): void => {
+  if (file.size > MAX_IMAGE_SIZE) {
+    throw new InvalidImage(IMAGE_SIZE_LIMIT_ERROR);
+  }
+};
+
 const DIRECTLY_SUPPORTED_MIME_TYPES = new Set([
   "image/png",
   "image/jpeg",
@@ -167,6 +178,8 @@ const makeImageSource = async ({
   const uploadFile = isDirectlySupported(file)
     ? file
     : await convertImageToPng(file);
+
+  validateImageSize(uploadFile);
 
   const upload = await createDocumentImageUpload.callPromise({
     documentId,

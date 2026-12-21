@@ -8,7 +8,7 @@
     "tests/**"
   ],
   "project": ["**/*", "!.meteor/local/**"],
-  // The browser extension is a separate package with its own build
+  // The browser extension is a separate package with its own build.
   "ignore": ["extension/**"],
   "rules": {
     // TODO: We may want to enable these later, as they're potentially indicative of dead code

@@ -5,7 +5,7 @@ import Flags from "../../Flags";
 import Logger from "../../Logger";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import linkUserGoogleAccount from "../../methods/linkUserGoogleAccount";
-import { queueHuntFolderPermission } from "../gdrive";
+import { queueHuntFolderPermission } from "../fork/gdrive";
 import retrieveOAuthCredential from "../retrieveOAuthCredential";
 import defineMethod from "./defineMethod";
 

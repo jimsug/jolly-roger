@@ -1,4 +1,4 @@
-import CallActivities from "../../lib/models/CallActivities";
+import CallActivities from "../models/CallActivities";
 import Migrations from "./Migrations";
 
 Migrations.add({

@@ -22,20 +22,10 @@ import { indexedById } from "../../lib/listUtils";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import type { TagType } from "../../lib/models/Tags";
 import { sortPuzzlesByRelevanceWithinPuzzleGroup } from "../../lib/puzzle-sort-and-group";
-import {
-  GROUP_TAG_PREFIX,
-  isMetaForTag,
-  type TagSynonymRule,
-  tagKind,
-  tagPrefixValue,
-} from "../../lib/tagNames";
-import useIsOffsite from "../hooks/useIsOffsite";
-import useTagSynonyms from "../hooks/useTagSynonyms";
 import CopyToClipboardButton from "./CopyToClipboardButton";
+import useForkTag, { forkTagCss } from "./fork/tags/useForkTag";
 import { removePunctuation } from "./PuzzleAnswer";
 import RelatedPuzzleTable from "./RelatedPuzzleTable";
-import { LOCATION_TAG_COLOR, NEEDS_TAG_COLOR } from "./tagColors";
-import { tagKindIcon } from "./tagKindIcons";
 
 const RemoveTagButton: FC<ComponentPropsWithRef<typeof Button>> = styled(
   Button,
@@ -85,7 +75,6 @@ const TagDiv = styled.div<{
   $isMetaFor: boolean;
   $isNeeds: boolean;
   $isPriority: boolean;
-  $isLocation: boolean;
 }>`
   display: inline-flex;
   align-items: center;
@@ -134,23 +123,19 @@ const TagDiv = styled.div<{
   ${({ $isMetaFor }) =>
     $isMetaFor &&
     css`
-      background-color: #ff0;
+      background-color: #ffb0b0;
     `}
   ${({ $isNeeds }) =>
     $isNeeds &&
     css`
-      background-color: ${NEEDS_TAG_COLOR};
+      background-color: #ff4040;
     `}
   ${({ $isPriority }) =>
     $isPriority &&
     css`
       background-color: #aaf;
     `}
-  ${({ $isLocation }) =>
-    $isLocation &&
-    css`
-      background-color: ${LOCATION_TAG_COLOR};
-    `}
+  ${forkTagCss}
 `;
 
 const TagLink = styled(Link)`
@@ -172,12 +157,9 @@ const PopoverPadding = {
 
 // Calculate the tag name to use when determining related puzzles
 // There may be more cases here in the future
-function getRelatedPuzzlesSharedTagName(
-  name: string,
-  synonyms: readonly TagSynonymRule[],
-) {
-  if (isMetaForTag(name, synonyms)) {
-    return `${GROUP_TAG_PREFIX}${tagPrefixValue(name, synonyms)}`;
+function getRelatedPuzzlesSharedTagName(name: string) {
+  if (name.lastIndexOf("meta-for:", 0) === 0) {
+    return `group:${name.slice("meta-for:".length)}`;
   }
   return name;
 }
@@ -272,7 +254,6 @@ const Tag = (props: TagProps) => {
     }
   }, [onRemove, tag._id]);
 
-  const tagSynonyms = useTagSynonyms();
   const allTagsIfPresent = props.popoverRelated ? props.allTags : undefined;
   const allPuzzlesIfPresent = props.popoverRelated
     ? props.allPuzzles
@@ -281,10 +262,7 @@ const Tag = (props: TagProps) => {
     if (!props.popoverRelated) {
       return [];
     }
-    const sharedTagName = getRelatedPuzzlesSharedTagName(
-      props.tag.name,
-      tagSynonyms,
-    );
+    const sharedTagName = getRelatedPuzzlesSharedTagName(props.tag.name);
     const sharedTag = allTagsIfPresent!.find((t) => t.name === sharedTagName);
     return sharedTag
       ? allPuzzlesIfPresent!.filter((p) => p.tags.includes(sharedTag._id))
@@ -294,27 +272,21 @@ const Tag = (props: TagProps) => {
     props.tag.name,
     allTagsIfPresent,
     allPuzzlesIfPresent,
-    tagSynonyms,
   ]);
 
-  // The copied list is in the order the popover shows it
-  const isOffsite = useIsOffsite();
+  const fork = useForkTag(props.tag.name);
   const relatedPuzzlesForClipboard = useCallback(() => {
     if (!props.popoverRelated) {
       return "";
     }
     const tagIndex = indexedById(allTagsIfPresent!);
-    const sharedTagName = getRelatedPuzzlesSharedTagName(
-      props.tag.name,
-      tagSynonyms,
-    );
+    const sharedTagName = getRelatedPuzzlesSharedTagName(props.tag.name);
     const sharedTag = allTagsIfPresent!.find((t) => t.name === sharedTagName);
     const relatedPuzzles = sortPuzzlesByRelevanceWithinPuzzleGroup(
       getRelatedPuzzles(),
       sharedTag ? [sharedTag] : [],
       tagIndex,
-      isOffsite,
-      tagSynonyms,
+      fork.sortArgs,
     );
     const clipboardData = relatedPuzzles
       .map((puzzle) => {
@@ -344,36 +316,23 @@ const Tag = (props: TagProps) => {
     allTagsIfPresent,
     getRelatedPuzzles,
     segmentAnswers,
-    isOffsite,
-    tagSynonyms,
+    fork.sortArgs,
   ]);
 
   const name = props.tag.name;
-  const kind = tagKind(name, tagSynonyms);
-
-  // Group, meta-for and location prefixes are drawn as an icon instead of the
-  // prefix text (see the legend on the puzzle list).
-  const prefixIcon = tagKindIcon(kind);
+  const isAdministrivia = name === "administrivia";
+  const isMeta = name === "is:meta" || name === "is:metameta";
+  const isGroup = name.lastIndexOf("group:", 0) === 0;
+  const isMetaFor = name.lastIndexOf("meta-for:", 0) === 0;
+  const isNeeds = name.lastIndexOf("needs:", 0) === 0;
+  const isPriority = name.lastIndexOf("priority:", 0) === 0;
 
   // Browsers won't word-break on hyphens, so suggest
   // Use wbr instead of zero-width space to make copy-paste reasonable
   const nameWithBreaks: (string | React.JSX.Element)[] = [];
   name.split(":").forEach((part, i, arr) => {
     const withColon = i < arr.length - 1;
-    if (prefixIcon && i === 0) {
-      // Screen readers skip the icon, so the prefix text stays for them (and
-      // for copying), just not on screen
-      nameWithBreaks.push(
-        <FontAwesomeIcon
-          icon={prefixIcon}
-          className="me-1"
-          key="prefix-icon"
-        />,
-        <span className="visually-hidden" key="prefix">{`${part}:`}</span>,
-      );
-    } else {
-      nameWithBreaks.push(`${part}${withColon ? ":" : ""}`);
-    }
+    nameWithBreaks.push(...fork.namePart(part, i, withColon));
     if (withColon) {
       nameWithBreaks.push(<wbr key={`wbr-${i}-${part}`} />);
     }
@@ -399,13 +358,13 @@ const Tag = (props: TagProps) => {
       data-tag-name={props.tag.name}
       $popoverCapable={props.popoverRelated}
       $popoverOpen={showPopover}
-      $isAdministrivia={kind === "administrivia"}
-      $isMeta={kind === "meta" || kind === "metameta"}
-      $isGroup={kind === "group"}
-      $isMetaFor={kind === "metaFor"}
-      $isNeeds={kind === "needs"}
-      $isPriority={kind === "priority"}
-      $isLocation={kind === "location"}
+      $isAdministrivia={isAdministrivia}
+      $isMeta={isMeta}
+      $isGroup={isGroup}
+      $isMetaFor={isMetaFor}
+      $isNeeds={isNeeds}
+      $isPriority={isPriority}
+      {...fork.tagDivProps}
     >
       {title}
       {props.onRemove && (
@@ -419,10 +378,7 @@ const Tag = (props: TagProps) => {
   const { t } = useTranslation();
   const popoverId = useId();
   if (props.popoverRelated) {
-    const sharedTagName = getRelatedPuzzlesSharedTagName(
-      props.tag.name,
-      tagSynonyms,
-    );
+    const sharedTagName = getRelatedPuzzlesSharedTagName(props.tag.name);
     const relatedPuzzles = getRelatedPuzzles();
     const respaceButtonVariant = segmentAnswers
       ? "secondary"

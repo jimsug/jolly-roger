@@ -10,7 +10,7 @@ import Puzzles from "../lib/models/Puzzles";
 // - a 0-answer item flagged completedWithNoAnswer but never marked complete
 //   counted as unsolved under the fork, so the flag is dropped and it goes
 //   back to being administrivia rather than turning solved.
-// Same pattern as migration 54: one pipeline update per row, validation
+// Same pattern as fork migration 1: one pipeline update per row, validation
 // bypassed, raw collection so soft-deleted puzzles are fixed too.
 export default async function dropPuzzleMarkedComplete() {
   const answerCount = { $size: { $ifNull: ["$answers", []] } };

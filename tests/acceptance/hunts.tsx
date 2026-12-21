@@ -1,10 +1,10 @@
 import { promisify } from "node:util";
 import { Meteor } from "meteor/meteor";
 import { assert } from "chai";
+import { pendingEnrollment } from "../../imports/lib/fork/userFields";
 import type { EditableHuntType } from "../../imports/lib/models/Hunts";
 import MeteorUsers from "../../imports/lib/models/MeteorUsers";
 import Tags from "../../imports/lib/models/Tags";
-import { pendingEnrollment } from "../../imports/lib/models/User";
 import invitedUsersAll from "../../imports/lib/publications/invitedUsersAll";
 import invitedUsersForHunt from "../../imports/lib/publications/invitedUsersForHunt";
 import puzzlesForPuzzleList from "../../imports/lib/publications/puzzlesForPuzzleList";
@@ -24,7 +24,6 @@ if (Meteor.isClient) {
     name: "Test Hunt",
     mailingLists: [],
     hasGuessQueue: true,
-    defaultRoles: [],
     allowUnlockablePuzzles: false,
     isArchived: false,
     customLinkEmbed: false,

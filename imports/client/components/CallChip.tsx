@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import styled, { css } from "styled-components";
 import type { BrowserCallPerson } from "../browserCall";
 import useBrowserCall from "../hooks/useBrowserCall";
-import Avatar from "./Avatar";
+import RoundAvatar from "./fork/avatar/RoundAvatar";
 import { mediaBreakpointDown } from "./styling/responsive";
 
 const Chip = styled.section`
@@ -275,13 +275,12 @@ const CallChip = () => {
                   <PersonRow
                     key={person.userId + (person.isSelf ? "-self" : "")}
                   >
-                    <Avatar
+                    <RoundAvatar
                       _id={person.userId}
                       displayName={person.displayName}
                       discordAccount={person.discordAccount}
                       size={24}
                       isSelf={person.isSelf}
-                      rounded
                     />
                     <PersonName>
                       {person.isSelf
