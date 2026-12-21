@@ -19,9 +19,9 @@ import editChatMessage from "../../../../imports/methods/editChatMessage";
 import deleteChatComment from "../../../../imports/methods/fork/deleteChatComment";
 import sendChatMessage from "../../../../imports/methods/sendChatMessage";
 import setChatMessagePin from "../../../../imports/methods/setChatMessagePin";
+import sendChatMessageWithThreads from "../../../../imports/server/fork/chat/sendChatMessageWithThreads";
 import GlobalHooks from "../../../../imports/server/GlobalHooks";
 import makeFixtureHunt from "../../../../imports/server/makeFixtureHunt";
-import sendChatMessageInternal from "../../../../imports/server/sendChatMessageInternal";
 import asUser from "../../../lib/asUser";
 import resetDatabase from "../../../lib/resetDatabase";
 
@@ -140,7 +140,7 @@ describe("editing and deleting chat messages", function () {
   // The board service posts comments; chat's own methods only reply to them
   const comment = async (userId: string, text: string) => {
     await asUser(userId, () =>
-      sendChatMessageInternal({
+      sendChatMessageWithThreads({
         puzzleId: backingId,
         content: contentFromMessage(text),
         sender: userId,
@@ -206,7 +206,7 @@ describe("editing and deleting chat messages", function () {
 
     it("refuses a system message", async function () {
       await asUser(operator, () =>
-        sendChatMessageInternal({
+        sendChatMessageWithThreads({
           puzzleId,
           content: contentFromMessage("from the server"),
           sender: undefined,

@@ -9,7 +9,7 @@ import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
 import Puzzles from "../../../../imports/lib/models/Puzzles";
 import nodeIsText from "../../../../imports/lib/nodeIsText";
 import sendChatMessage from "../../../../imports/methods/sendChatMessage";
-import sendChatMessageInternal from "../../../../imports/server/sendChatMessageInternal";
+import sendChatMessageWithThreads from "../../../../imports/server/fork/chat/sendChatMessageWithThreads";
 import asUser from "../../../lib/asUser";
 import createTestHunt from "../../../lib/createTestHunt";
 import resetDatabase from "../../../lib/resetDatabase";
@@ -117,7 +117,7 @@ describe("sendChatMessage", function () {
     // The membership check is the method's, so the server can post from
     // inside anyone's method call
     await asUser(outsiderId, () =>
-      sendChatMessageInternal({
+      sendChatMessageWithThreads({
         puzzleId,
         content: contentFromMessage("Guess was marked correct"),
         sender: undefined,

@@ -61,7 +61,7 @@ export async function setCommentResolved(
 
 // Authors can take back a comment until someone else replies to it. Operators
 // can always delete one. The whole thread goes with it. Replies are written
-// under the thread's lock (see sendChatMessageInternal), so one can't land
+// under the thread's lock (see sendChatMessageWithThreads), so one can't land
 // between the check for replies and the delete.
 export async function deleteComment(userId: string, messageId: string) {
   const { message, hunt, user } = await rootCommentForWrite(userId, messageId);

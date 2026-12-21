@@ -13,7 +13,7 @@ files:
   - imports/server/methods/ensureBoard.ts
   - imports/server/methods/undestroyPuzzle.ts
   - imports/server/subscribers.ts
-updated: 2026-12-21T07:01:00Z
+updated: 2026-12-21T07:22:00Z
 ---
 
 # Puzzle boards
