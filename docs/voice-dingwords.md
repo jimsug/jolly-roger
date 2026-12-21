@@ -43,7 +43,7 @@ files:
   - imports/client/components/fork/call/SelfVoiceExtras.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-21T06:54:00Z
+updated: 2026-12-21T06:58:00Z
 ---
 
 # Voice dingwords (plan)
@@ -224,7 +224,8 @@ behaviour.
   AudioContext is now closed on leave; one leaked per join before.
 - **Device-preference key.** `PREFERRED_AUDIO_DEVICE_STORAGE_KEY` now
   lives in `getAudioStream.ts`. The file is identical to upstream's
-  tailwind branch.
+  tailwind branch. `AudioConfig` keeps upstream's own copy of the same key
+  until that branch deletes the file.
 - **Voice reason.** `"voice"` is on `ChatNotifications.reason`.
   `NotificationCenter` switches on the reason with an exhaustiveness
   check, and voice rows render as chat dings until Phase 4. Muting a word
