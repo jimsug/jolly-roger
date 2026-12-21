@@ -52,5 +52,8 @@
       "additionalNotes_intermediate": "Additional instructions passed on to the solver",
       "additionalNotes_rejected": "Additional information on why this guess was rejected"
     }
+  },
+  "guessQueue": {
+    "returnToQueue": "Re-queue"
   }
 }
