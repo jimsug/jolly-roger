@@ -81,3 +81,4 @@ import "../acceptance/puzzleLookupApi";
 import "../acceptance/puzzlePageData";
 import "../acceptance/puzzles";
 import "../acceptance/tags";
+import "../acceptance/fork/publicRoutes";
