@@ -61,7 +61,7 @@ call).
 | Indexes on upstream models                            | `imports/server/fork/indexes.ts`                                                           | none                                                       |
 | Feature flags                                         | `imports/lib/fork/featureFlags.ts`                                                         | a spread after `"test"` in `FeatureFlags.ts`               |
 | Permission defaults and helpers                       | `imports/lib/fork/permissions.ts` (overrides upstream's invite defaults at load)           | none                                                       |
-| Dingword matching                                     | `imports/lib/fork/dingwordMatch.ts`                                                        | none (upstream's `dingwordLogic.ts` is unused)             |
+| Dingword matching                                     | `imports/lib/fork/dingwordMatch.ts`                                                        | `ChatNotificationHooks` swaps in the fork's recipients     |
 | Account merges, hunt purges                           | `imports/server/fork/mergeUsers.ts`, `purgeHunt.ts`                                        | spreads and step calls in the two jobs                     |
 | New hunts                                             | `imports/server/fork/hunts.ts`                                                             | three calls in `createHunt.ts`                             |
 | Strings                                               | `imports/locales/fork/{en,zh}.json`, laid over upstream's at startup                       | none                                                       |
@@ -80,12 +80,18 @@ These upstream pieces are bypassed rather than extended, so upstream's
 changes to them don't reach the fork on their own. Check each one's upstream
 diff at every merge:
 
-- `imports/lib/dingwordLogic.ts`: the fork matches with
-  `imports/lib/fork/dingwordMatch.ts`. When upstream's tokenizer (#3492)
-  lands, typed chat should move onto it with the "Match start" setting as a
-  thin layer.
+- `imports/lib/dingwordLogic.ts`: upstream's matching still runs in
+  `ChatNotificationHooks`, but the fork's recipients (from
+  `imports/lib/fork/dingwordMatch.ts`, with mutes and thread and card
+  audiences) replace its matches. When upstream's tokenizer (#3492) lands,
+  typed chat should move onto it with the "Match start" setting as a thin
+  layer, and the fork should only add its extra recipients.
 - `usePuzzleForm` in `imports/client/components/PuzzleFormHelpers.tsx`: the
-  puzzle modal and `/add-puzzle` use the fork's `useForkPuzzleForm`.
+  puzzle modal and `/add-puzzle` use the fork's `useForkPuzzleForm`, which
+  can't wrap upstream's hook as it stands (that needs a small upstream PR).
+- `imports/client/components/HuntNav.tsx`: the fork shows its own bar
+  (`fork/huntNav/useForkHuntNav.tsx`) in place of upstream's items, so new
+  upstream nav items need adding there.
 - `DEFAULT_PERMISSION_LEVELS`: the fork lays its invite defaults over it at
   load.
 
