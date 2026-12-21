@@ -31,6 +31,7 @@ import puzzleActivityForHunt from "../../lib/publications/puzzleActivityForHunt"
 import puzzleInterestsForHunt from "../../lib/publications/puzzleInterestsForHunt";
 import puzzlesForPuzzleList from "../../lib/publications/puzzlesForPuzzleList";
 import { findPuzzleForUrl } from "../../lib/puzzleUrl";
+import { compileForkPuzzleMatcher } from "../fork/search";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import {
   useHuntPuzzleListDisplayMode,
@@ -48,7 +49,6 @@ import useSearchString from "../hooks/useSearchString";
 import useTagSynonyms from "../hooks/useTagSynonyms";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
-import { compilePuzzleMatcher } from "../search";
 import {
   HuntHasWhiteboardContext,
   useHuntHasWhiteboard,
@@ -183,7 +183,10 @@ const PuzzleListView = ({
       .split(" ")
       .filter((key) => key.length > 0);
     return searchKeys.length > 0
-      ? compilePuzzleMatcher(allTags, searchKeys, viewerNames, tagSynonyms)
+      ? compileForkPuzzleMatcher(allTags, searchKeys, {
+          extraTerms: viewerNames,
+          synonyms: tagSynonyms,
+        })
       : undefined;
   }, [deferredSearchString, allTags, viewerNames, tagSynonyms]);
 

@@ -1,10 +1,11 @@
 import { assert } from "chai";
 import {
-  compileGuessMatcher,
-  compilePuzzleMatcher,
+  compileForkPuzzleMatcher,
+  compileForkGuessMatcher as compileGuessMatcher,
+  type PuzzleMatcherExtras,
   puzzlesMatchingSearchString,
   puzzlesMatchingSolvedFilter,
-} from "../../../../imports/client/search";
+} from "../../../../imports/client/fork/search";
 import type { GuessType } from "../../../../imports/lib/models/Guesses";
 import type { PuzzleType } from "../../../../imports/lib/models/Puzzles";
 import type { TagType } from "../../../../imports/lib/models/Tags";
@@ -47,6 +48,13 @@ const guess = (fields: Partial<GuessType>): GuessType => ({
 });
 
 const allTags = [tag("t1", "group:events"), tag("t2", "cryptic")];
+
+const compilePuzzleMatcher = (
+  tags: TagType[],
+  keys: string[],
+  extraTerms?: PuzzleMatcherExtras["extraTerms"],
+  synonyms?: PuzzleMatcherExtras["synonyms"],
+) => compileForkPuzzleMatcher(tags, keys, { extraTerms, synonyms });
 
 describe("compilePuzzleMatcher", function () {
   const crossword = puzzle({
@@ -142,7 +150,9 @@ describe("puzzlesMatchingSearchString", function () {
   it("passes the extra terms on", function () {
     const names = (p: PuzzleType) => (p._id === "crossword" ? ["Alice"] : []);
     assert.deepEqual(
-      puzzlesMatchingSearchString(puzzles, allTags, "alice", names),
+      puzzlesMatchingSearchString(puzzles, allTags, "alice", {
+        extraTerms: names,
+      }),
       [crossword],
     );
   });

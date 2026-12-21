@@ -27,6 +27,7 @@ import "../unit/imports/lib/unlinkedServices";
 import "../unit/imports/Logger";
 
 import "../unit/fork/client/puzzleRow";
+import "../unit/fork/client/search";
 import "../unit/fork/client/useForkPuzzleForm";
 import "../unit/imports/client/bookmarkButton";
 import "../unit/imports/client/breadcrumb";
@@ -50,7 +51,6 @@ import "../unit/imports/client/PuzzleSection";
 import "../unit/imports/client/puzzleTitles";
 import "../unit/imports/client/ReadingCheck";
 import "../unit/imports/client/readingScript";
-import "../unit/imports/client/search";
 import "../unit/imports/client/SetUpDeviceDialog";
 import "../unit/imports/client/speakerGate";
 import "../unit/imports/client/speechWindows";

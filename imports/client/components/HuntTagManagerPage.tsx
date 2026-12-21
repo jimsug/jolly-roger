@@ -41,10 +41,10 @@ import { computeSolvedness } from "../../lib/solvedness";
 import addPuzzleTag from "../../methods/addPuzzleTag";
 import removePuzzleTag from "../../methods/removePuzzleTag";
 import renameTag from "../../methods/renameTag";
+import { compileForkPuzzleMatcher } from "../fork/search";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import useTagSynonyms from "../hooks/useTagSynonyms";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
-import { compilePuzzleMatcher } from "../search";
 import TagAliasesSection from "./fork/tags/TagAliasesSection";
 import useRenameTagExtras from "./fork/tags/useRenameTagExtras";
 import { mediaBreakpointDown } from "./styling/responsive";
@@ -518,11 +518,10 @@ const BulkAddRemoveSection = ({
         const searchKeysWithEmptyKeysRemoved = searchKeys.filter((key) => {
           return key.length > 0;
         });
-        const isInteresting = compilePuzzleMatcher(
+        const isInteresting = compileForkPuzzleMatcher(
           allTags,
           searchKeysWithEmptyKeysRemoved,
-          undefined,
-          tagSynonyms,
+          { synonyms: tagSynonyms },
         );
         return puzzles.filter(isInteresting);
       }
