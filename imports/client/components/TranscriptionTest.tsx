@@ -12,6 +12,7 @@ import getAudioStream, {
 import { storedCalibration } from "../voice/calibration";
 import { transcriberDevice, voiceEngine } from "../voice/capability";
 import startMicCapture from "../voice/micCapture";
+import persistStorage from "../voice/persistStorage";
 import Transcriber from "../voice/Transcriber";
 import type { TestOutcome } from "../voice/transcriptionTest";
 import { micLevel, testOutcome } from "../voice/transcriptionTest";
@@ -84,6 +85,8 @@ const TranscriptionTest = ({
   useEffect(() => stop, [stop]);
 
   const start = useCallback(() => {
+    // On the click, for anyone who passed the device check before it asked
+    void persistStorage();
     setPhase("loading");
     setLines([]);
     setError(undefined);
@@ -152,13 +155,17 @@ const TranscriptionTest = ({
           }
           let transcriber = new Transcriber();
           cleanups.push(() => transcriber.terminate());
+          // The gate's model too, before it says it's listening
+          const speaker = !!voiceprint;
           try {
-            await transcriber.load(location.baseUrl, transcriberDevice());
+            await transcriber.load(location.baseUrl, transcriberDevice(), {
+              speaker,
+            });
           } catch (e) {
             if (transcriberDevice() !== "webgpu") throw e;
             transcriber.terminate();
             transcriber = new Transcriber();
-            await transcriber.load(location.baseUrl, "wasm");
+            await transcriber.load(location.baseUrl, "wasm", { speaker });
           }
           // One utterance at a time, in order; too many waiting and the
           // oldest are skipped, as a busy call would

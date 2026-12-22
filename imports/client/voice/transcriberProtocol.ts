@@ -7,7 +7,14 @@ import type { Voiceprint } from "./speakerScore";
 export type TranscriberDevice = "wasm" | "webgpu";
 
 export type TranscriberRequest =
-  | { type: "load"; baseUrl: string; device: TranscriberDevice }
+  | {
+      type: "load";
+      baseUrl: string;
+      device: TranscriberDevice;
+      // Load the own-voice gate's speaker model too, so the first gated
+      // utterance doesn't wait for it
+      speaker?: boolean;
+    }
   | {
       type: "transcribe";
       id: number;

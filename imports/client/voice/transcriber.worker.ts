@@ -56,6 +56,8 @@ type Transformers = {
         wasm: {
           numThreads: number;
           wasmPaths: { mjs: string; wasm: string };
+          // Read from transformers.js's cache when it creates a session
+          wasmBinary?: ArrayBuffer;
         };
       };
     };
@@ -108,17 +110,22 @@ const reply = (response: TranscriberResponse) =>
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage goes to its page and takes no origin
   scope.postMessage(response);
 
-// The speaker model for the own-voice gate, loaded the first time it's
-// needed, on ONNX Runtime's own bundle (transformers.js doesn't export a
-// session for other models)
+// The speaker model for the own-voice gate, on ONNX Runtime's own bundle
+// (transformers.js doesn't export a session for other models). It loads with
+// whisper when the gate is on, so the first utterance doesn't wait for it,
+// or else the first time it's needed.
 type Ort = {
   env: {
-    wasm: { numThreads: number; wasmPaths: { mjs: string; wasm: string } };
+    wasm: {
+      numThreads: number;
+      wasmPaths: { mjs: string; wasm: string };
+      wasmBinary?: ArrayBuffer;
+    };
   };
   Tensor: new (type: "float32", data: Float32Array, dims: number[]) => unknown;
   InferenceSession: {
     create(
-      url: string,
+      model: Uint8Array,
       options: Record<string, unknown>,
     ): Promise<{
       run(
@@ -128,6 +135,8 @@ type Ort = {
   };
 };
 let modelBase: string | undefined;
+// ONNX Runtime's wasm as transformers.js loaded it for whisper
+let whisperWasm: Transformers["env"]["backends"]["onnx"]["wasm"] | undefined;
 let speaker:
   | Promise<{
       embed: (samples: Float32Array) => Promise<Float32Array>;
@@ -135,28 +144,57 @@ let speaker:
     }>
   | undefined;
 
+// A file kept in Cache Storage, as transformers.js keeps whisper's. The HTTP
+// cache drops a 29 MB model whenever it needs room, and then the gate
+// fetched it from the bucket again: 30 s or more on a slow link.
+const SPEAKER_CACHE = "voice-speaker";
+async function openCache() {
+  try {
+    return await caches.open(SPEAKER_CACHE);
+  } catch {
+    // No Cache Storage outside a secure context
+    return undefined;
+  }
+}
+async function cachedBytes(url: string): Promise<ArrayBuffer> {
+  const cache = await openCache();
+  const hit = await cache?.match(url).catch(() => undefined);
+  if (hit) return hit.arrayBuffer();
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Fetching ${url}: ${response.status}`);
+  const bytes = await response.arrayBuffer();
+  // Out of quota or not allowed is fine: it's fetched again next time
+  await cache?.put(url, new Response(bytes)).catch(() => undefined);
+  return bytes;
+}
+
 function loadSpeaker() {
   speaker ??= (async () => {
     if (!modelBase) throw new Error("Not loaded");
-    const ort = (await import(
-      /* webpackIgnore: true */ `${modelBase}/${VOICE_ORT_BUNDLE_PATH}`
-    )) as Ort;
-    ort.env.wasm.numThreads = 1;
-    ort.env.wasm.wasmPaths = {
-      mjs: `${modelBase}/${VOICE_ORT_MJS_PATH}`,
-      wasm: `${modelBase}/${VOICE_ORT_WASM_PATH}`,
-    };
-    const [session, cohortBytes] = await Promise.all([
-      ort.InferenceSession.create(`${modelBase}/${VOICE_SPEAKER_MODEL_PATH}`, {
-        executionProviders: ["wasm"],
-        enableCpuMemArena: false,
-        enableMemPattern: false,
-      }),
-      fetch(`${modelBase}/${VOICE_COHORT_PATH}`).then((r) => {
-        if (!r.ok) throw new Error(`Fetching the cohort: ${r.status}`);
-        return r.arrayBuffer();
-      }),
+    const [ort, model, cohortBytes] = await Promise.all([
+      import(
+        /* webpackIgnore: true */ `${modelBase}/${VOICE_ORT_BUNDLE_PATH}`
+      ) as Promise<Ort>,
+      cachedBytes(`${modelBase}/${VOICE_SPEAKER_MODEL_PATH}`),
+      cachedBytes(`${modelBase}/${VOICE_COHORT_PATH}`),
     ]);
+    ort.env.wasm.numThreads = 1;
+    // The same wasm whisper runs on, already read from transformers.js's
+    // cache, where it has it (else fetched again)
+    ort.env.wasm.wasmPaths = whisperWasm
+      ? { ...whisperWasm.wasmPaths }
+      : {
+          mjs: `${modelBase}/${VOICE_ORT_MJS_PATH}`,
+          wasm: `${modelBase}/${VOICE_ORT_WASM_PATH}`,
+        };
+    if (whisperWasm?.wasmBinary) {
+      ort.env.wasm.wasmBinary = whisperWasm.wasmBinary;
+    }
+    const session = await ort.InferenceSession.create(new Uint8Array(model), {
+      executionProviders: ["wasm"],
+      enableCpuMemArena: false,
+      enableMemPattern: false,
+    });
     const embed = async (samples: Float32Array) => {
       const frames = fbank(samples);
       const feats = new Float32Array(frames.length * frames[0]!.length);
@@ -205,7 +243,11 @@ async function ownUtterances(
   return kept;
 }
 
-async function load(baseUrl: string, device: TranscriberDevice) {
+async function load(
+  baseUrl: string,
+  device: TranscriberDevice,
+  withSpeaker: boolean,
+) {
   modelBase = baseUrl;
   const start = performance.now();
   const transformers = (await import(
@@ -220,6 +262,7 @@ async function load(baseUrl: string, device: TranscriberDevice) {
     mjs: `${baseUrl}/${VOICE_ORT_MJS_PATH}`,
     wasm: `${baseUrl}/${VOICE_ORT_WASM_PATH}`,
   };
+  whisperWasm = env.backends.onnx.wasm;
   const [processor, tokenizer, model] = await Promise.all([
     transformers.AutoProcessor.from_pretrained(VOICE_MODEL_ID),
     transformers.AutoTokenizer.from_pretrained(VOICE_MODEL_ID),
@@ -243,6 +286,8 @@ async function load(baseUrl: string, device: TranscriberDevice) {
     ),
   ]);
   loaded = { processor, tokenizer, model };
+  // After whisper, so it can share the wasm whisper loaded
+  if (withSpeaker) await loadSpeaker();
   reply({ type: "loaded", loadMs: performance.now() - start });
 }
 
@@ -283,7 +328,7 @@ scope.addEventListener("message", (event) => {
   void (async () => {
     try {
       if (request.type === "load") {
-        await load(request.baseUrl, request.device);
+        await load(request.baseUrl, request.device, !!request.speaker);
       } else if (request.type === "enrol") {
         reply({
           type: "enrolled",

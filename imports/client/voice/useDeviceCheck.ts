@@ -15,6 +15,7 @@ import {
   storeCapability,
   storedCapability,
 } from "./capability";
+import persistStorage from "./persistStorage";
 import { installOnDeviceRecognition } from "./WebSpeechListener";
 
 // Why the last check couldn't run at all
@@ -134,8 +135,9 @@ export const deviceChecks = {
 export function runDeviceCheck(): Promise<boolean> {
   if (running) return running;
   // Installing the browser's language pack needs the click, so it starts
-  // before anything is awaited
+  // before anything is awaited, as does asking to keep the models
   const installing = installOnDeviceRecognition();
+  void persistStorage();
   checking = true;
   error = undefined;
   changed();

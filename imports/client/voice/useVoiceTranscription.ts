@@ -20,6 +20,7 @@ import {
   voiceEngine,
 } from "./capability";
 import startMicCapture from "./micCapture";
+import { persistStorageIfUndecided } from "./persistStorage";
 import Transcriber from "./Transcriber";
 import UtteranceChunker from "./UtteranceChunker";
 import useDeviceCheck from "./useDeviceCheck";
@@ -87,6 +88,13 @@ export default function useVoiceTranscription({
   // The tap is a new object on every render; what it holds isn't
   const audioContext = tap?.audioContext;
   const localStream = tap?.localStream;
+
+  // At the start of each call, ask to keep the models and the voiceprint,
+  // if the browser hasn't decided yet
+  const inCall = !!localStream;
+  useEffect(() => {
+    if (allowed && inCall) void persistStorageIfUndecided();
+  }, [allowed, inCall]);
   const ready =
     allowed &&
     !!tap &&
@@ -199,8 +207,12 @@ export default function useVoiceTranscription({
         cleanups.push(() => transcriber.terminate());
         transcriber.onCrash = onCrash;
         const device = transcriberDevice();
+        // The gate's model loads now, not on the first utterance: a slow
+        // first batch lets utterances pile up, and the scheduler takes that
+        // for a busy device
+        const speaker = !!gateVoiceprint();
         try {
-          await transcriber.load(location.baseUrl, device);
+          await transcriber.load(location.baseUrl, device, { speaker });
         } catch (e) {
           // A GPU that worked in the benchmark but won't now: the CPU, which
           // the device check also passed on or it wouldn't be here
@@ -208,7 +220,7 @@ export default function useVoiceTranscription({
           transcriber.terminate();
           transcriber = new Transcriber();
           transcriber.onCrash = onCrash;
-          await transcriber.load(location.baseUrl, "wasm");
+          await transcriber.load(location.baseUrl, "wasm", { speaker });
         }
         if (stopped) return;
 

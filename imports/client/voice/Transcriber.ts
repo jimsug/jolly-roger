@@ -99,12 +99,16 @@ export default class Transcriber {
     this.enrolling.clear();
   }
 
-  // Loads the model from baseUrl (see voiceModelLocation); resolves with how
-  // long that took, in ms
-  load(baseUrl: string, device: TranscriberDevice = "wasm"): Promise<number> {
+  // Loads the model from baseUrl (see voiceModelLocation), and with speaker
+  // the own-voice gate's model too; resolves with how long that took, in ms
+  load(
+    baseUrl: string,
+    device: TranscriberDevice = "wasm",
+    { speaker = false }: { speaker?: boolean } = {},
+  ): Promise<number> {
     return new Promise((resolve, reject) => {
       this.loading = { resolve, reject };
-      this.send({ type: "load", baseUrl, device });
+      this.send({ type: "load", baseUrl, device, speaker });
     });
   }
 

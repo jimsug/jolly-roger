@@ -43,7 +43,8 @@ files:
   - imports/client/components/fork/call/SelfVoiceExtras.tsx
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
-updated: 2026-12-21T07:30:00Z
+  - imports/client/voice/persistStorage.ts
+updated: 2026-12-22T10:30:00Z
 ---
 
 # Voice dingwords (plan)
@@ -564,7 +565,18 @@ the plan below:
     451 ms for ResNet34, with similar accuracy once scores are
     normalised.
   - It runs on ONNX Runtime's own bundle in the transcriber worker,
-    beside transformers.js, sharing the same wasm.
+    beside transformers.js, on the wasm binary transformers.js has
+    already read from its cache.
+  - It loads with whisper when the gate is on, before anything says it's
+    listening. Loaded on the first utterance instead, it made that one
+    slow enough for utterances to pile up behind it, which the scheduler
+    reads as a busy device.
+  - The model and cohort are kept in Cache Storage (`voice-speaker`), as
+    transformers.js keeps whisper's. In the HTTP cache alone the 29 MB
+    model goes whenever the cache needs room, and is fetched from the
+    bucket again. That's the likely cause of a first gated line taking
+    33 s in the Try it panel, then 1.5 to 2 s: at 1 MB/s with the HTTP
+    cache cleared, the first took 38 s, then 1.5 s.
   - The filterbank is ported to TypeScript (`fbank.ts`) and matches
     kaldi-native-fbank to float rounding.
 - **One threshold for everyone.** Scores are AS-normalised against a
@@ -582,6 +594,16 @@ the plan below:
   (`voiceDingwords.voiceprint`), tied to the model version, with a
   per-device “Skip speech that isn't my voice” switch, “Record it
   again” and “Delete voice sample”.
+- **Keeping it.** Checking the device (from “Set up this device”, the
+  switch or the nudge), starting “Try it” and recording a voice sample
+  ask the browser for persistent storage as they're clicked
+  (`persistStorage.ts`), so running short of space doesn't drop the
+  voiceprint or the cached models.
+  - So does the start of each call, for someone with transcription on,
+    while the permission's state is still “prompt”: in Firefox, until
+    they've answered.
+  - Browsers grant it per site, so it covers all of Jolly Roger's storage.
+  - Chrome decides by how much the site is used; Firefox asks.
 - **At runtime** the worker drops an utterance that scores below the
   threshold before whisper sees it, which also saves its transcription.
 - **The model files** are three more pinned files under prefix v2: the

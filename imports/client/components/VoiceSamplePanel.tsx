@@ -7,6 +7,7 @@ import { DEFAULT_VOICE_SAMPLE_PASSAGE } from "../../lib/voiceSamplePassage";
 import voiceModelLocation from "../../methods/voiceModelLocation";
 import voiceSamplePassage from "../../methods/voiceSamplePassage";
 import { transcriberDevice } from "../voice/capability";
+import persistStorage from "../voice/persistStorage";
 import type { ReadingRecorder } from "../voice/recordReading";
 import recordReading from "../voice/recordReading";
 import Transcriber from "../voice/Transcriber";
@@ -68,6 +69,8 @@ const VoiceSamplePanel = ({
 
   const start = useCallback(() => {
     const run = generation.current;
+    // On the click, so the voiceprint and the models are kept
+    void persistStorage();
     void (async () => {
       try {
         const [location, serverPassage] = await Promise.all([
@@ -85,9 +88,11 @@ const VoiceSamplePanel = ({
         }
         if (run !== generation.current) return;
         transcriber.current = new Transcriber();
+        // With the speaker model, which loads while they read
         const loading = transcriber.current.load(
           location.baseUrl,
           transcriberDevice(),
+          { speaker: true },
         );
         // Stopping it before it has loaded (Cancel, or leaving the step)
         // rejects this, which only matters to whatever awaits it later
