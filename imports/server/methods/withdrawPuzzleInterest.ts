@@ -3,10 +3,12 @@ import { Meteor } from "meteor/meteor";
 import PuzzleInterests from "../../lib/models/PuzzleInterests";
 import Puzzles from "../../lib/models/Puzzles";
 import withdrawPuzzleInterest from "../../methods/withdrawPuzzleInterest";
+import { loggedIn } from "../access";
 import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import defineMethod from "./defineMethod";
 
 defineMethod(withdrawPuzzleInterest, {
+  access: loggedIn,
   async run({ puzzleId }) {
     check(this.userId, String);
     await assertNotWhiteboardPuzzle(puzzleId);

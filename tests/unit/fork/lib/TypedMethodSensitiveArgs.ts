@@ -27,11 +27,14 @@ const plainMethod = new TypedMethod(
 );
 
 if (Meteor.isServer) {
+  const { anyone }: typeof import("../../../../imports/server/access") =
+    require("../../../../imports/server/access");
   const defineMethod: typeof import("../../../../imports/server/methods/defineMethod").default =
     require("../../../../imports/server/methods/defineMethod").default;
 
   for (const method of [sensitiveMethod, plainMethod]) {
     defineMethod(method, {
+      access: anyone,
       run() {
         if (!Meteor.isAppTest) {
           throw new Meteor.Error(500, "This code must not run in production");

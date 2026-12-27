@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faMicrophone } from "@fortawesome/free-solid-svg-icons/faMicrophone";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -11,6 +10,7 @@ import Flags from "../../Flags";
 import Hunts from "../../lib/models/Hunts";
 import setVoiceDingwordSettings from "../../methods/setVoiceDingwordSettings";
 import voiceDingwordReceivers from "../../methods/voiceDingwordReceivers";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import type { DeviceStatus } from "../voice/useDeviceCheck";
 import useDeviceCheck, { currentDeviceStatus } from "../voice/useDeviceCheck";
 import { megabytes } from "./VoiceDeviceStatus";
@@ -89,21 +89,22 @@ export function whyNotOn(status: DeviceStatus, t: TFunction): string {
 // stopped working in a call), is asked once per device to set it up.
 const VoiceDingwordsNudge = ({ huntId }: { huntId: string }) => {
   const { t } = useTranslation();
-  const state = useTracker(() => {
-    const user = Meteor.user();
-    return {
+  const user = useMeteorUser();
+  const state = useTracker(
+    () => ({
       allowed:
         !Flags.active("disable.voice_dingwords") &&
         !Flags.active("disable.dingwords") &&
         !!Hunts.findOne(huntId)?.allowVoiceDingwords,
-      hasDingwords: (user?.dingwords?.length ?? 0) > 0,
-      receiveUndecided: user?.voiceDingwords === undefined,
+      hasDingwords: (user.dingwords?.length ?? 0) > 0,
+      receiveUndecided: user.voiceDingwords === undefined,
       transcribeUndecided:
-        user?.voiceTranscription === undefined &&
-        !user?.voiceTranscriptionNudgeDismissed,
-      transcribeOn: !!user?.voiceTranscription,
-    };
-  }, [huntId]);
+        user.voiceTranscription === undefined &&
+        !user.voiceTranscriptionNudgeDismissed,
+      transcribeOn: !!user.voiceTranscription,
+    }),
+    [huntId, user],
+  );
   // The silent pre-screen only runs in hunts that allow voice dingwords
   const device = useDeviceCheck({ prescreen: state.allowed });
 

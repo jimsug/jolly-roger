@@ -95,10 +95,15 @@
     "firehose": {
       "title": "聊天记录",
       "breadcrumbTitle": "聊天记录",
-      "loading": "正在加载所有聊天消息，请耐心等待。这可能需要一些时间。",
-      "description": "此日志包含整个活动的所有聊天消息，可能会有一些延迟。",
+      "loading": "正在加载消息...",
+      "loadingOlder": "正在加载更早的消息...",
+      "description": "此日志包含整个活动的所有聊天消息。向上滚动可加载更早的消息。",
       "filterBy": "搜索消息内容或发送者",
-      "messageCount": "正在显示 {{filteredCount}}/{{totalCount}} 条消息"
+      "searching": "正在搜索...",
+      "messageCount": "正在显示 {{shownCount, number}}/{{totalCount, number}} 条消息",
+      "matchesOrMore": "在 {{totalCount, number}} 条消息中找到 {{count, number}}+ 条匹配的消息。向上滚动可加载更早的匹配消息。",
+      "matches_zero": "{{totalCount, number}} 条消息中没有匹配的消息",
+      "matches": "在 {{totalCount, number}} 条消息中找到 {{count, number}} 条匹配的消息"
     }
   },
   "navigation": {
@@ -257,7 +262,8 @@
       "member": "已删除的谜题"
     },
     "filterByPlaceholder": "按标题、答案、或标签筛选",
-    "openPuzzle": "打开谜题网页"
+    "openPuzzle": "打开谜题网页",
+    "addPuzzleHere": "在此添加谜题"
   },
   "tags": {
     "tags": "标签",
@@ -365,8 +371,11 @@
       "help": "在我们需要通过电话联系你时使用。"
     },
     "dingwords": {
-      "label": "关键词（测试性功能）",
-      "help": "当有人在谜题聊天中提到这些词时，你会收到通知。（用逗号分隔多个关键词）"
+      "label": "关键词",
+      "help": "当有人发送的聊天消息中包含你的某个关键词时，你会收到应用内通知。多个关键词用英文逗号（,）分隔，不区分大小写。关键词可以是一个或多个词，最后一个词只需匹配某个词的开头，因此 <code>crypt</code> 会匹配“cryptic”，<code>text adventure</code> 会匹配“text adventures”。如果只想匹配完整的词，请给关键词加上双引号，这样 <code>\"tea\"</code> 就不会匹配“team”，<code>\"text adventure\"</code> 也不会匹配“text adventures”。",
+      "neverMatches": "<code>{{dingword}}</code> 无法匹配任何内容（符号会被忽略）。",
+      "ignoresSymbols": "<code>{{dingword}}</code> 会匹配所有以“{{matchesAs}}”开头的内容（符号会被忽略）。",
+      "ignoresSymbolsExact": "<code>{{dingword}}</code> 只会匹配“{{matchesAs}}”（符号会被忽略）。"
     },
     "discord": {
       "account": "Discord 账号",

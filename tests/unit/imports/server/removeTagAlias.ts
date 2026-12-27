@@ -108,7 +108,7 @@ describe("removeTagAlias", function () {
   it("refuses a call with no user", async function () {
     await assert.isRejected(
       removeTagAlias.callPromise({ tagId, alias: "extract me" }),
-      /Match/,
+      /Not logged in/,
     );
     assert.lengthOf((await Tags.findOneAsync(tagId))?.aliases ?? [], 3);
   });

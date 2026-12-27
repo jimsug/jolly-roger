@@ -1,8 +1,8 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { useCallback, useRef, useState } from "react";
 import PuzzleInterests from "../../lib/models/PuzzleInterests";
 import type { PuzzleUnlockModalHandle } from "../components/PuzzleUnlockModal";
+import { useMeteorUserId } from "./useMeteorUser";
 
 // Interest in a locked puzzle: the votes, the viewer's own, the interest
 // popover's state, and the operators' unlock modal, which is mounted the
@@ -17,12 +17,14 @@ export default function usePuzzleInterest(
       renderAsLocked ? PuzzleInterests.find({ puzzle: puzzleId }).fetch() : [],
     [puzzleId, renderAsLocked],
   );
-  const myInterest = useTracker(() => {
-    const userId = Meteor.userId();
-    return renderAsLocked && userId
-      ? PuzzleInterests.findOne({ puzzle: puzzleId, createdBy: userId })
-      : undefined;
-  }, [puzzleId, renderAsLocked]);
+  const userId = useMeteorUserId();
+  const myInterest = useTracker(
+    () =>
+      renderAsLocked
+        ? PuzzleInterests.findOne({ puzzle: puzzleId, createdBy: userId })
+        : undefined,
+    [puzzleId, renderAsLocked, userId],
+  );
   const interestScore = interests.reduce((acc, f) => acc + f.score, 0);
 
   const [showInterestPopover, setShowInterestPopover] = useState(false);

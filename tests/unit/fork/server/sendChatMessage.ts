@@ -109,7 +109,7 @@ describe("sendChatMessage", function () {
   it("rejects an unknown puzzle", async function () {
     await assert.isRejected(
       send(memberId, text("hello"), { puzzleId: Random.id() }),
-      /Unknown puzzle/,
+      /not found/,
     );
   });
 

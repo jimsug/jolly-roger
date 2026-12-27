@@ -1,10 +1,8 @@
-import type { RefObject } from "react";
 import { createContext, useContext, useSyncExternalStore } from "react";
 import type { PuzzleType } from "../../../../lib/models/Puzzles";
 import type { PuzzleViewers } from "../../../../lib/puzzleViewers";
 import type { TagSynonymRule } from "../../../../lib/tagNames";
 import type { LockedDisplayMode } from "../../../hooks/persisted-state";
-import type { PuzzleModalFormHandle } from "../../PuzzleModalForm";
 
 // A value the list publishes after it renders, for the controls above it to
 // read without the whole list rendering again.
@@ -46,11 +44,6 @@ export interface ForkPuzzleListState {
   setViewersShown: (shown: boolean) => void;
   isOffsite: boolean;
   tagSynonyms: readonly TagSynonymRule[];
-  // The add form, as upstream's PuzzleListControls holds it, so the page can
-  // open it too: from a group's header, or for the bookmarklet
-  addModal: RefObject<RefObject<PuzzleModalFormHandle | null> | null>;
-  // Set while the user can add puzzles from a group's header
-  addPuzzleCallback: ((tagIds: string[]) => void) | undefined;
   // The list's lone live match, for Enter in the filter box
   singleMatch: ResultStore<PuzzleType | undefined>;
 }

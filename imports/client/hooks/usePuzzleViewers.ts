@@ -3,6 +3,9 @@ import { useState } from "react";
 import Flags from "../../Flags";
 import Peers from "../../lib/models/mediasoup/Peers";
 import UserStatuses from "../../lib/models/UserStatuses";
+import avatars from "../../lib/publications/avatars";
+import displayNames from "../../lib/publications/displayNames";
+import mediasoupMetadataAll from "../../lib/publications/mediasoupMetadataAll";
 import userStatusesForHunt from "../../lib/publications/userStatusesForHunt";
 import computePuzzleViewers, {
   type PuzzleViewers,
@@ -27,15 +30,15 @@ export default function usePuzzleViewers(
   const rtcDisabled = useTracker(() => Flags.active("disable.webrtc"), []);
 
   useSubscribe(enabled ? "subscribers.fetchAll" : undefined, huntId);
-  useSubscribe(
-    enabled && !rtcDisabled ? "mediasoup:metadataAll" : undefined,
-    huntId,
+  useTypedSubscribe(
+    enabled && !rtcDisabled ? mediasoupMetadataAll : undefined,
+    { huntId },
   );
   useTypedSubscribe(enabled ? userStatusesForHunt : undefined, { huntId });
   // What useSubscribeDisplayNames and useSubscribeAvatars subscribe, but
   // only while enabled
-  useSubscribe(enabled ? "displayNames" : undefined, huntId);
-  useSubscribe(enabled ? "avatars" : undefined, huntId);
+  useTypedSubscribe(enabled ? displayNames : undefined, { huntId });
+  useTypedSubscribe(enabled ? avatars : undefined, { huntId });
 
   // Presence ages out, so recompute every minute even without new data,
   // while enabled and the tab is visible

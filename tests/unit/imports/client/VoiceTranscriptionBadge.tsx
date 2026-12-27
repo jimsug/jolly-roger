@@ -22,10 +22,16 @@ import useVoiceTranscription, {
 } from "../../../../imports/client/voice/useVoiceTranscription";
 import type { HuntType } from "../../../../imports/lib/models/Hunts";
 import Hunts from "../../../../imports/lib/models/Hunts";
+import { LoggedIn, stubMeteorUser } from "../../fork/client/loggedIn";
 
 describe("SelfTranscribingBadge", function () {
+  beforeEach(function () {
+    stubMeteorUser();
+  });
+
   afterEach(function () {
     cleanup();
+    sinon.restore();
   });
 
   const renderBadge = (status: VoiceTranscriptionStatus) => {
@@ -38,6 +44,7 @@ describe("SelfTranscribingBadge", function () {
           onResume={() => calls.push("resume")}
         />
       </ThemeProvider>,
+      { wrapper: LoggedIn },
     );
     return calls;
   };
@@ -174,14 +181,16 @@ describe("useVoiceTranscription status", function () {
   });
 
   const statusNow = () =>
-    renderHook(() =>
-      useVoiceTranscription({
-        huntId: "hunt",
-        puzzleId: "puzzle",
-        tap: undefined,
-        peerId: undefined,
-        muted: false,
-      }),
+    renderHook(
+      () =>
+        useVoiceTranscription({
+          huntId: "hunt",
+          puzzleId: "puzzle",
+          tap: undefined,
+          peerId: undefined,
+          muted: false,
+        }),
+      { wrapper: LoggedIn },
     ).result.current.status;
 
   it("is not set up, rather than unavailable, on a device that hasn't passed", function () {

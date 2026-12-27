@@ -259,34 +259,35 @@ const ChatImageRenderer = ({
 
   const Elem = selected && focused ? SelectedImageSpan : ImageSpan;
 
-  let content;
   switch (element.status) {
     case "loading":
-      content = <FontAwesomeIcon icon={faSpinner} spin />;
-      break;
-    case "error":
-      content = (
-        <FontAwesomeIcon
-          icon={faFileCircleExclamation}
-          aria-label="Image upload failed"
-          color="red"
-        />
+      return (
+        <Elem {...attributes} contentEditable={false}>
+          {children}
+          <FontAwesomeIcon icon={faSpinner} spin />
+        </Elem>
       );
-      break;
+    case "error":
+      return (
+        <Elem {...attributes} contentEditable={false}>
+          {children}
+          <FontAwesomeIcon
+            icon={faFileCircleExclamation}
+            aria-label="Image upload failed"
+            color="red"
+          />
+        </Elem>
+      );
     case "success":
-      content = <Image src={element.url} />;
-      break;
+      return (
+        <Elem {...attributes} contentEditable={false}>
+          {children}
+          <Image src={element.url} />
+        </Elem>
+      );
     default:
       return null;
   }
-  // A void element still has to render its (empty) children, or newer Slate
-  // throws, as it does as soon as an image goes into a comment
-  return (
-    <Elem {...attributes} contentEditable={false}>
-      {content}
-      {children}
-    </Elem>
-  );
 };
 
 // Composed, layered reassignment is how Slate plugins are designed to work.

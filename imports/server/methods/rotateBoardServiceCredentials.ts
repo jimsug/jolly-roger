@@ -4,6 +4,7 @@ import { userMayConfigureBoard } from "../../lib/fork/permissions";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Settings from "../../lib/models/Settings";
 import rotateBoardServiceCredentials from "../../methods/rotateBoardServiceCredentials";
+import { loggedIn } from "../access";
 import {
   addServiceAccountToAllHunts,
   rotateBoardServiceCredentials as rotate,
@@ -11,6 +12,7 @@ import {
 import defineMethod from "./defineMethod";
 
 defineMethod(rotateBoardServiceCredentials, {
+  access: loggedIn,
   async run() {
     check(this.userId, String);
     if (!userMayConfigureBoard(await MeteorUsers.findOneAsync(this.userId))) {

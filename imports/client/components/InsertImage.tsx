@@ -1,4 +1,4 @@
-import { useSubscribe, useTracker } from "meteor/react-meteor-data";
+import { useTracker } from "meteor/react-meteor-data";
 import { faImage } from "@fortawesome/free-solid-svg-icons/faImage";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons/faSpinner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -26,12 +26,14 @@ import Tabs from "react-bootstrap/Tabs";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { MAX_UPLOAD_BYTES } from "../../lib/imageUploads";
+import googleScriptInfo from "../../lib/publications/googleScriptInfo";
 import createDocumentImageUpload from "../../methods/createDocumentImageUpload";
 import type { ImageSource } from "../../methods/insertDocumentImage";
 import insertDocumentImage from "../../methods/insertDocumentImage";
 import type { Sheet } from "../../methods/listDocumentSheets";
 import listDocumentSheets from "../../methods/listDocumentSheets";
 import GoogleScriptInfo from "../GoogleScriptInfo";
+import useTypedSubscribe from "../hooks/useTypedSubscribe";
 
 type ImageInsertModalHandle = {
   show: () => void;
@@ -399,7 +401,7 @@ const InsertImageModal = ({
 };
 
 const InsertImage = ({ documentId }: { documentId: string }) => {
-  useSubscribe("googleScriptInfo");
+  useTypedSubscribe(googleScriptInfo);
   const insertEnabled = useTracker(
     () => !!GoogleScriptInfo.findOne("googleScriptInfo")?.configured,
     [],

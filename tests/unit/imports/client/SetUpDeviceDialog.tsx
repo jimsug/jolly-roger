@@ -19,6 +19,7 @@ import {
   resetDeviceCheck,
 } from "../../../../imports/client/voice/useDeviceCheck";
 import setVoiceDingwordSettings from "../../../../imports/methods/setVoiceDingwordSettings";
+import { LoggedIn } from "../../fork/client/loggedIn";
 
 const KEY = "voiceDingwords.capability";
 const passed = {
@@ -139,7 +140,7 @@ describe("setting up a device for voice dingwords", function () {
     });
 
     it("is described by its help and the device's status", function () {
-      render(<VoiceTranscriptionSettings />);
+      render(<VoiceTranscriptionSettings />, { wrapper: LoggedIn });
       const description = (
         screen.getByLabelText(SWITCH).getAttribute("aria-describedby") ?? ""
       )
@@ -152,7 +153,7 @@ describe("setting up a device for voice dingwords", function () {
 
     it("turns straight on where the device is set up", function () {
       storeCapability({ benchmark: passed });
-      render(<VoiceTranscriptionSettings />);
+      render(<VoiceTranscriptionSettings />, { wrapper: LoggedIn });
       fireEvent.click(screen.getByLabelText(SWITCH));
       assert.isTrue(save.calledOnce);
       assert.deepEqual(save.firstCall.args[0], { voiceTranscription: true });
@@ -167,7 +168,7 @@ describe("setting up a device for voice dingwords", function () {
           answer = resolve;
         }),
       );
-      render(<VoiceTranscriptionSettings />);
+      render(<VoiceTranscriptionSettings />, { wrapper: LoggedIn });
       fireEvent.click(screen.getByLabelText(SWITCH));
       const dialog = await screen.findByRole("dialog");
       assert.include(
@@ -190,7 +191,7 @@ describe("setting up a device for voice dingwords", function () {
         .stub(deviceChecks, "location")
         .resolves({ baseUrl: "http://model.invalid" });
       sinon.stub(deviceChecks, "benchmark").resolves(passed);
-      render(<VoiceTranscriptionSettings />);
+      render(<VoiceTranscriptionSettings />, { wrapper: LoggedIn });
       fireEvent.click(screen.getByLabelText(SWITCH));
       await waitFor(() => assert.isTrue(save.calledOnce));
       assert.deepEqual(save.firstCall.args[0], { voiceTranscription: true });
@@ -202,7 +203,7 @@ describe("setting up a device for voice dingwords", function () {
 
     it("opens the dialog when arriving from the call badge's link", async function () {
       window.history.replaceState(null, "", "#set-up-device");
-      render(<VoiceTranscriptionSettings />);
+      render(<VoiceTranscriptionSettings />, { wrapper: LoggedIn });
       const dialog = await screen.findByRole("dialog");
       assert.include(dialog.textContent, "Check it's fast enough");
       assert.isFalse(save.called);
@@ -221,11 +222,15 @@ describe("setting up a device for voice dingwords", function () {
         });
       try {
         localStorage.setItem(key, rewrites(1));
-        const one = render(<VoiceTranscriptionSettings />);
+        const one = render(<VoiceTranscriptionSettings />, {
+          wrapper: LoggedIn,
+        });
         assert.include(one.container.textContent, "1 fix kept");
         cleanup();
         localStorage.setItem(key, rewrites(2));
-        const two = render(<VoiceTranscriptionSettings />);
+        const two = render(<VoiceTranscriptionSettings />, {
+          wrapper: LoggedIn,
+        });
         assert.include(two.container.textContent, "2 fixes kept");
       } finally {
         if (before === null) localStorage.removeItem(key);
@@ -234,7 +239,9 @@ describe("setting up a device for voice dingwords", function () {
     });
 
     it("keeps the same shape whatever the check says", function () {
-      const { container } = render(<VoiceTranscriptionSettings />);
+      const { container } = render(<VoiceTranscriptionSettings />, {
+        wrapper: LoggedIn,
+      });
       const shape = () => ({
         buttons: container.querySelectorAll("button").length,
         rows: [...container.querySelectorAll("div")].filter((d) =>
@@ -265,7 +272,7 @@ describe("VoiceDingsReceiveSettings", function () {
       dingwords: ["kakuro"],
       dingwordAliases: [{ dingword: "kakuro", aliases: ["cockroach"] }],
     });
-    render(<VoiceDingsReceiveSettings />);
+    render(<VoiceDingsReceiveSettings />, { wrapper: LoggedIn });
     assert.include(document.body.textContent, "kakuro as “cockroach”");
     const remove = screen.getByRole("button", { name: "Remove “cockroach”" });
     const { width, height } = remove.getBoundingClientRect();

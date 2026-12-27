@@ -21,6 +21,9 @@ updates:
       # Pinned to the version React Flow's download-image example uses, as
       # later releases broke that export. Recheck when the example moves on.
       - dependency-name: "html-to-image"
+      # Bootstrap 5 uses color functions that were removed in Sass 2
+      - dependency-name: "sass"
+        versions: [ ">=2" ]
     groups:
       aws:
         patterns:

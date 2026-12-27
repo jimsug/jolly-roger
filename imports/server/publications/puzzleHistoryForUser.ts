@@ -5,11 +5,13 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import Tags from "../../lib/models/Tags";
 import puzzleHistoryForUser from "../../lib/publications/puzzleHistoryForUser";
+import { loggedIn } from "../access";
 import definePublication from "./definePublication";
 
 // Everything a user did on one puzzle, for the expanded row on the puzzle
 // history page.
 definePublication(puzzleHistoryForUser, {
+  access: loggedIn,
   async run({ puzzleId }) {
     if (!this.userId) {
       return [];

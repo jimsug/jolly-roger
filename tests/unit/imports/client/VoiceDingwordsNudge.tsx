@@ -12,6 +12,7 @@ import type { HuntType } from "../../../../imports/lib/models/Hunts";
 import Hunts from "../../../../imports/lib/models/Hunts";
 import setVoiceDingwordSettings from "../../../../imports/methods/setVoiceDingwordSettings";
 import voiceDingwordReceivers from "../../../../imports/methods/voiceDingwordReceivers";
+import { LoggedIn } from "../../fork/client/loggedIn";
 
 const HUNT_ID = "voiceNudgeHunt";
 const keys = [
@@ -56,7 +57,7 @@ describe("VoiceDingwordsNudge", function () {
 
     it("asks someone who is on for the account, on a device that isn't set up", function () {
       storeCapability({ preScreen: { pass: true, reason: "has 8 cores" } });
-      render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      render(<VoiceDingwordsNudge huntId={HUNT_ID} />, { wrapper: LoggedIn });
       assert.exists(
         screen.getByText(
           "You're set to listen for teammates' dingwords, but this device isn't set up.",
@@ -67,33 +68,41 @@ describe("VoiceDingwordsNudge", function () {
 
     it("asks again to check a device that stopped working in a call", function () {
       storeCapability({ benchmark: passed, failed: true });
-      render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      render(<VoiceDingwordsNudge huntId={HUNT_ID} />, { wrapper: LoggedIn });
       assert.exists(screen.getByText(/it stopped working on this device/));
       assert.exists(screen.getByRole("button", { name: "Check it again" }));
     });
 
     it("leaves a device that's ready, or one the pre-screen ruled out, alone", function () {
       storeCapability({ benchmark: passed });
-      const { container } = render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      const { container } = render(<VoiceDingwordsNudge huntId={HUNT_ID} />, {
+        wrapper: LoggedIn,
+      });
       assert.equal(container.textContent, "");
       cleanup();
       localStorage.removeItem("voiceDingwords.capability");
       storeCapability({
         preScreen: { pass: false, reason: "reports 4 GB", memoryGb: 4 },
       });
-      const again = render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      const again = render(<VoiceDingwordsNudge huntId={HUNT_ID} />, {
+        wrapper: LoggedIn,
+      });
       assert.equal(again.container.textContent, "");
     });
 
     it("stops asking on this device once told", function () {
       storeCapability({ preScreen: { pass: true, reason: "has 8 cores" } });
-      const { container } = render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      const { container } = render(<VoiceDingwordsNudge huntId={HUNT_ID} />, {
+        wrapper: LoggedIn,
+      });
       fireEvent.click(
         screen.getByRole("button", { name: "Not on this device" }),
       );
       assert.equal(container.textContent, "");
       cleanup();
-      const again = render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      const again = render(<VoiceDingwordsNudge huntId={HUNT_ID} />, {
+        wrapper: LoggedIn,
+      });
       assert.equal(again.container.textContent, "");
       assert.equal(localStorage.getItem("voiceDingwords.dismissed.setUp"), "1");
     });
@@ -140,7 +149,7 @@ describe("VoiceDingwordsNudge's offers", function () {
     });
 
     it("says what it downloads before you turn it on", async function () {
-      render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      render(<VoiceDingwordsNudge huntId={HUNT_ID} />, { wrapper: LoggedIn });
       await screen.findByRole("button", { name: "Turn on" });
       assert.match(
         document.body.textContent ?? "",
@@ -150,7 +159,7 @@ describe("VoiceDingwordsNudge's offers", function () {
 
     it("says the check couldn't run, rather than that the device is too slow", async function () {
       sinon.stub(deviceChecks, "location").resolves(null);
-      render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      render(<VoiceDingwordsNudge huntId={HUNT_ID} />, { wrapper: LoggedIn });
       fireEvent.click(await screen.findByRole("button", { name: "Turn on" }));
       await screen.findByText(
         "The speech model isn't installed on this server yet, so it stays off here.",
@@ -166,7 +175,7 @@ describe("VoiceDingwordsNudge's offers", function () {
       sinon
         .stub(deviceChecks, "benchmark")
         .rejects(new Error("Worker failed to load"));
-      render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      render(<VoiceDingwordsNudge huntId={HUNT_ID} />, { wrapper: LoggedIn });
       fireEvent.click(await screen.findByRole("button", { name: "Turn on" }));
       await screen.findByText(
         "The check couldn't run, so it stays off here: Worker failed to load",
@@ -180,7 +189,7 @@ describe("VoiceDingwordsNudge's offers", function () {
       sinon
         .stub(deviceChecks, "benchmark")
         .resolves({ pass: false, ms: 5000, rtf: 0.45, heard: "" });
-      render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      render(<VoiceDingwordsNudge huntId={HUNT_ID} />, { wrapper: LoggedIn });
       fireEvent.click(await screen.findByRole("button", { name: "Turn on" }));
       await screen.findByText(/isn't fast enough for it/);
     });
@@ -196,7 +205,9 @@ describe("VoiceDingwordsNudge's offers", function () {
     });
 
     it("can be told not to ask again, which is a no", function () {
-      const { container } = render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      const { container } = render(<VoiceDingwordsNudge huntId={HUNT_ID} />, {
+        wrapper: LoggedIn,
+      });
       fireEvent.click(screen.getByRole("button", { name: "Don't ask again" }));
       assert.isTrue(save.calledOnce);
       assert.deepEqual(save.firstCall.args[0], { voiceDingwords: false });
@@ -205,7 +216,7 @@ describe("VoiceDingwordsNudge's offers", function () {
 
     it("says when saving an answer failed", async function () {
       save.callsArgWith(1, new Meteor.Error(500, "Server's gone"));
-      render(<VoiceDingwordsNudge huntId={HUNT_ID} />);
+      render(<VoiceDingwordsNudge huntId={HUNT_ID} />, { wrapper: LoggedIn });
       fireEvent.click(screen.getByRole("button", { name: "Turn on" }));
       await screen.findByText("Couldn't save that: Server's gone");
     });

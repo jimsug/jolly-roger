@@ -7,4 +7,7 @@ export {
   useForkGuessToast,
 } from "./guessToast";
 export { CappedAnnouncementToast, CappedToastBody } from "./toastChrome";
-export { default as useForkNotificationCenter } from "./useForkNotificationCenter";
+export {
+  default as useForkNotificationCenter,
+  forkChatToasts,
+} from "./useForkNotificationCenter";

@@ -4,10 +4,12 @@ import { userMayWritePuzzlesForHunt } from "../../lib/fork/permissions";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import deleteBoard from "../../methods/deleteBoard";
+import { loggedIn } from "../access";
 import { removeBoard } from "../board";
 import defineMethod from "./defineMethod";
 
 defineMethod(deleteBoard, {
+  access: loggedIn,
   async run({ huntId, puzzleId }) {
     check(this.userId, String);
 

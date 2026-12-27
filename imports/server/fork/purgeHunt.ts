@@ -38,10 +38,14 @@ export async function runForkPurgeStepsBeforeSweep(
   await purgeBoards(huntId);
   await report(true);
 
-  for (const model of [PuzzleNotifications, PuzzleInterests, UserStatuses]) {
-    signal.throwIfAborted();
-    await model.removeAsync({ hunt: huntId });
-  }
+  // One at a time: upstream's typed selectors don't let a loop over the
+  // models call removeAsync
+  signal.throwIfAborted();
+  await PuzzleNotifications.removeAsync({ hunt: huntId });
+  signal.throwIfAborted();
+  await PuzzleInterests.removeAsync({ hunt: huntId });
+  signal.throwIfAborted();
+  await UserStatuses.removeAsync({ hunt: huntId });
   await report(true);
 }
 

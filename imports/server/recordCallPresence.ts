@@ -1,5 +1,6 @@
 import { ACTIVITY_GRANULARITY } from "../lib/config/activityTracking";
 import roundedTime from "../lib/roundedTime";
+import { recordEngagement } from "./engagementRollup";
 import ignoringDuplicateKeyErrors from "./ignoringDuplicateKeyErrors";
 import CallActivities from "./models/CallActivities";
 import recordPuzzleStatus, { refreshPuzzleStatus } from "./recordPuzzleStatus";
@@ -26,6 +27,15 @@ export default async function recordCallPresence({
       speaking: false,
     }),
   );
+
+  await recordEngagement({
+    user,
+    hunt,
+    puzzle: call,
+    signal: "call",
+    at: new Date(),
+    increment: inserted !== undefined,
+  });
 
   // Being on the call also makes it the puzzle the user is active on. The
   // presence sweep calls this on every server, every few seconds, for every

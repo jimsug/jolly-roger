@@ -37,3 +37,10 @@ export const forkPuzzleFields = {
   // call. Absent means an ordinary puzzle.
   kind: z.enum(["whiteboard"]).optional(),
 };
+
+// What creating a puzzle (the method and the API) takes beyond upstream's
+// arguments. A blank summary is dropped rather than refused (newPuzzleLock).
+export const forkCreatePuzzleArgs = {
+  locked: z.boolean().optional(),
+  lockedSummary: z.string().optional(),
+};

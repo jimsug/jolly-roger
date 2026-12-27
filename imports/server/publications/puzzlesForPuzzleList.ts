@@ -1,22 +1,14 @@
 import isAdmin from "../../lib/isAdmin";
 import Bookmarks from "../../lib/models/Bookmarks";
-import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import Tags from "../../lib/models/Tags";
 import puzzlesForPuzzleList from "../../lib/publications/puzzlesForPuzzleList";
+import { huntMember } from "../access";
 import definePublication from "./definePublication";
 
 definePublication(puzzlesForPuzzleList, {
-  async run({ huntId, includeDeleted = false }) {
-    if (!this.userId) {
-      return [];
-    }
-
-    const user = await MeteorUsers.findOneAsync(this.userId);
-    if (!user?.hunts?.includes(huntId)) {
-      return [];
-    }
-
+  access: huntMember,
+  run({ huntId, includeDeleted = false }, { user }) {
     // Deleted puzzles go to global admins only, whatever the client asks for
     const withDeleted = includeDeleted && isAdmin(user);
     return [
@@ -24,7 +16,7 @@ definePublication(puzzlesForPuzzleList, {
         hunt: huntId,
       }),
       Tags.find({ hunt: huntId }),
-      Bookmarks.find({ hunt: huntId, user: this.userId }),
+      Bookmarks.find({ hunt: huntId, user: user._id }),
     ];
   },
 });

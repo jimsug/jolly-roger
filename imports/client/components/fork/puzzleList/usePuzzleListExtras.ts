@@ -4,11 +4,9 @@ import {
   buildForkPuzzleList,
   type ForkPuzzleListContents,
 } from "../../../../lib/fork/forkPuzzleList";
-import type { PuzzleType } from "../../../../lib/models/Puzzles";
 import type { TagType } from "../../../../lib/models/Tags";
 import { compileForkPuzzleMatcher } from "../../../fork/search";
 import { ForkPuzzleListContext, PuzzleViewersContext } from "./context";
-import useBookmarkletAddPuzzle from "./useBookmarkletAddPuzzle";
 
 function useListState() {
   const state = useContext(ForkPuzzleListContext);
@@ -19,26 +17,17 @@ function useListState() {
 }
 
 // The fork's side of upstream's PuzzleListView: its own search (synonyms and
-// viewer names) and filters around upstream's buildPuzzleList, and the
-// bookmarklet.
+// viewer names) and filters around upstream's buildPuzzleList.
 export function usePuzzleListExtras({
-  allPuzzles,
   allTags,
   searchString,
 }: {
-  allPuzzles: PuzzleType[];
   allTags: TagType[];
   // The deferred one the list is built from
   searchString: string;
 }) {
-  const {
-    huntId,
-    allowUnlockablePuzzles,
-    lockedDisplayMode,
-    isOffsite,
-    tagSynonyms,
-    addModal,
-  } = useListState();
+  const { allowUnlockablePuzzles, lockedDisplayMode, isOffsite, tagSynonyms } =
+    useListState();
   const { names: viewerNames } = useContext(PuzzleViewersContext);
 
   const matchesSearch = useMemo(() => {
@@ -64,8 +53,6 @@ export function usePuzzleListExtras({
       }),
     [matchesSearch, lockedFilter, isOffsite, tagSynonyms],
   );
-
-  useBookmarkletAddPuzzle(huntId, allPuzzles, addModal);
 
   return { buildPuzzleList };
 }

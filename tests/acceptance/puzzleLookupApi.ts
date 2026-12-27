@@ -24,12 +24,15 @@ const leaveHunt = new TypedMethod(
 );
 
 if (Meteor.isServer) {
+  const { anyone }: typeof import("../../imports/server/access") =
+    require("../../imports/server/access");
   const defineMethod: typeof import("../../imports/server/methods/defineMethod").default =
     require("../../imports/server/methods/defineMethod").default;
   const MeteorUsers: typeof import("../../imports/lib/models/MeteorUsers").default =
     require("../../imports/lib/models/MeteorUsers").default;
 
   defineMethod(leaveHunt, {
+    access: anyone,
     async run({ huntId }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");

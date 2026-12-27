@@ -39,7 +39,6 @@ import {
   registerPeriodicCleanupHook,
 } from "./garbage-collection";
 import generateTurnConfig from "./generateTurnConfig";
-import { isDuplicateKeyError } from "./ignoringDuplicateKeyErrors";
 import CallActivities from "./models/CallActivities";
 import onExit from "./onExit";
 import recordCallPresence from "./recordCallPresence";
@@ -687,7 +686,7 @@ class SFU {
 
     const observerAppData = observer.appData as AudioLevelObserverAppData;
 
-    const lastWriteByUser = new Map<string, number>();
+    const lastBucketByUser = new Map<string, number>();
     const updateCallActivity = async (
       volumes: types.AudioLevelObserverVolume[],
     ) => {
@@ -699,27 +698,20 @@ class SFU {
         }),
       );
       for (const user of users) {
-        // Update the database at max once per second per user
-        const lastWrite = lastWriteByUser.get(user) ?? 0;
-        if (lastWrite < Date.now() - 1000) {
-          lastWriteByUser.set(user, Date.now());
-          // Upgrade a presence record to speaking, or insert a fresh speaking
-          // record. If we lose the insert race to a concurrent presence write
-          // (the sweep, or the join in mediasoup-api.ts), the row exists now, so
-          // fall back to a plain update.
-          const ts = roundedTime(ACTIVITY_GRANULARITY);
-          const selector = { call: observerAppData.call, user, ts };
-          try {
-            await CallActivities.upsertAsync(selector, {
-              $set: { speaking: true },
-              $setOnInsert: { hunt: observerAppData.hunt },
-            });
-          } catch (e) {
-            if (!isDuplicateKeyError(e)) throw e;
-            await CallActivities.updateAsync(selector, {
-              $set: { speaking: true },
-            });
-          }
+        // Update the database at max once per activity bucket per user
+        const ts = roundedTime(ACTIVITY_GRANULARITY);
+        if (lastBucketByUser.get(user) !== ts.getTime()) {
+          lastBucketByUser.set(user, ts.getTime());
+          await recordCallPresence({
+            hunt: observerAppData.hunt,
+            call: observerAppData.call,
+            user,
+            ts,
+          });
+          await CallActivities.updateAsync(
+            { call: observerAppData.call, user, ts },
+            { $set: { speaking: true } },
+          );
         }
       }
     };
@@ -1696,6 +1688,14 @@ registerPeriodicCleanupHook(async (deadServer) => {
 // created records when the daemon is eventually initialized. (And if the
 // behavior of Meteor.startup changes in the future, that should be OK too)
 Meteor.startup(async () => {
+  // Without TURN, calls only fail for people on restrictive networks, so make
+  // the misconfiguration easy to spot.
+  if (process.env.TURN_SERVER && !generateTurnConfig()) {
+    Logger.warn(
+      "TURN_SERVER is set without credentials, so calls won't use it. Set TURN_SECRET, or both TURN_USERNAME and TURN_CREDENTIAL.",
+    );
+  }
+
   const ips = Meteor.isDevelopment
     ? getLocalIPAddresses()
     : await getPublicIPAddresses();

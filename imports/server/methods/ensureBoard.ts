@@ -7,6 +7,7 @@ import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import ensureBoardMethod from "../../methods/ensureBoard";
+import { loggedIn } from "../access";
 import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import { boardScope, ensureBoard, findBoard } from "../board";
 import sendChatMessageWithThreads from "../fork/chat/sendChatMessageWithThreads";
@@ -14,6 +15,7 @@ import { serverLanguage } from "../lang";
 import defineMethod from "./defineMethod";
 
 defineMethod(ensureBoardMethod, {
+  access: loggedIn,
   async run({ huntId, puzzleId }) {
     check(this.userId, String);
 

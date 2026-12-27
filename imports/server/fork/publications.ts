@@ -5,6 +5,7 @@ import "../publications/boardForHunt";
 import "../publications/boardPeopleForHunt";
 import "../publications/invitedUsersAll";
 import "../publications/invitedUsersForHunt";
+import "../publications/mediasoupMetadataAll";
 import "../publications/puzzleHistoryForUser";
 import "../publications/puzzleHistorySummaryForUser";
 import "../publications/puzzleInterestsForHunt";

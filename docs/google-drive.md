@@ -32,11 +32,11 @@ files:
   - imports/server/methods/listDocumentSheets.ts
   - imports/server/methods/unlinkUserGoogleAccount.ts
   - imports/server/models/DriveActivityLatests.ts
+  - imports/server/publications/googleScriptInfo.ts
   - imports/server/retrieveOAuthCredential.ts
-  - imports/server/setup.ts
   - private/google-script/cookie-test.html
   - private/google-script/main.js
-updated: 2026-12-21T07:22:00Z
+updated: 2026-12-27T09:38:40-08:00
 ---
 
 # Google Drive Integration
@@ -196,6 +196,15 @@ model, with a separate record per user so that we can deduplicate a single user
 acting across Google Drive, voice calls, and Jolly Roger chat in the same time
 bucket.
 
+In `DocumentActivities`, each edit's time is rounded down to the start of its
+5-minute bucket (`ACTIVITY_GRANULARITY`), the same buckets the activity
+sparklines on the puzzle list use. Additionally, when we can match an edit to a
+Jolly Roger account, we roll that user's edits on that puzzle up into
+`EngagementRollups`. For the rollups, counting individual doc edits is hard, so
+we only count the number of 5-minute buckets that have edits, but we use the
+most accurate latest timestamp that we have available (which, when rebuilding
+the rollup, is only the rounded timestamp).
+
 As a note, we experimented with using Google Drive watches (both
 [drive][changes.watch] and [individual file][files.watch]), but found them to be
 significantly lacking in functionality by comparison. Google Drive only sends
@@ -246,11 +255,11 @@ using `configureGoogleScriptUrl`.
 
 Because client code should only show the image upload flow if all of this
 configuration is in place, the `googleScriptInfo` publication in
-`imports/server/setup.ts` announces whether or not the script is fully
-configured. (For admins, it also includes info about whether or not the script
-is currently up to date, driving a reminder to update). Assuming it is
-configured, the `InsertImage` React component drives inserting images on the
-client side using the `listDocumentSheets` and `insertDocumentImage` Meteor
+`imports/server/publications/googleScriptInfo.ts` announces whether or not the
+script is fully configured. (For admins, it also includes info about whether or
+not the script is currently up to date, driving a reminder to update). Assuming
+it is configured, the `InsertImage` React component drives inserting images on
+the client side using the `listDocumentSheets` and `insertDocumentImage` Meteor
 methods to front the API methods of our Google Apps Script project. Both methods
 are restricted to members of the hunt the document belongs to.
 

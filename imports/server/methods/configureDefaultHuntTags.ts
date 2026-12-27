@@ -5,9 +5,11 @@ import { userMayConfigureDefaultHuntTags } from "../../lib/fork/permissions";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Settings from "../../lib/models/Settings";
 import configureDefaultHuntTags from "../../methods/configureDefaultHuntTags";
+import { loggedIn } from "../access";
 import defineMethod from "./defineMethod";
 
 defineMethod(configureDefaultHuntTags, {
+  access: loggedIn,
   async run({ defaultHuntTags }) {
     check(this.userId, String);
     if (

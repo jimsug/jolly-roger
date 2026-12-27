@@ -1,4 +1,4 @@
-import { Meteor } from "meteor/meteor";
+import type { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
 import { faDiagramProject } from "@fortawesome/free-solid-svg-icons/faDiagramProject";
@@ -17,6 +17,7 @@ import type { PuzzleType } from "../../../../lib/models/Puzzles";
 import Settings from "../../../../lib/models/Settings";
 import shareableUrl from "../../../../lib/shareableUrl";
 import ensureBoard from "../../../../methods/ensureBoard";
+import { useMeteorUser } from "../../../hooks/useMeteorUser";
 import ShowOnBoardLink, {
   useHuntHasWhiteboard,
 } from "../../board/ShowOnBoardLink";
@@ -84,13 +85,14 @@ const DocumentControls = ({
   const fork = useForkPuzzlePageContext();
   const huntId = puzzle.hunt;
   const puzzleId = puzzle._id;
+  const user = useMeteorUser();
   const mayAddBoard = useTracker(
     () =>
       !Flags.active("disable.board") &&
       !!Settings.findOne({ name: "board.service" }) &&
-      userMayWritePuzzlesForHunt(Meteor.user(), Hunts.findOne(huntId)) &&
+      userMayWritePuzzlesForHunt(user, Hunts.findOne(huntId)) &&
       !Hunts.findOne(huntId)?.isArchived,
-    [huntId],
+    [huntId, user],
   );
   const [addingBoard, setAddingBoard] = useState(false);
   const [addBoardError, setAddBoardError] = useState<string>();

@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faBroom } from "@fortawesome/free-solid-svg-icons/faBroom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -11,6 +10,7 @@ import Flags from "../../../../Flags";
 import type { HuntType } from "../../../../lib/models/Hunts";
 import { userHasPermissionForAction } from "../../../../lib/permission_stubs";
 import purgeHuntDocumentCache from "../../../../methods/purgeHuntDocumentCache";
+import { useMeteorUser } from "../../../hooks/useMeteorUser";
 import type { ModalFormHandle } from "../../ModalForm";
 import ModalForm from "../../ModalForm";
 
@@ -88,9 +88,10 @@ const DocumentCachePurgeModal = ({
 // The hunt list's broom: purges a hunt's Drive document cache, for whoever may
 // purge the hunt, while Google is enabled. Sits in the hunt's button group.
 const DocumentCachePurgeButton = ({ hunt }: { hunt: HuntType }) => {
+  const user = useMeteorUser();
   const canPurge = useTracker(
-    () => userHasPermissionForAction(Meteor.user(), hunt, "purgeHunt"),
-    [hunt],
+    () => userHasPermissionForAction(user, hunt, "purgeHunt"),
+    [user, hunt],
   );
   const googleDisabled = useTracker(() => Flags.active("disable.google"), []);
 

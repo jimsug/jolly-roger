@@ -1,4 +1,5 @@
 import { checkChatMessageContent } from "../../../lib/models/ChatMessages";
+import { findRequestUser, ownChatMessage } from "../../access";
 import mutateChatMessageInternal from "../../mutateChatMessageInternal";
 
 // Chat's edit and delete methods, for the board service acting on someone's
@@ -10,16 +11,18 @@ export async function editChatMessageAs(
 ) {
   const contentObj = JSON.parse(content);
   checkChatMessageContent(contentObj);
-  await mutateChatMessageInternal({
+  const { chatMessage } = await ownChatMessage(await findRequestUser(userId), {
     chatMessageId,
-    userId,
-    content: contentObj,
   });
+  await mutateChatMessageInternal({ chatMessage, content: contentObj });
 }
 
 export async function deleteChatMessageAs(
   userId: string,
   chatMessageId: string,
 ) {
-  await mutateChatMessageInternal({ chatMessageId, userId });
+  const { chatMessage } = await ownChatMessage(await findRequestUser(userId), {
+    chatMessageId,
+  });
+  await mutateChatMessageInternal({ chatMessage });
 }

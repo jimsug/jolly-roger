@@ -1,11 +1,10 @@
-import { Meteor } from "meteor/meteor";
-import { useTracker } from "meteor/react-meteor-data";
 import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import isAdmin from "../../../../lib/isAdmin";
 import puzzleInterestsForHunt from "../../../../lib/publications/puzzleInterestsForHunt";
 import puzzlesForPuzzleList from "../../../../lib/publications/puzzlesForPuzzleList";
 import { useBreadcrumb } from "../../../hooks/breadcrumb";
+import { useMeteorUser } from "../../../hooks/useMeteorUser";
 import useTypedSubscribe from "../../../hooks/useTypedSubscribe";
 import HuntPuzzlesLoadingContext from "../../HuntPuzzlesLoadingContext";
 
@@ -20,7 +19,7 @@ export function usePuzzleListPageExtras(huntId: string) {
     path: `/hunts/${huntId}/puzzles`,
   });
 
-  const admin = useTracker(() => isAdmin(Meteor.user()), []);
+  const admin = isAdmin(useMeteorUser());
   const huntPuzzlesLoading = useContext(HuntPuzzlesLoadingContext);
 
   // Don't bother including this in loading - it's ok if they trickle in

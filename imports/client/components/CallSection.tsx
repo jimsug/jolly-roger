@@ -28,6 +28,7 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import type { PeerType } from "../../lib/models/mediasoup/Peers";
 import mediasoupRemoteMutePeer from "../../methods/mediasoupRemoteMutePeer";
 import type { Action, CallState } from "../hooks/useCallState";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import Avatar from "./Avatar";
 import type { VoiceTranscriptionControls } from "./fork/call";
 import {
@@ -126,15 +127,12 @@ const SelfBox = ({
   popperBoundaryRef: React.RefObject<HTMLElement | null>;
 }) => {
   const spectraDisabled = useTracker(() => Flags.active("disable.spectra"));
-  const { userId, name, discordAccount, customAvatar } = useTracker(() => {
-    const user = Meteor.user()!;
-    return {
-      userId: user._id,
-      name: user.displayName,
-      discordAccount: user.discordAccount,
-      customAvatar: user.customAvatar,
-    };
-  });
+  const {
+    _id: userId,
+    displayName: name,
+    discordAccount,
+    customAvatar,
+  } = useMeteorUser();
 
   const tooltipId = useId();
 
@@ -405,12 +403,6 @@ const PeerBox = ({
   const toggleLocalMute = useCallback(() => {
     setIsLocalMuted(!isLocalMuted);
   }, [isLocalMuted]);
-
-  useEffect(() => {
-    if (audioRef.current && stream) {
-      audioRef.current.muted = isLocalMuted;
-    }
-  }, [isLocalMuted, audioRef, stream]);
 
   const { t } = useTranslation();
 

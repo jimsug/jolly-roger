@@ -1,6 +1,4 @@
-import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
-import MeteorUsers from "../../lib/models/MeteorUsers";
 import Tags from "../../lib/models/Tags";
 import {
   canonicalTagName,
@@ -8,29 +6,22 @@ import {
   normalizeTagName,
 } from "../../lib/tagNames";
 import renameTag from "../../methods/renameTag";
+import { huntMember, loggedIn } from "../access";
 import renameOrMergeTag from "../renameOrMergeTag";
 import currentTagSynonyms from "../tagSynonyms";
 import defineMethod from "./defineMethod";
 
 defineMethod(renameTag, {
-  async run({ tagId, name, keepOldNameAsAlias }) {
-    check(this.userId, String);
-
+  async access(maybeUser, { tagId }) {
+    const { user } = loggedIn(maybeUser);
     const tag = await Tags.findOneAsync(tagId);
     if (!tag) {
-      throw new Meteor.Error(404, `No tag known with id ${tagId}`);
+      throw new Meteor.Error(404, `Tag ${tagId} not found`);
     }
-
-    // The tag manager is open to every member of the hunt, so that's the bar
-    // here too (as it is for adding and removing tags).
-    const user = await MeteorUsers.findOneAsync(this.userId);
-    if (!user?.hunts?.includes(tag.hunt)) {
-      throw new Meteor.Error(
-        403,
-        `User ${this.userId} is not a member of hunt ${tag.hunt}`,
-      );
-    }
-
+    huntMember(user, { huntId: tag.hunt });
+    return { tag };
+  },
+  async run({ name, keepOldNameAsAlias }, { tag }) {
     // A synonym is stored under its canonical name, as for a new tag (see
     // getOrCreateTagByName)
     const newName = canonicalTagName(

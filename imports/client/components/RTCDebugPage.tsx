@@ -1,5 +1,4 @@
-import { Meteor } from "meteor/meteor";
-import { useSubscribe, useTracker } from "meteor/react-meteor-data";
+import { useTracker } from "meteor/react-meteor-data";
 import { faArrowCircleLeft } from "@fortawesome/free-solid-svg-icons/faArrowCircleLeft";
 import { faBroadcastTower } from "@fortawesome/free-solid-svg-icons/faBroadcastTower";
 import { faCaretDown } from "@fortawesome/free-solid-svg-icons/faCaretDown";
@@ -61,7 +60,10 @@ import Transports from "../../lib/models/mediasoup/Transports";
 import Puzzles from "../../lib/models/Puzzles";
 import type { ServerType } from "../../lib/models/Servers";
 import Servers from "../../lib/models/Servers";
+import mediasoupDebug from "../../lib/publications/mediasoupDebug";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import useObservedFind from "../hooks/useObservedFind";
+import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import Avatar from "./Avatar";
 import CopyToClipboardButton from "./CopyToClipboardButton";
 import Loading from "./Loading";
@@ -654,7 +656,7 @@ const Peer = ({ peer }: { peer: PeerType }) => {
             <p>
               <FontAwesomeIcon icon={faExclamationTriangle} /> This peer has
               multiple transport requests. It shouldn&apos;t be possible for one
-              peer to subscribe to <code>mediasoup:transports</code> more than
+              peer to subscribe to <code>mediasoupTransports</code> more than
               once, so this is a likely bug or leak. We&apos;re only showing the
               RTP capabilities for the first one.
             </p>
@@ -1092,8 +1094,8 @@ const ServerTable = ({ servers }: { servers: ServerType[] }) => {
 };
 
 const RTCDebugPage = () => {
-  const viewerIsAdmin = useTracker(() => isAdmin(Meteor.user()));
-  const debugInfoLoading = useSubscribe("mediasoup:debug");
+  const viewerIsAdmin = isAdmin(useMeteorUser());
+  const debugInfoLoading = useTypedSubscribe(mediasoupDebug);
   const loading = debugInfoLoading();
 
   const servers = useObservedFind(

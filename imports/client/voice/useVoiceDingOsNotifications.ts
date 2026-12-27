@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -8,6 +7,7 @@ import ChatNotifications from "../../lib/models/ChatNotifications";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import { voiceDingSnippet } from "../components/VoiceDingBody";
+import { useMeteorUserId } from "../hooks/useMeteorUser";
 
 // Raises an OS notification for a new voice ding while the tab is hidden,
 // if the user already allowed notifications (we never ask for this). A
@@ -18,13 +18,14 @@ import { voiceDingSnippet } from "../components/VoiceDingBody";
 export default function useVoiceDingOsNotifications() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const selfUserId = useMeteorUserId();
 
   useEffect(() => {
     const notify = (cn: ChatNotificationType) => {
       if (
         document.visibilityState !== "hidden" ||
         globalThis.Notification?.permission !== "granted" ||
-        !Meteor.user()?.voiceDingwords
+        !MeteorUsers.findOne(selfUserId)?.voiceDingwords
       ) {
         return;
       }
@@ -74,5 +75,5 @@ export default function useVoiceDingOsNotifications() {
     });
     starting = false;
     return () => handle.stop();
-  }, [navigate, t]);
+  }, [navigate, t, selfUserId]);
 }

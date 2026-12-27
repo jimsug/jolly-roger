@@ -14,6 +14,9 @@ import MeteorUsers from "../../imports/lib/models/MeteorUsers";
 import Puzzles from "../../imports/lib/models/Puzzles";
 import nodeIsText from "../../imports/lib/nodeIsText";
 import chatMessagesForPuzzle from "../../imports/lib/publications/chatMessagesForPuzzle";
+import chatNotificationsForSelf from "../../imports/lib/publications/chatNotificationsForSelf";
+import huntProfiles from "../../imports/lib/publications/huntProfiles";
+import profile from "../../imports/lib/publications/profile";
 import puzzleForPuzzlePage from "../../imports/lib/publications/puzzleForPuzzlePage";
 import addHuntUser from "../../imports/methods/addHuntUser";
 import createGuess from "../../imports/methods/createGuess";
@@ -29,7 +32,7 @@ import TypedMethod from "../../imports/methods/TypedMethod";
 import updateProfile from "../../imports/methods/updateProfile";
 import resetDatabase from "../lib/resetDatabase";
 import createUser from "./createTestUser";
-import { subscribeAsync, USER_EMAIL, USER_PASSWORD } from "./lib";
+import { USER_EMAIL, USER_PASSWORD } from "./lib";
 
 // Test-only helpers for states the app's own methods can't reach
 const forgetMentions = new TypedMethod(
@@ -49,12 +52,15 @@ const markVoice = new TypedMethod(
 );
 
 if (Meteor.isServer) {
+  const { anyone }: typeof import("../../imports/server/access") =
+    require("../../imports/server/access");
   const defineMethod: typeof import("../../imports/server/methods/defineMethod").default =
     require("../../imports/server/methods/defineMethod").default;
 
   // Leaves a user's notifications like the rows written before the
   // notification hook recorded whether a mention dinged them
   defineMethod(forgetMentions, {
+    access: anyone,
     async run({ userId }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -71,6 +77,7 @@ if (Meteor.isServer) {
   // Turns a user's dingword notifications into voice dings, which nothing
   // writes yet
   defineMethod(markVoice, {
+    access: anyone,
     async run({ userId }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -86,6 +93,7 @@ if (Meteor.isServer) {
 
   // An invited user part way through enrolment, with a known token
   defineMethod(createEnrollee, {
+    access: anyone,
     async run({ email, token }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -225,7 +233,7 @@ if (Meteor.isClient) {
 
   // The logged-in user's chat notifications, through a fresh subscription
   const myNotifications = async () => {
-    const sub = await subscribeAsync("chatNotifications");
+    const sub = await typedSubscribe.async(chatNotificationsForSelf);
     const notifications = await ChatNotifications.find({}).fetchAsync();
     sub.stop();
     return notifications;
@@ -420,7 +428,7 @@ if (Meteor.isClient) {
           });
 
         await promisify(Meteor.logout)();
-        await assert.isRejected(mute(), /Match failed/);
+        await assert.isRejected(mute(), /Not logged in/);
 
         await loginAs(OUTSIDER_EMAIL);
         await assert.isRejected(mute(), /not a member/);
@@ -503,7 +511,7 @@ if (Meteor.isClient) {
           });
 
         await promisify(Meteor.logout)();
-        await assert.isRejected(dismiss(huntId), /Match failed/);
+        await assert.isRejected(dismiss(huntId), /Not logged in/);
 
         await loginAs(OUTSIDER_EMAIL);
         await assert.isRejected(dismiss(huntId), /not a member/);
@@ -529,7 +537,9 @@ if (Meteor.isClient) {
         });
 
         await loginAs(DINGED_EMAIL);
-        subscriptions.push(await subscribeAsync("chatNotifications"));
+        subscriptions.push(
+          await typedSubscribe.async(chatNotificationsForSelf),
+        );
         const notifications = await ChatNotifications.find({}).fetchAsync();
         assert.lengthOf(notifications, 1);
         assert.deepEqual(notifications[0]?.mentionedPuzzles, [otherPuzzleId]);
@@ -565,11 +575,17 @@ if (Meteor.isClient) {
         assert.deepEqual(await mutedOn(huntId, puzzleId), ["foo"]);
 
         await loginAs(SENDER_EMAIL);
-        for (const [name, arg] of [
-          ["profile", dingedId],
-          ["huntProfiles", huntId],
+        for (const [name, subscribe] of [
+          [
+            "profile",
+            () => typedSubscribe.async(profile, { userId: dingedId }),
+          ],
+          [
+            "huntProfiles",
+            () => typedSubscribe.async(huntProfiles, { huntId }),
+          ],
         ] as const) {
-          const sub = await subscribeAsync(name, arg);
+          const sub = await subscribe();
           const seen = await MeteorUsers.findOneAsync(dingedId);
           sub.stop();
           assert.equal(

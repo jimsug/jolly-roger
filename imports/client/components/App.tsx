@@ -31,6 +31,7 @@ import styled, { css, useTheme } from "styled-components";
 import isAdmin from "../../lib/isAdmin";
 import { useBreadcrumbItems } from "../hooks/breadcrumb";
 import { type AppThemeState, useAppThemeState } from "../hooks/persisted-state";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import lookupUrl from "../lookupUrl";
 import ConnectionStatus from "./ConnectionStatus";
 import * as ForkNavbar from "./fork/navbar/NavbarExtras";
@@ -202,20 +203,18 @@ const AppNavbar = ({
   appTheme: AppThemeState;
   setAppTheme: (appTheme: AppThemeState) => void;
 }) => {
-  const userId = useTracker(() => Meteor.userId()!, []);
+  const user = useMeteorUser();
+  const userId = user._id;
   const huntId = useParams<"huntId">().huntId!;
 
-  const displayName = useTracker(
-    () => Meteor.user()?.displayName ?? "<no name given>",
-    [],
-  );
+  const displayName = user.displayName ?? "<no name given>";
   const { brandSrc, brandSrc2x } = useTracker(() => {
     return {
       brandSrc: lookupUrl("brand.png"),
       brandSrc2x: lookupUrl("brand@2x.png"),
     };
   }, []);
-  const userIsAdmin = useTracker(() => isAdmin(Meteor.user()), []);
+  const userIsAdmin = isAdmin(user);
 
   const navigate = useNavigate();
   const logout = useCallback(() => {

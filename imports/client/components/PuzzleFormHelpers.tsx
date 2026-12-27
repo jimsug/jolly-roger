@@ -15,6 +15,7 @@ import { useTheme } from "styled-components";
 import type { GdriveMimeTypesType } from "../../lib/GdriveMimeTypes";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import type { TagType } from "../../lib/models/Tags";
+import { Url } from "../../lib/typedModel/regexes";
 import { useAddPuzzleHuntRecentTags } from "../hooks/persisted-state";
 import LabelledRadioGroup from "./LabelledRadioGroup";
 
@@ -33,7 +34,7 @@ export interface PuzzleModalFormSubmitPayload {
   docType?: GdriveMimeTypesType;
   expectedAnswerCount: number;
   allowDuplicateUrls?: boolean;
-  completedWithNoAnswer?: boolean;
+  completedWithNoAnswer?: true;
 }
 
 export enum PuzzleModalFormSubmitState {
@@ -45,6 +46,8 @@ export enum PuzzleModalFormSubmitState {
 export interface UsePuzzleFormDefaults {
   title?: string;
   url?: string;
+  // Tag names
+  tags?: string[];
 }
 
 export interface UsePuzzleFormArgs {
@@ -62,7 +65,8 @@ export interface UsePuzzleFormResult {
   title: string;
   fields: React.ReactNode;
   submit: (callback?: () => void) => void;
-  reset: () => void;
+  // Resets to the given defaults rather than the form's own, if provided
+  reset: (defaults?: UsePuzzleFormDefaults) => void;
   disabled: boolean;
 }
 
@@ -86,7 +90,9 @@ export const usePuzzleForm = ({
 
   const [title, setTitle] = useState(puzzle?.title ?? defaults?.title ?? "");
   const [url, setUrl] = useState(puzzle?.url ?? defaults?.url ?? "");
-  const [tags, setTags] = useState(puzzle ? tagNamesForIds(puzzle.tags) : []);
+  const [tags, setTags] = useState(
+    puzzle ? tagNamesForIds(puzzle.tags) : (defaults?.tags ?? []),
+  );
   const [docType, setDocType] = useState<GdriveMimeTypesType | undefined>(
     puzzle ? undefined : "spreadsheet",
   );
@@ -94,7 +100,7 @@ export const usePuzzleForm = ({
     puzzle ? puzzle.expectedAnswerCount : 1,
   );
   const [considerCompletedWithNoAnswer, setConsiderCompletedWithNoAnswer] =
-    useState(puzzle?.completedWithNoAnswer);
+    useState<boolean | undefined>(puzzle?.completedWithNoAnswer);
   const [confirmingDuplicateUrl, setConfirmingDuplicateUrl] = useState(false);
   const [allowDuplicateUrls, setAllowDuplicateUrls] = useState(
     puzzle ? undefined : false,
@@ -211,6 +217,10 @@ export const usePuzzleForm = ({
     }
   }, [urlDirty, puzzle, url]);
 
+  // Mirror the server-side validation so a malformed URL gets a useful error
+  // instead of a generic failure.
+  const urlInvalid = currentUrl !== "" && !Url.test(currentUrl);
+
   const currentTags = useMemo(() => {
     if (!tagsDirty && puzzle) {
       return tagNamesForIds(puzzle.tags);
@@ -250,6 +260,16 @@ export const usePuzzleForm = ({
 
   const submit = useCallback(
     (callback?: () => void) => {
+      if (urlInvalid) {
+        setErrorMessage(
+          t(
+            "puzzle.edit.invalidUrl",
+            "Enter a full URL including the domain, like https://example.com/puzzle.",
+          ),
+        );
+        setSubmitState(PuzzleModalFormSubmitState.FAILED);
+        return;
+      }
       setSubmitState(PuzzleModalFormSubmitState.SUBMITTING);
       const payload: PuzzleModalFormSubmitPayload = {
         huntId,
@@ -257,7 +277,9 @@ export const usePuzzleForm = ({
         url: currentUrl !== "" ? currentUrl : undefined, // Make sure we send undefined if url is falsy
         tags: currentTags,
         expectedAnswerCount: currentExpectedAnswerCount,
-        completedWithNoAnswer: currentConsiderCompletedWithNoAnswer,
+        completedWithNoAnswer: currentConsiderCompletedWithNoAnswer
+          ? true
+          : undefined,
       };
       if (docType) {
         payload.docType = docType;
@@ -309,6 +331,7 @@ export const usePuzzleForm = ({
       huntId,
       currentTitle,
       currentUrl,
+      urlInvalid,
       currentTags,
       currentExpectedAnswerCount,
       currentConsiderCompletedWithNoAnswer,
@@ -319,23 +342,26 @@ export const usePuzzleForm = ({
     ],
   );
 
-  const reset = useCallback(() => {
-    setTitle(puzzle?.title ?? defaults?.title ?? "");
-    setUrl(puzzle?.url ?? defaults?.url ?? "");
-    setTags(puzzle ? tagNamesForIds(puzzle.tags) : []);
-    setExpectedAnswerCount(puzzle ? puzzle.expectedAnswerCount : 1);
-    setDocType(puzzle ? undefined : "spreadsheet");
-    setConsiderCompletedWithNoAnswer(puzzle?.completedWithNoAnswer);
-    setTitleDirty(false);
-    setUrlDirty(false);
-    setTagsDirty(false);
-    setExpectedAnswerCountDirty(false);
-    setConsiderCompletedWithNoAnswerDirty(false);
-    setConfirmingDuplicateUrl(false);
-    setAllowDuplicateUrls(puzzle ? undefined : false);
-    setSubmitState(PuzzleModalFormSubmitState.IDLE);
-    setErrorMessage("");
-  }, [puzzle, defaults?.title, defaults?.url, tagNamesForIds]);
+  const reset = useCallback(
+    (newDefaults = defaults) => {
+      setTitle(puzzle?.title ?? newDefaults?.title ?? "");
+      setUrl(puzzle?.url ?? newDefaults?.url ?? "");
+      setTags(puzzle ? tagNamesForIds(puzzle.tags) : (newDefaults?.tags ?? []));
+      setExpectedAnswerCount(puzzle ? puzzle.expectedAnswerCount : 1);
+      setDocType(puzzle ? undefined : "spreadsheet");
+      setConsiderCompletedWithNoAnswer(puzzle?.completedWithNoAnswer);
+      setTitleDirty(false);
+      setUrlDirty(false);
+      setTagsDirty(false);
+      setExpectedAnswerCountDirty(false);
+      setConsiderCompletedWithNoAnswerDirty(false);
+      setConfirmingDuplicateUrl(false);
+      setAllowDuplicateUrls(puzzle ? undefined : false);
+      setSubmitState(PuzzleModalFormSubmitState.IDLE);
+      setErrorMessage("");
+    },
+    [puzzle, defaults, tagNamesForIds],
+  );
 
   const disableForm = submitState === PuzzleModalFormSubmitState.SUBMITTING;
 
@@ -451,6 +477,9 @@ export const usePuzzleForm = ({
             disabled={disableForm}
             onChange={onUrlChange}
             value={currentUrl}
+            isInvalid={
+              submitState === PuzzleModalFormSubmitState.FAILED && urlInvalid
+            }
           />
           {allowDuplicateUrlsCheckbox}
         </Col>

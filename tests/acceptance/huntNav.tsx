@@ -19,6 +19,9 @@ if (Meteor.isClient) {
   const {
     lightTheme,
   }: typeof import("../../imports/client/theme") = require("../../imports/client/theme");
+  const {
+    MeteorUserProvider,
+  }: typeof import("../../imports/client/hooks/useMeteorUser") = require("../../imports/client/hooks/useMeteorUser");
   const typedSubscribe = require("../../imports/client/typedSubscribe")
     .default as typeof import("../../imports/client/typedSubscribe").default;
 
@@ -41,11 +44,13 @@ if (Meteor.isClient) {
   const renderNav = (huntId: string) =>
     render(
       <ThemeProvider theme={lightTheme}>
-        <MemoryRouter initialEntries={[`/hunts/${huntId}/puzzles`]}>
-          <Routes>
-            <Route path="/hunts/:huntId/*" element={<HuntNav />} />
-          </Routes>
-        </MemoryRouter>
+        <MeteorUserProvider>
+          <MemoryRouter initialEntries={[`/hunts/${huntId}/puzzles`]}>
+            <Routes>
+              <Route path="/hunts/:huntId/*" element={<HuntNav />} />
+            </Routes>
+          </MemoryRouter>
+        </MeteorUserProvider>
       </ThemeProvider>,
     );
 

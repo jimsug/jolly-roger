@@ -17,7 +17,7 @@ files:
   - imports/server/methods/ensureBoard.ts
   - imports/server/methods/undestroyPuzzle.ts
   - imports/server/subscribers.ts
-updated: 2026-12-21T07:36:00Z
+updated: 2026-12-28T00:00:00Z
 ---
 
 # Puzzle boards
@@ -107,8 +107,7 @@ interacted with), and on a puzzle with a board it carries a side:
   sheet opened outside Jolly Roger. The puzzle page doesn't offer a
   standalone board link.
 - Presence reaches other viewers in batches: `subscribers.fetch`,
-  `subscribers.fetchAll`, `subscribers.counts` and
-  `UserStatuses.publications.forHunt` send each subscriber what changed at
+  `subscribers.fetchAll` and `UserStatuses.publications.forHunt` send each subscriber what changed at
   most once a second (`BatchedPublisher`), with each person's changes
   folded together, so an arrival or a switch of side can show up to a
   second late. The first snapshot on subscribing isn't held back.

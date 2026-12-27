@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render as rtlRender, screen } from "@testing-library/react";
 import { assert } from "chai";
 import { MemoryRouter } from "react-router";
+import sinon from "sinon";
 import { ThemeProvider } from "styled-components";
 import { ViewersShownContext } from "../../../../imports/client/components/fork/puzzleList/context";
 import Puzzle from "../../../../imports/client/components/Puzzle";
@@ -8,6 +9,10 @@ import { lightTheme } from "../../../../imports/client/theme";
 import Hunts from "../../../../imports/lib/models/Hunts";
 import type { PuzzleType } from "../../../../imports/lib/models/Puzzles";
 import type { TagType } from "../../../../imports/lib/models/Tags";
+import { LoggedIn, stubMeteorUser } from "./loggedIn";
+
+const render = (ui: Parameters<typeof rtlRender>[0]) =>
+  rtlRender(ui, { wrapper: LoggedIn });
 
 const HUNT_ID = "forkPuzzleRowHunt";
 
@@ -94,6 +99,7 @@ describe("puzzle list row (fork parts)", function () {
 
   // Deputy mode, so the row has its operator buttons
   beforeEach(function () {
+    stubMeteorUser();
     localStorage.setItem(
       "operatorActionsHidden",
       JSON.stringify({ [HUNT_ID]: false }),
@@ -102,6 +108,7 @@ describe("puzzle list row (fork parts)", function () {
 
   afterEach(function () {
     cleanup();
+    sinon.restore();
     localHunts.remove({ _id: HUNT_ID });
     localStorage.removeItem("operatorActionsHidden");
   });

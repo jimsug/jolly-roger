@@ -24,7 +24,11 @@ describe("micTap", function () {
 
     const halfJoined = reducer(INITIAL_STATE, {
       type: "join-call",
-      audioState: { audioContext, mediaSource: undefined },
+      // Upstream types both as always there; micTap still checks
+      audioState: {
+        audioContext,
+        mediaSource: undefined as unknown as MediaStream,
+      },
     });
     assert.isUndefined(micTap(halfJoined));
 

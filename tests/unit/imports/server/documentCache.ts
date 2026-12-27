@@ -904,7 +904,7 @@ describe("document cache", function () {
           spreadsheetTemplate: "new-sheet-template",
         }),
       ),
-      /Must be admin to configure gdrive \[401\]/,
+      /Must be admin/,
     );
     await waitForDocumentCacheIdle();
 

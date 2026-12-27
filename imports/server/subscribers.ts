@@ -1,4 +1,4 @@
-// Used to track subscribers to the subscribers.counts record set
+// Used to track which users are viewing each puzzle
 //
 // So long as the server continues running, it can clean up after
 // itself (and does so). But if the server process is killed (or dies
@@ -11,7 +11,9 @@ import type { Subscription } from "meteor/meteor";
 import { Meteor } from "meteor/meteor";
 import type { Mongo } from "meteor/mongo";
 import MeteorUsers from "../lib/models/MeteorUsers";
+import type { PuzzleType } from "../lib/models/Puzzles";
 import { Id } from "../lib/typedModel/regexes";
+import { findRequestUser, puzzleMemberAllowingDeleted } from "./access";
 import BatchedPublisher from "./BatchedPublisher";
 import { registerPeriodicCleanupHook } from "./garbage-collection";
 import type { SubscriberType } from "./models/Subscribers";
@@ -29,6 +31,29 @@ registerPeriodicCleanupHook(cleanupHook);
 // ids back out of them, so a puzzle topic has to name one.
 const PUZZLE_TOPIC = new RegExp(`^puzzle:${Id.source.slice(1)}`);
 
+// The puzzle a topic names, if the user may see it: only members of its hunt
+// get to join or see its viewers.
+async function puzzleForTopic(
+  userId: string | null,
+  name: string,
+): Promise<PuzzleType | undefined> {
+  if (!PUZZLE_TOPIC.test(name)) {
+    return undefined;
+  }
+  try {
+    const { puzzle } = await puzzleMemberAllowingDeleted(
+      await findRequestUser(userId),
+      { puzzleId: name.slice("puzzle:".length) },
+    );
+    return puzzle;
+  } catch (error) {
+    if (error instanceof Meteor.Error) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 const contextMatcher = Match.Where(
   (val: unknown): val is Record<string, string | boolean> => {
     if (!Match.test(val, Object)) {
@@ -45,101 +70,23 @@ Meteor.publish("subscribers.inc", async function (name, context) {
   check(name, String);
   check(context, contextMatcher);
 
-  if (!this.userId) {
-    return [];
-  }
-  if (name.startsWith("puzzle:") && !PUZZLE_TOPIC.test(name)) {
+  const puzzle = await puzzleForTopic(this.userId, name);
+  if (!puzzle) {
     return [];
   }
 
+  // fetchAll finds rows by context.hunt, so that comes from the puzzle, not
+  // the client
   const doc = await Subscribers.insertAsync({
     server: serverId,
     connection: this.connection.id,
-    user: this.userId,
+    user: this.userId!,
     name,
-    context,
+    context: { ...context, puzzle: puzzle._id, hunt: puzzle.hunt },
   });
   this.onStop(() => Subscribers.removeAsync(doc));
 
   return [];
-});
-
-// Ugh I tried to build something generic and it means our
-// permissioning totally breaks down. For now, we'll let anyone
-// (logged in) subscribe to any counter because Hunt is tomorrow and I
-// don't think counts are thaaat sensitive, especially if you can't
-// even look up the puzzle ids
-Meteor.publish("subscribers.counts", async function (q: Record<string, any>) {
-  check(q, Object);
-
-  if (!this.userId) {
-    return [];
-  }
-
-  const query: Record<string, any> = {};
-  Object.entries(q).forEach(([k, v]) => {
-    if (k.startsWith("$")) {
-      throw new Meteor.Error(400, "Special query terms are not allowed");
-    }
-
-    query[`context.${k}`] = v;
-  });
-
-  let initialized = false;
-  // Connections per user per name. Maps, since a name can be any string
-  // ("__proto__" included).
-  const counters = new Map<string, Map<string, number>>();
-  // Every arrival and departure in the hunt changes a count, and every
-  // puzzle page in the hunt subscribes to them all, so changes go out batched
-  const out = new BatchedPublisher(this);
-
-  const cursor = Subscribers.find(query);
-  const handle = await cursor.observeAsync({
-    added: (doc) => {
-      const { name, user } = doc;
-      let users = counters.get(name);
-      if (!users) {
-        users = new Map();
-        counters.set(name, users);
-
-        if (initialized) {
-          out.added("subscribers.counts", name, { value: 0 });
-        }
-      }
-
-      users.set(user, (users.get(user) ?? 0) + 1);
-      if (initialized) {
-        out.changed("subscribers.counts", name, { value: users.size });
-      }
-    },
-
-    removed: (doc) => {
-      const { name, user } = doc;
-      const users = counters.get(name);
-      if (!users) {
-        return;
-      }
-
-      const remaining = (users.get(user) ?? 0) - 1;
-      if (remaining > 0) {
-        users.set(user, remaining);
-      } else {
-        users.delete(user);
-      }
-
-      if (initialized) {
-        out.changed("subscribers.counts", name, { value: users.size });
-      }
-    },
-  });
-  this.onStop(() => handle.stop());
-
-  counters.forEach((users, name) => {
-    out.added("subscribers.counts", name, { value: users.size });
-  });
-  initialized = true;
-  out.ready();
-  return undefined;
 });
 
 type ConnectionPresence = {
@@ -279,13 +226,11 @@ async function publishAggregatedSubscribers(
   out.ready();
 }
 
-// Unlike subscribers.counts, which takes a query string against the
-// context, we require you to specify the name of a subscription here
-// to avoid fanout.
+// One puzzle's viewers, by topic
 Meteor.publish("subscribers.fetch", async function (name) {
   check(name, String);
 
-  if (!this.userId) {
+  if (!(await puzzleForTopic(this.userId, name))) {
     return [];
   }
 

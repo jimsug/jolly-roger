@@ -1,9 +1,11 @@
 import { check } from "meteor/check";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import setProfilePreferences from "../../methods/setProfilePreferences";
+import { loggedIn } from "../access";
 import defineMethod from "./defineMethod";
 
 defineMethod(setProfilePreferences, {
+  access: loggedIn,
   async run(preferences) {
     check(this.userId, String);
 

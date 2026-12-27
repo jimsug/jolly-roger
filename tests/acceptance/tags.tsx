@@ -44,6 +44,8 @@ const runPendingApplyJobs = new TypedMethod(
 );
 
 if (Meteor.isServer) {
+  const { anyone }: typeof import("../../imports/server/access") =
+    require("../../imports/server/access");
   const defineMethod: typeof import("../../imports/server/methods/defineMethod").default =
     require("../../imports/server/methods/defineMethod").default;
   const Jobs: typeof import("../../imports/lib/models/Jobs").default =
@@ -52,6 +54,7 @@ if (Meteor.isServer) {
     require("../lib/runJob").default;
 
   defineMethod(runPendingApplyJobs, {
+    access: anyone,
     async run() {
       check(this.userId, String);
       if (!Meteor.isAppTest) {
@@ -279,7 +282,7 @@ if (Meteor.isClient) {
             name: "x",
             keepOldNameAsAlias: false,
           }),
-          /No tag known/,
+          /not found/,
         );
         await assert.isRejected(
           renameTag.callPromise({

@@ -14,6 +14,7 @@ import OwnProfilePage from "../../../../imports/client/components/OwnProfilePage
 import { lightTheme } from "../../../../imports/client/theme";
 import setProfilePreferences from "../../../../imports/methods/setProfilePreferences";
 import updateProfile from "../../../../imports/methods/updateProfile";
+import { LoggedIn } from "../../fork/client/loggedIn";
 
 const user = {
   _id: "profileUser",
@@ -43,6 +44,7 @@ describe("OwnProfilePage", function () {
           <OwnProfilePage initialUser={user} />
         </MemoryRouter>
       </ThemeProvider>,
+      { wrapper: LoggedIn },
     );
 
   it("has no Save button", function () {

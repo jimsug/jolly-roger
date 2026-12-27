@@ -1,5 +1,3 @@
-import { Meteor } from "meteor/meteor";
-import { useTracker } from "meteor/react-meteor-data";
 import { faPuzzlePiece } from "@fortawesome/free-solid-svg-icons/faPuzzlePiece";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useState } from "react";
@@ -13,6 +11,7 @@ import type { PuzzleNotificationType } from "../../../../lib/models/PuzzleNotifi
 import type { PuzzleType } from "../../../../lib/models/Puzzles";
 import dismissPuzzleNotification from "../../../../methods/dismissPuzzleNotification";
 import suppressDingwordsForPuzzle from "../../../../methods/suppressDingwordsForPuzzle";
+import { useMeteorUser } from "../../../hooks/useMeteorUser";
 import CalendarTime from "../../CalendarTime";
 import SpinnerTimer from "../../SpinnerTimer";
 import {
@@ -49,10 +48,8 @@ const PuzzleNotificationToast = ({
   const [shownAt] = useState(() => Date.now());
 
   // A tag that matched dingwords can mute them here, as a chat ding can
-  const suppressed = useTracker(
-    () => Meteor.user()?.suppressedDingwords?.[pn.hunt]?.[pn.puzzle] ?? [],
-    [pn.hunt, pn.puzzle],
-  );
+  const user = useMeteorUser();
+  const suppressed = user.suppressedDingwords?.[pn.hunt]?.[pn.puzzle] ?? [];
   const muteableWords = suppressed.includes(SUPPRESS_ALL_DINGWORDS)
     ? []
     : (pn.dingwords ?? [])

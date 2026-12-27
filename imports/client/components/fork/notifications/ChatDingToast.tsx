@@ -1,4 +1,4 @@
-import { Meteor } from "meteor/meteor";
+import type { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faComment } from "@fortawesome/free-solid-svg-icons/faComment";
 import { faMicrophone } from "@fortawesome/free-solid-svg-icons/faMicrophone";
@@ -21,9 +21,10 @@ import ChatNotifications from "../../../../lib/models/ChatNotifications";
 import type { HuntType } from "../../../../lib/models/Hunts";
 import type { PuzzleType } from "../../../../lib/models/Puzzles";
 import Puzzles from "../../../../lib/models/Puzzles";
-import dismissChatNotification from "../../../../methods/dismissChatNotification";
+import dismissChatNotifications from "../../../../methods/dismissChatNotifications";
 import dismissChatNotificationsForPuzzle from "../../../../methods/dismissChatNotificationsForPuzzle";
 import suppressDingwordsForPuzzle from "../../../../methods/suppressDingwordsForPuzzle";
+import { useMeteorUser } from "../../../hooks/useMeteorUser";
 import CalendarTime from "../../CalendarTime";
 import ChatMessage from "../../ChatMessage";
 import VoiceDingBody from "../../VoiceDingBody";
@@ -41,7 +42,7 @@ import {
 const useChatNotificationActions = (cn: ChatNotificationType) => {
   const id = cn._id;
   const dismiss = useCallback(
-    () => dismissChatNotification.call({ chatNotificationId: id }),
+    () => dismissChatNotifications.call({ chatNotificationIds: [id] }),
     [id],
   );
 
@@ -227,10 +228,8 @@ export const ChatDingToast = ({
     actionError,
   } = useChatNotificationActions(cn);
 
-  const suppressed = useTracker(
-    () => Meteor.user()?.suppressedDingwords?.[cn.hunt]?.[cn.puzzle] ?? [],
-    [cn.hunt, cn.puzzle],
-  );
+  const user = useMeteorUser();
+  const suppressed = user.suppressedDingwords?.[cn.hunt]?.[cn.puzzle] ?? [];
   const allMuted = suppressed.includes(SUPPRESS_ALL_DINGWORDS);
   const muteableWords = (cn.dingwords ?? [])
     .filter((word) => !suppressed.includes(word))

@@ -94,7 +94,7 @@ describe("answersUpdatedAt", function () {
           title: "Answered",
           tags: [],
           expectedAnswerCount,
-          completedWithNoAnswer,
+          completedWithNoAnswer: completedWithNoAnswer ? true : undefined,
         }),
       );
 

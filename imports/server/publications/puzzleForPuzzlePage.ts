@@ -1,8 +1,8 @@
 import Documents from "../../lib/models/Documents";
 import Guesses from "../../lib/models/Guesses";
-import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import puzzleForPuzzlePage from "../../lib/publications/puzzleForPuzzlePage";
+import { huntMember } from "../access";
 import PublicationMerger from "../PublicationMerger";
 import publishJoinedQuery from "../publishJoinedQuery";
 import definePublication from "./definePublication";
@@ -13,16 +13,8 @@ import publishCursor from "./publishCursor";
 // hunt-level subscription to Puzzles.publications.forPuzzleList (see HuntApp),
 // so moving between puzzles doesn't publish the whole hunt again each time.
 definePublication(puzzleForPuzzlePage, {
+  access: huntMember,
   async run({ puzzleId, huntId }) {
-    if (!this.userId) {
-      return [];
-    }
-
-    const user = await MeteorUsers.findOneAsync(this.userId);
-    if (!user?.hunts?.includes(huntId)) {
-      return [];
-    }
-
     const merger = new PublicationMerger(this);
 
     await publishCursor(

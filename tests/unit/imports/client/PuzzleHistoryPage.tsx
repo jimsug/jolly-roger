@@ -9,6 +9,7 @@ import ContributionGraph from "../../../../imports/client/components/Contributio
 import PuzzleHistoryPage from "../../../../imports/client/components/PuzzleHistoryPage";
 import { lightTheme } from "../../../../imports/client/theme";
 import puzzleHistorySummaryForUser from "../../../../imports/lib/publications/puzzleHistorySummaryForUser";
+import { LoggedIn, stubMeteorUser } from "../../fork/client/loggedIn";
 
 const wait = (ms: number) =>
   new Promise<void>((resolve) => {
@@ -22,7 +23,7 @@ describe("PuzzleHistoryPage", function () {
   });
 
   it("stops rendering once its subscriptions are ready", async function () {
-    sinon.stub(Meteor, "userId").returns("historyUser");
+    stubMeteorUser("historyUser");
     // Subscriptions that come ready after the first render, as real ones do
     let ready = false;
     const readyDep = new Tracker.Dependency();
@@ -47,6 +48,7 @@ describe("PuzzleHistoryPage", function () {
           <PuzzleHistoryPage />
         </MemoryRouter>
       </ThemeProvider>,
+      { wrapper: LoggedIn },
     );
     ready = true;
     readyDep.changed();

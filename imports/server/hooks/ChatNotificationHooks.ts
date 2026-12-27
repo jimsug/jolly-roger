@@ -1,7 +1,8 @@
 import Flags from "../../Flags";
+import Logger from "../../Logger";
 import {
+  matchingDingwords,
   normalizedForDingwordSearch,
-  normalizedMessageDingsUserByDingword,
 } from "../../lib/dingwordLogic";
 import ChatMessages from "../../lib/models/ChatMessages";
 import ChatNotifications from "../../lib/models/ChatNotifications";
@@ -27,7 +28,14 @@ const ChatNotificationHooks: Hookset = {
     // but @-mentions cannot (they're cheap, doing big-O(message components) work).
 
     const chatMessage = await ChatMessages.findOneAsync(chatMessageId);
-    if (!chatMessage?.content) {
+    if (!chatMessage) {
+      Logger.warn("Chat message not found, skipping chat notifications", {
+        hook: "onChatMessageCreated",
+        chatMessage: chatMessageId,
+      });
+      return;
+    }
+    if (!chatMessage.content) {
       return;
     }
     if (skipsChatNotifications(chatMessage)) {
@@ -82,7 +90,7 @@ const ChatNotificationHooks: Hookset = {
 
     // Respect feature flag.
     if (!(await Flags.activeAsync("disable.dingwords"))) {
-      const normalizedText = normalizedForDingwordSearch(chatMessage);
+      const messageWords = normalizedForDingwordSearch(chatMessage);
 
       // Find all users who are in this hunt with dingwords set.
       for await (const u of MeteorUsers.find(
@@ -99,7 +107,7 @@ const ChatNotificationHooks: Hookset = {
           continue;
         }
 
-        if (normalizedMessageDingsUserByDingword(normalizedText, u)) {
+        if (matchingDingwords(messageWords, u.dingwords ?? []).length > 0) {
           usersToNotify.add(u._id);
         }
       }

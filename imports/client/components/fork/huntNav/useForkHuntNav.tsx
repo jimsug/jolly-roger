@@ -16,7 +16,9 @@ import Flags from "../../../../Flags";
 import Documents from "../../../../lib/models/Documents";
 import type { HuntType } from "../../../../lib/models/Hunts";
 import Settings from "../../../../lib/models/Settings";
+import { userHasPermissionForAction } from "../../../../lib/permission_stubs";
 import boardForHunt from "../../../../lib/publications/boardForHunt";
+import { useMeteorUser } from "../../../hooks/useMeteorUser";
 import useTypedSubscribe from "../../../hooks/useTypedSubscribe";
 
 // HuntNav's own pieces, handed over by HuntNav (import/no-cycle)
@@ -35,7 +37,6 @@ export type HuntNavUi = {
 const useForkHuntNav = (
   huntId: string,
   hunt: HuntType | undefined,
-  canUpdate: boolean,
   ui: HuntNavUi,
 ): ReactNode => {
   const {
@@ -46,6 +47,11 @@ const useForkHuntNav = (
     MenuIcon,
   } = ui;
   const { t } = useTranslation();
+  const canUpdate = userHasPermissionForAction(
+    useMeteorUser(),
+    hunt,
+    "editPuzzles",
+  );
   useTypedSubscribe(boardForHunt, { huntId });
   // Members see the link once the hunt has a board; operators also see it
   // before then, so they can create one.

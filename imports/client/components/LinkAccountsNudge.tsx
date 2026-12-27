@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { ServiceConfiguration } from "meteor/service-configuration";
 import Badge from "react-bootstrap/Badge";
@@ -7,15 +6,17 @@ import styled, { keyframes } from "styled-components";
 import Flags from "../../Flags";
 import type { LinkableService } from "../../lib/unlinkedServices";
 import unlinkedServices from "../../lib/unlinkedServices";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 
 // Prompts a hunter to link Google and Discord. Drive activity feeds presence
 // and the document cache, so an unlinked Google account leaves both quietly
 // incomplete.
 
 export function useUnlinkedServices(): LinkableService[] {
+  const user = useMeteorUser();
   return useTracker(
     () =>
-      unlinkedServices(Meteor.user(), {
+      unlinkedServices(user, {
         google:
           !Flags.active("disable.google") &&
           !!ServiceConfiguration.configurations.findOne({ service: "google" }),
@@ -25,7 +26,7 @@ export function useUnlinkedServices(): LinkableService[] {
             service: "discord",
           }),
       }),
-    [],
+    [user],
   );
 }
 

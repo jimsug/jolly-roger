@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { useId } from "react";
 import Alert from "react-bootstrap/Alert";
@@ -18,6 +17,7 @@ import {
   useGuessQueueNotificationsForHunt,
   useOperatorActionsHidden,
 } from "../../../hooks/persisted-state";
+import { useMeteorUser } from "../../../hooks/useMeteorUser";
 import {
   GUESS_CONFIDENCE_LEVELS,
   GUESS_DIRECTION_LEVELS,
@@ -132,14 +132,14 @@ export const ForkGuessLevelInputs = ({
 export const ForkGuessOperatorHint = ({ huntId }: { huntId: string }) => {
   const { t } = useTranslation();
   const [followsGuessQueue] = useGuessQueueNotificationsForHunt(huntId);
+  const user = useMeteorUser();
   const getsGuessToasts = useTracker(() => {
-    const user = Meteor.user();
     const hunt = Hunts.findOne(huntId);
     return (
       userHasPermissionForAction(user, hunt, "operateGuessQueue") &&
       (followsGuessQueue ?? notifiesOfGuessesByDefault(user, hunt))
     );
-  }, [huntId, followsGuessQueue]);
+  }, [huntId, followsGuessQueue, user]);
   const [operatorActionsHiddenByHunt] = useOperatorActionsHidden();
   if (!getsGuessToasts) {
     return null;

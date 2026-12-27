@@ -18,14 +18,17 @@ import CallHistories from "../../lib/models/mediasoup/CallHistories";
 import Peers from "../../lib/models/mediasoup/Peers";
 import type { ViewerStatus } from "../../lib/presenceStatus";
 import { viewerStatus } from "../../lib/presenceStatus";
+import mediasoupMetadata from "../../lib/publications/mediasoupMetadata";
 import relativeTimeFormat from "../../lib/relativeTimeFormat";
 import micTap from "../audio/micTap";
 import type { Action, CallState, JoinCallOptions } from "../hooks/useCallState";
 import { CallJoinState } from "../hooks/useCallState";
 import useDocumentVisible from "../hooks/useDocumentVisible";
+import { useMeteorUserId } from "../hooks/useMeteorUser";
 import useNow from "../hooks/useNow";
 import usePushToTalk from "../hooks/usePushToTalk";
 import useSubscribeAvatars from "../hooks/useSubscribeAvatars";
+import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import { Subscribers } from "../subscribers";
 import { trace } from "../tracing";
 import useVoiceTranscription from "../voice/useVoiceTranscription";
@@ -101,7 +104,8 @@ const ViewerPersonBox = ({
   const { t } = useTranslation();
   const side = usePersonSide(user);
   const sideWords = useSideWords();
-  const isSelf = user === Meteor.userId();
+  const selfUserId = useMeteorUserId();
+  const isSelf = user === selfUserId;
 
   let statusSuffix = "";
   if (status === "idle") {
@@ -197,12 +201,11 @@ const ChatPeople = ({
   const [viewersExpanded, setViewersExpanded] = useState(true);
 
   const subscriberTopic = `puzzle:${puzzleId}`;
+  // fork: its own subscribers.fetch, which adds who is looking and where
   const subscribersLoading = useSubscribe("subscribers.fetch", subscriberTopic);
-  const callMembersLoading = useSubscribe(
-    "mediasoup:metadata",
-    huntId,
-    puzzleId,
-  );
+  const callMembersLoading = useTypedSubscribe(mediasoupMetadata, {
+    callId: puzzleId,
+  });
   const avatarsLoading = useSubscribeAvatars(huntId);
 
   const loading =
@@ -210,7 +213,7 @@ const ChatPeople = ({
 
   // A note on this feature flag: we still do the subs for call *metadata* for
   // simplicity even when webrtc is flagged off; we simply avoid rendering
-  // anything in the UI (which prevents clients from subbing to 'mediasoup:join'
+  // anything in the UI (which prevents clients from subbing to mediasoupJoin
   // or doing signalling).
   const rtcDisabled = useTracker(() => Flags.active("disable.webrtc"), []);
 

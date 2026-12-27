@@ -3,10 +3,12 @@ import UserStatuses, {
   USER_STATUS_RETENTION_MS,
 } from "../../lib/models/UserStatuses";
 import userStatusesForHunt from "../../lib/publications/userStatusesForHunt";
+import { loggedIn } from "../access";
 import BatchedPublisher from "../BatchedPublisher";
 import definePublication from "./definePublication";
 
 definePublication(userStatusesForHunt, {
+  access: loggedIn,
   async run({ huntId }) {
     if (!this.userId) {
       return [];
