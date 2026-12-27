@@ -10,6 +10,7 @@ import {
   tagSynonymRuleProblems,
 } from "../../lib/tagNames";
 import configureTagSynonyms from "../../methods/configureTagSynonyms";
+import { loggedIn } from "../access";
 import defineMethod from "./defineMethod";
 
 const PROBLEM_MESSAGES: Record<TagSynonymProblem, string> = {
@@ -22,6 +23,7 @@ const PROBLEM_MESSAGES: Record<TagSynonymProblem, string> = {
 };
 
 defineMethod(configureTagSynonyms, {
+  access: loggedIn,
   async run({ rules, reset }) {
     check(this.userId, String);
     if (

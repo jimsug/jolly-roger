@@ -3,9 +3,11 @@ import { Meteor } from "meteor/meteor";
 import { normalizeDingwordText } from "../../lib/fork/dingwordMatch";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import setDingwordAliases from "../../methods/setDingwordAliases";
+import { loggedIn } from "../access";
 import defineMethod from "./defineMethod";
 
 defineMethod(setDingwordAliases, {
+  access: loggedIn,
   async run({ dingword, aliases }) {
     check(this.userId, String);
     const user = await MeteorUsers.findOneAsync(this.userId, {

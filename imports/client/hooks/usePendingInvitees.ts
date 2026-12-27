@@ -1,9 +1,9 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import isAdmin from "../../lib/isAdmin";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import invitedUsersAll from "../../lib/publications/invitedUsersAll";
 import invitedUsersForHunt from "../../lib/publications/invitedUsersForHunt";
+import { useMeteorUser } from "./useMeteorUser";
 import useTypedSubscribe from "./useTypedSubscribe";
 
 // Users who have been sent an enrolment email but haven't finished signing
@@ -15,7 +15,7 @@ export default function usePendingInvitees({
 }: {
   huntId?: string;
 } = {}) {
-  const canView = useTracker(() => isAdmin(Meteor.user()), []);
+  const canView = isAdmin(useMeteorUser());
   const allLoading = useTypedSubscribe(
     canView && huntId === undefined ? invitedUsersAll : undefined,
   );

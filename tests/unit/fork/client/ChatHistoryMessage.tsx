@@ -29,7 +29,7 @@ const message = (
   {
     deleted = false,
     ...extra
-  }: { edited?: boolean; editedAt?: Date; deleted?: boolean } = {},
+  }: { edited?: true; editedAt?: Date; deleted?: boolean } = {},
 ): ForkChatMessage => ({
   _id: `${sender}Message`,
   hunt: "hunt",
@@ -99,9 +99,8 @@ const renderMessage = (
               ])
             }
             isSystemMessage={false}
-            isHighlighted={false}
             suppressSender={false}
-            selfUserId={SELF}
+            selfUser={{ _id: SELF }}
             roles={[]}
             users={[]}
             onEdit={sinon.fake()}

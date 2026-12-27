@@ -5,20 +5,25 @@ import type z from "zod";
 import { ZodError } from "zod";
 import type TypedMethod from "../../methods/TypedMethod";
 import { severityFor } from "../../methods/TypedMethod";
+import type { Access } from "../access";
+import { findRequestUser } from "../access";
 import assertStrictSchema from "../assertStrictSchema";
 import { runMethodAfterSteps, runMethodGuards } from "../fork/methodGuards";
 
 export default function defineMethod<
   Args extends z.ZodTuple,
   Return extends z.ZodType,
+  Context,
 >(
   method: TypedMethod<Args, Return>,
   {
+    access,
     run,
   }: {
+    access: Access<z.output<Args>, Context>;
     run: (
       this: Meteor.MethodThisType,
-      ...args: z.output<Args>
+      ...args: [...z.output<Args>, Context]
     ) => z.input<Return> | Promise<z.input<Return>>;
   },
 ) {
@@ -45,8 +50,12 @@ export default function defineMethod<
             }
             throw error;
           });
+        const context = await access(
+          await findRequestUser(this.userId),
+          ...validatedArgs,
+        );
         await runMethodGuards(method.name, this, validatedArgs);
-        const result = await run.apply(this, validatedArgs);
+        const result = await run.call(this, ...validatedArgs, context);
         await runMethodAfterSteps(method.name, this, validatedArgs, result);
         // (Don't sanitize - a badly formatted return value is a server bug)
         return await method.return.parseAsync(result);

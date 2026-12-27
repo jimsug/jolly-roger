@@ -1,9 +1,11 @@
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import puzzlesForHuntProfileList from "../../lib/publications/puzzlesForHuntProfileList";
+import { loggedIn } from "../access";
 import definePublication from "./definePublication";
 
 definePublication(puzzlesForHuntProfileList, {
+  access: loggedIn,
   async run({ huntId }) {
     if (!this.userId) {
       return [];

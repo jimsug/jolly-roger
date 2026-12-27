@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faCircleQuestion as faCircleQuestionRegular } from "@fortawesome/free-regular-svg-icons/faCircleQuestion";
 import { faBan } from "@fortawesome/free-solid-svg-icons/faBan";
@@ -44,6 +43,7 @@ import type { Solvedness } from "../../lib/solvedness";
 import ActivityHistorySummaries from "../ActivityHistorySummaries";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import useDocumentTitle from "../hooks/useDocumentTitle";
+import { useMeteorUserId } from "../hooks/useMeteorUser";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import PuzzleHistorySummaries from "../PuzzleHistorySummaries";
 import whiteboardPath from "../whiteboardPath";
@@ -875,12 +875,12 @@ const PuzzleHistoryPage = () => {
   const title = t("history.title", "My puzzle history");
   useDocumentTitle(`${title} :: Jolly Roger`);
   useBreadcrumb({ title, path: "/history" });
-  const userId = useTracker(() => Meteor.userId(), []);
+  const userId = useMeteorUserId();
 
   return (
     <>
       <h1>{title}</h1>
-      {userId && <PuzzleHistoryTable userId={userId} />}
+      <PuzzleHistoryTable userId={userId} />
     </>
   );
 };

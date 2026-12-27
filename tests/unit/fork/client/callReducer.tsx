@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { assert } from "chai";
 import type React from "react";
 import { useCallback, useReducer } from "react";
+import sinon from "sinon";
 import { BrowserCallTab } from "../../../../imports/client/browserCall";
 import {
   silenceMutedJoin,
@@ -9,12 +10,14 @@ import {
 } from "../../../../imports/client/hooks/fork/callReducer";
 import useForkCallState from "../../../../imports/client/hooks/fork/useForkCallState";
 import { BrowserCallTabContext } from "../../../../imports/client/hooks/useBrowserCall";
+import type { AudioState } from "../../../../imports/client/hooks/useCallState";
 import {
   CallJoinState,
   INITIAL_STATE,
   reducer as upstreamReducer,
 } from "../../../../imports/client/hooks/useCallState";
 import type { PeerType } from "../../../../imports/lib/models/mediasoup/Peers";
+import { LoggedIn, stubMeteorUser } from "./loggedIn";
 
 const reducer = withForkActions(upstreamReducer);
 
@@ -36,13 +39,19 @@ const peer = (
   deleted: false,
 });
 
-const audioState = { audioContext: undefined, mediaSource: undefined };
+// The reducer only carries these along, so nothing here needs real ones
+const audioState = {
+  audioContext: undefined,
+  mediaSource: undefined,
+} as unknown as AudioState;
 // As useForkCallState's joinCall does it: the option, then upstream's join
 const join = (muted = false) =>
   reducer(reducer(INITIAL_STATE, { type: "join-options", muted }), {
     type: "join-call",
     audioState,
   });
+
+const noAudioContext = undefined as unknown as AudioContext;
 
 describe("useCallState reducer with the fork's actions", function () {
   describe("join-call", function () {
@@ -309,9 +318,9 @@ describe("joining muted", function () {
     const mediaSource = {
       getAudioTracks: () => [track],
     } as unknown as MediaStream;
-    silenceMutedJoin({ audioContext: undefined, mediaSource }, false);
+    silenceMutedJoin({ audioContext: noAudioContext, mediaSource }, false);
     assert.isTrue(track.enabled);
-    silenceMutedJoin({ audioContext: undefined, mediaSource }, true);
+    silenceMutedJoin({ audioContext: noAudioContext, mediaSource }, true);
     assert.isFalse(track.enabled);
     silenceMutedJoin(undefined, true);
   });
@@ -321,6 +330,7 @@ describe("useForkCallState", function () {
   let tab: BrowserCallTab;
 
   beforeEach(function () {
+    stubMeteorUser();
     tab = new BrowserCallTab({
       // Alone in the browser: nothing to hear, and posts go nowhere
       transport: {
@@ -333,6 +343,7 @@ describe("useForkCallState", function () {
 
   afterEach(function () {
     cleanup();
+    sinon.restore();
     tab.close();
   });
 
@@ -343,7 +354,9 @@ describe("useForkCallState", function () {
       getTracks: () => [track],
     } as unknown as MediaStream;
     const wrapper = ({ children }: { children: React.ReactNode }) => (
-      <BrowserCallTabContext value={tab}>{children}</BrowserCallTabContext>
+      <LoggedIn>
+        <BrowserCallTabContext value={tab}>{children}</BrowserCallTabContext>
+      </LoggedIn>
     );
     return renderHook(
       () => {
@@ -354,7 +367,7 @@ describe("useForkCallState", function () {
         const joinCall = useCallback(() => {
           dispatch({
             type: "join-call",
-            audioState: { audioContext: undefined, mediaSource },
+            audioState: { audioContext: noAudioContext, mediaSource },
           });
         }, []);
         const fork = useForkCallState({

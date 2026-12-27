@@ -6,6 +6,8 @@ import type { EditableHuntType } from "../../../../imports/lib/models/Hunts";
 import Hunts from "../../../../imports/lib/models/Hunts";
 import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
 import Settings from "../../../../imports/lib/models/Settings";
+import allProfiles from "../../../../imports/lib/publications/allProfiles";
+import huntProfiles from "../../../../imports/lib/publications/huntProfiles";
 import settingsAll from "../../../../imports/lib/publications/settingsAll";
 import settingsByName from "../../../../imports/lib/publications/settingsByName";
 import configureBoardService from "../../../../imports/methods/configureBoardService";
@@ -242,11 +244,11 @@ describe("configureBoardService", function () {
       secret: "s".repeat(32),
     });
     for (const [name, args] of [
-      ["huntProfiles", huntId],
-      ["allProfiles", undefined],
+      [huntProfiles.name, [{ huntId }]],
+      [allProfiles.name, []],
     ] as const) {
       const sub = new StubSubscription(memberId);
-      await publishHandler(name).call(sub, args);
+      await publishHandler(name).call(sub, ...args);
       const published = sub.published("users");
       assert.sameMembers([...published.keys()], [adminId, memberId], name);
       await sub.stopAsync();

@@ -19,13 +19,16 @@ import { assertHuntMember } from "./sendChatMessageWithThreads";
 // already checked that the message is the caller's and not deleted.
 export async function checkMutation({
   message,
-  userId,
   content,
 }: {
+  // Already checked to be the sender's own
   message: ChatMessageType;
-  userId: string;
   content?: ChatMessageContentType;
 }) {
+  const userId = message.sender;
+  if (!userId) {
+    throw new Meteor.Error(403, "You can only edit your own messages");
+  }
   if (isReaction(message)) {
     throw new Meteor.Error(
       400,

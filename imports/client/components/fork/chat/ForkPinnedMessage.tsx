@@ -14,9 +14,8 @@ type RowProps = {
   message: ForkChatMessage;
   displayNames: Map<string, string>;
   isSystemMessage: boolean;
-  isHighlighted: boolean;
   suppressSender: boolean;
-  selfUserId: string;
+  selfUser: Meteor.User;
   roles: string[];
   users: Meteor.User[];
 };
@@ -49,9 +48,8 @@ const ForkPinnedMessage = ({
             message={pinnedMessage}
             displayNames={displayNames}
             isSystemMessage={pinnedMessage.sender === undefined}
-            isHighlighted={false}
             suppressSender={false}
-            selfUserId={selfUser._id}
+            selfUser={selfUser}
             roles={roles}
             users={users}
           />

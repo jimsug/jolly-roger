@@ -1,4 +1,4 @@
-import { useSubscribe, useTracker } from "meteor/react-meteor-data";
+import { useTracker } from "meteor/react-meteor-data";
 import React, {
   Suspense,
   useCallback,
@@ -17,7 +17,9 @@ import Peers from "../../lib/models/mediasoup/Peers";
 import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
 import documentsForPuzzleDeleteModal from "../../lib/publications/documentsForPuzzleDeleteModal";
+import mediasoupMetadata from "../../lib/publications/mediasoupMetadata";
 import puzzlesForHunt from "../../lib/publications/puzzlesForHunt";
+import subscribersFetch from "../../lib/publications/subscribersFetch";
 import destroyPuzzle from "../../methods/destroyPuzzle";
 import useSubscribeDisplayNames from "../hooks/useSubscribeDisplayNames";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
@@ -58,12 +60,12 @@ const PuzzleDeleteModal = ({
   const puzzlesLoading = useTypedSubscribe(puzzlesForHunt, {
     huntId: puzzle.hunt,
   });
-  const viewersLoading = useSubscribe("subscribers.fetch", subscriberTopic);
-  const callersLoading = useSubscribe(
-    "mediasoup:metadata",
-    puzzle.hunt,
-    puzzle._id,
-  );
+  const viewersLoading = useTypedSubscribe(subscribersFetch, {
+    puzzleId: puzzle._id,
+  });
+  const callersLoading = useTypedSubscribe(mediasoupMetadata, {
+    callId: puzzle._id,
+  });
   const displayNamesLoading = useSubscribeDisplayNames(puzzle.hunt);
   const loading =
     puzzlesLoading() ||
@@ -91,7 +93,7 @@ const PuzzleDeleteModal = ({
     () =>
       loading
         ? []
-        : Peers.find({ hunt: puzzle.hunt, puzzle: puzzle._id }).fetch(),
+        : Peers.find({ hunt: puzzle.hunt, call: puzzle._id }).fetch(),
     [loading, puzzle.hunt, puzzle._id],
   );
   const documents = useTracker(

@@ -1,105 +1,67 @@
-import { check, Match } from "meteor/check";
-import { Meteor } from "meteor/meteor";
 import bodyParser from "body-parser";
 import express from "express";
-import type { GdriveMimeTypesType } from "../../../lib/GdriveMimeTypes";
-import GdriveMimeTypes from "../../../lib/GdriveMimeTypes";
+import z from "zod";
+import { forkCreatePuzzleArgs } from "../../../lib/fork/puzzleFields";
 import type { HuntType } from "../../../lib/models/Hunts";
 import Hunts from "../../../lib/models/Hunts";
-import MeteorUsers from "../../../lib/models/MeteorUsers";
 import type { TagType } from "../../../lib/models/Tags";
 import Tags from "../../../lib/models/Tags";
+import { CreatePuzzleArgs } from "../../../methods/createPuzzle";
+import { huntAction, huntMember, loggedIn } from "../../access";
 import addPuzzle from "../../addPuzzle";
-import expressAsyncWrapper from "../../expressAsyncWrapper";
+import validatedHandler from "../validatedHandler";
 
 const hunts = express.Router();
 hunts.use(bodyParser.json());
 
+const HuntParams = z.strictObject({ huntId: z.string() });
+
 // GET /hunts - list all hunts
 hunts.get(
   "/",
-  expressAsyncWrapper(async (_, res) => {
-    const userId = Meteor.userId();
-    check(userId, String);
-
-    const user = await MeteorUsers.findOneAsync({ _id: userId });
-    if (!user) {
-      // Should never happen if the API key passed authentication.
-      res.sendStatus(500);
-      return;
-    }
-
-    const userHunts = await Hunts.find(
-      { _id: { $in: user.hunts ?? [] } },
-      { sort: { createdAt: -1 } },
-    ).mapAsync((hunt) => renderHunt(hunt));
-    res.json({
-      hunts: userHunts,
-    });
+  validatedHandler("GET /hunts", {
+    params: z.strictObject({}),
+    access: loggedIn,
+    async run(_, { user }, res) {
+      const userHunts = await Hunts.find(
+        { _id: { $in: user.hunts ?? [] } },
+        { sort: { createdAt: -1 } },
+      ).mapAsync((hunt) => renderHunt(hunt));
+      res.json({
+        hunts: userHunts,
+      });
+    },
   }),
 );
 
 // GET /hunts/:huntId/tags - list tags for a hunt
 hunts.get(
   "/:huntId/tags",
-  expressAsyncWrapper(async (req, res) => {
-    const userId = Meteor.userId();
-
-    check(userId, String);
-    check(req.params.huntId, String);
-
-    const user = await MeteorUsers.findOneAsync({ _id: userId });
-    if (!user) {
-      // Should never happen if the API key passed authentication.
-      res.sendStatus(500);
-      return;
-    }
-
-    if (!user.hunts?.includes(req.params.huntId)) {
-      res.sendStatus(403);
-      return;
-    }
-
-    const huntTags = Tags.find({ hunt: req.params.huntId });
-    res.json({
-      tags: await huntTags.mapAsync((tag: TagType) => tag.name),
-    });
+  validatedHandler("GET /hunts/:huntId/tags", {
+    params: HuntParams,
+    access: huntMember,
+    async run({ params: { huntId } }, _, res) {
+      const huntTags = Tags.find({ hunt: huntId });
+      res.json({
+        tags: await huntTags.mapAsync((tag: TagType) => tag.name),
+      });
+    },
   }),
 );
 
 // POST /hunts/:huntId/puzzles - create a new puzzle
 hunts.post(
   "/:huntId/puzzles",
-  expressAsyncWrapper(async (req, res) => {
-    check(req.params.huntId, String);
-    check(req.body, {
-      title: String,
-      url: Match.Optional(String),
-      tags: [String],
-      expectedAnswerCount: Number,
-      docType: Match.OneOf(
-        ...(Object.keys(GdriveMimeTypes) as GdriveMimeTypesType[]),
-      ),
-      allowDuplicateUrls: Match.Optional(Boolean),
-      completedWithNoAnswer: Match.Optional(Boolean),
-      locked: Match.Optional(Boolean),
-      lockedSummary: Match.Optional(String),
-    });
-
-    try {
-      const id = await addPuzzle({
-        ...req.body,
-        huntId: req.params.huntId,
-      });
+  validatedHandler("POST /hunts/:huntId/puzzles", {
+    params: HuntParams,
+    body: CreatePuzzleArgs.omit({ huntId: true }).extend(forkCreatePuzzleArgs),
+    access: huntAction("editPuzzles"),
+    async run({ params: { huntId }, body }, _, res) {
+      const id = await addPuzzle({ ...body, huntId });
       res.json({
         id,
       });
-    } catch (error) {
-      if (error instanceof Meteor.Error && typeof error.error === "number") {
-        res.sendStatus(error.error);
-      }
-      throw error;
-    }
+    },
   }),
 );
 

@@ -1,11 +1,13 @@
 import type { Meteor } from "meteor/meteor";
-import { useSubscribe, useTracker } from "meteor/react-meteor-data";
+import { useTracker } from "meteor/react-meteor-data";
 import MeteorUsers from "../../lib/models/MeteorUsers";
+import huntProfiles from "../../lib/publications/huntProfiles";
+import useTypedSubscribe from "./useTypedSubscribe";
 
 // The hunt's members an @-mention can complete to. Their hunt profiles are
 // subscribed too, so the autocomplete can match on more than the display name.
 export default function useMentionableUsers(huntId: string): Meteor.User[] {
-  const profilesLoading = useSubscribe("huntProfiles", huntId)();
+  const profilesLoading = useTypedSubscribe(huntProfiles, { huntId })();
   return useTracker(
     () =>
       profilesLoading

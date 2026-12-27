@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Flags from "../../Flags";
@@ -10,6 +9,7 @@ import voiceDingwordVocabulary, {
 import reportCallSpeech from "../../methods/reportCallSpeech";
 import voiceModelLocation from "../../methods/voiceModelLocation";
 import type { MicTap } from "../audio/micTap";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import VoiceDingwordVocabulary from "../voiceDingwordVocabulary";
 import { applyRewrites, storedCalibration } from "./calibration";
@@ -71,13 +71,14 @@ export default function useVoiceTranscription({
   muted: boolean;
 }): VoiceTranscriptionControls {
   const [pausedByUser, setPausedByUser] = useState(false);
+  const transcriptionOn = !!useMeteorUser().voiceTranscription;
   const allowed = useTracker(
     () =>
       !Flags.active("disable.voice_dingwords") &&
       !Flags.active("disable.dingwords") &&
       !!Hunts.findOne(huntId)?.allowVoiceDingwords &&
-      !!Meteor.user()?.voiceTranscription,
-    [huntId],
+      transcriptionOn,
+    [huntId, transcriptionOn],
   );
   // Read through the hook so a check passing, or a crash marking the device
   // failed, is seen straight away

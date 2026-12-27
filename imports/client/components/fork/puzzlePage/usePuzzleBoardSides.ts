@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -7,6 +6,7 @@ import Documents from "../../../../lib/models/Documents";
 import { focusBoardComment, followOnBoard } from "../../../boardFrame";
 import { usePuzzleShownSide } from "../../../hooks/fork/persistedState";
 import useDocumentVisible from "../../../hooks/useDocumentVisible";
+import { useMeteorUserId } from "../../../hooks/useMeteorUser";
 import { Subscribers } from "../../../subscribers";
 import type { BoardFocus } from "../../board/BoardFocusContext";
 import BoardFocusContext from "../../board/BoardFocusContext";
@@ -14,12 +14,12 @@ import type { PuzzleSides, Side } from "../../puzzleSides";
 import { useDocumentFocused, useSideMounts } from "../../puzzleSides";
 
 // How many others are on each side of a puzzle with both
-function countSides(topic: string) {
+function countSides(topic: string, selfUserId: string) {
   const counts = { sheet: 0, board: 0 };
   Subscribers.find({
     name: topic,
     visible: true,
-    user: { $ne: Meteor.userId() ?? "" },
+    user: { $ne: selfUserId },
   }).forEach((s) => {
     if (s.side) counts[s.side] += 1;
   });
@@ -46,6 +46,7 @@ export default function usePuzzleBoardSides({
   // Brings the content (the board) back into view on a narrow screen
   showContent: () => void;
 }) {
+  const selfUserId = useMeteorUserId();
   const visible = useDocumentVisible();
   const focused = useDocumentFocused();
   const outerBoardFocus = useContext(BoardFocusContext);
@@ -83,7 +84,7 @@ export default function usePuzzleBoardSides({
   useEffect(() => {
     if (!bothSides || savedSide || busierSide?.puzzleId === puzzleId) return;
     if (subscribersLoading()) return;
-    const counts = countSides(subscribersTopic);
+    const counts = countSides(subscribersTopic, selfUserId);
     setBusierSide({
       puzzleId,
       side: counts.board > counts.sheet ? "board" : "sheet",
@@ -95,6 +96,7 @@ export default function usePuzzleBoardSides({
     puzzleId,
     subscribersLoading,
     subscribersTopic,
+    selfUserId,
   ]);
   let shown: Side = boardDocument && !sheetDocument ? "board" : "sheet";
   if (bothSides) {
@@ -124,8 +126,11 @@ export default function usePuzzleBoardSides({
   const mounts = useSideMounts({ hasBoard: bothSides, shown, visible });
 
   const sideCounts = useTracker(
-    () => (bothSides ? countSides(subscribersTopic) : { sheet: 0, board: 0 }),
-    [bothSides, subscribersTopic],
+    () =>
+      bothSides
+        ? countSides(subscribersTopic, selfUserId)
+        : { sheet: 0, board: 0 },
+    [bothSides, subscribersTopic, selfUserId],
   );
 
   const goTo = useCallback(

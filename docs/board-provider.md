@@ -47,7 +47,7 @@ files:
   - imports/server/publications/settingsByName.ts
   - imports/server/users.ts
   - imports/server/fork/chat/sendChatMessageWithThreads.ts
-updated: 2026-12-21T07:35:00Z
+updated: 2026-12-28T00:00:00Z
 ---
 
 # The board as a document provider
@@ -93,8 +93,8 @@ and password once; Jolly Roger keeps only the password hash, as for anyone
 else, and never publishes either. Re-saving keeps the account (it's only
 made again if the user is gone). `Setup.methods.rotateBoardServiceCredentials`
 sets a new password, logs the old sessions out, and returns the login once
-more. The `huntProfiles` and `allProfiles` publications leave
-`serviceAccount` users out, so the hunter lists, their counts and @-mention
+more. The `Users.publications.profilesForHunt` and `allProfiles`
+publications leave `serviceAccount` users out, so the hunter lists, their counts and @-mention
 completion never show it.
 
 **Methods**, all in `imports/server/board.ts` behind thin method files:

@@ -3,9 +3,11 @@ import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import PuzzleInterests from "../../lib/models/PuzzleInterests";
 import puzzleInterestsForHunt from "../../lib/publications/puzzleInterestsForHunt";
+import { loggedIn } from "../access";
 import definePublication from "./definePublication";
 
 definePublication(puzzleInterestsForHunt, {
+  access: loggedIn,
   async run({ huntId, puzzleId }) {
     if (!this.userId) {
       return [];
@@ -17,9 +19,10 @@ definePublication(puzzleInterestsForHunt, {
       return [];
     }
 
-    const selector = puzzleId
-      ? { hunt: huntId, puzzle: puzzleId }
-      : { hunt: huntId };
+    const selector = {
+      hunt: huntId,
+      ...(puzzleId ? { puzzle: puzzleId } : {}),
+    };
     // Operators decide what to unlock, so they see everyone's interest. Other
     // members only see their own.
     if (userMayWritePuzzlesForHunt(user, hunt)) {

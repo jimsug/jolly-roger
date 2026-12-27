@@ -14,14 +14,14 @@ import provisionFirstUser from "../../../imports/methods/provisionFirstUser";
 import resetDatabase from "../../lib/resetDatabase";
 import { stabilize, USER_EMAIL, USER_PASSWORD } from "../lib";
 
-// The fork's public pages (imports/client/components/fork/routes) render the
+// The fork's public pages (imports/client/components/fork/publicRoutes) render the
 // same, without a redirect, whether or not anyone is logged in
 if (Meteor.isClient) {
   const Routes: typeof import("../../../imports/client/components/Routes").default =
     require("../../../imports/client/components/Routes").default;
   const {
     forkPublicRoutes,
-  }: typeof import("../../../imports/client/components/fork/routes") = require("../../../imports/client/components/fork/routes");
+  }: typeof import("../../../imports/client/components/fork/publicRoutes") = require("../../../imports/client/components/fork/publicRoutes");
 
   const location: React.RefObject<Location | null> = { current: null };
   const LocationCapture = () => {

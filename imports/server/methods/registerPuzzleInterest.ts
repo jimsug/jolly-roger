@@ -6,11 +6,13 @@ import type { PuzzleInterestType } from "../../lib/models/PuzzleInterests";
 import PuzzleInterests from "../../lib/models/PuzzleInterests";
 import Puzzles from "../../lib/models/Puzzles";
 import registerPuzzleInterest from "../../methods/registerPuzzleInterest";
+import { loggedIn } from "../access";
 import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import ignoringDuplicateKeyErrors from "../ignoringDuplicateKeyErrors";
 import defineMethod from "./defineMethod";
 
 defineMethod(registerPuzzleInterest, {
+  access: loggedIn,
   async run({ puzzleId, score, comment }) {
     check(this.userId, String);
     await assertNotWhiteboardPuzzle(puzzleId);

@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { faClosedCaptioning } from "@fortawesome/free-solid-svg-icons/faClosedCaptioning";
 import { faClosedCaptioningSlash } from "@fortawesome/free-solid-svg-icons/faClosedCaptioningSlash";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -10,6 +9,7 @@ import OverlayTrigger from "react-bootstrap/OverlayTrigger";
 import Popover from "react-bootstrap/Popover";
 import { useTranslation } from "react-i18next";
 import styled from "styled-components";
+import { useMeteorUserId } from "../hooks/useMeteorUser";
 import type { VoiceTranscriptionStatus } from "../voice/useVoiceTranscription";
 
 // The corner of your own face in a call while your device is transcribing
@@ -57,8 +57,8 @@ const SelfBadgeButton = styled.button`
 `;
 
 // Where this device gets set up: the profile, which opens the set-up there
-export const setUpDeviceHref = () =>
-  `/users/${Meteor.userId() ?? "me"}#set-up-device`;
+export const setUpDeviceHref = (userId: string) =>
+  `/users/${userId}#set-up-device`;
 
 // What the badge on your own face means, for its tooltip
 export function selfVoiceLine(
@@ -139,6 +139,7 @@ export const SelfTranscribingBadge = ({
 }) => {
   const { t } = useTranslation();
   const popoverId = useId();
+  const userId = useMeteorUserId();
   if (status === "unavailable") {
     return null;
   }
@@ -172,7 +173,7 @@ export const SelfTranscribingBadge = ({
         "Not listening for dingwords on this device",
       );
       action = (
-        <a href={setUpDeviceHref()} target="_blank" rel="noopener">
+        <a href={setUpDeviceHref(userId)} target="_blank" rel="noopener">
           {status === "failed"
             ? t("audio.voice.checkAgain", "Check this device again")
             : t("audio.voice.setUp", "Set up this device")}

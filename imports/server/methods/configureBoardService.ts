@@ -6,6 +6,7 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import Settings from "../../lib/models/Settings";
 import { Url } from "../../lib/typedModel/regexes";
 import configureBoardService from "../../methods/configureBoardService";
+import { loggedIn } from "../access";
 import {
   addServiceAccountToAllHunts,
   createBoardServiceAccount,
@@ -13,6 +14,7 @@ import {
 import defineMethod from "./defineMethod";
 
 defineMethod(configureBoardService, {
+  access: loggedIn,
   async run({ url, secret }) {
     check(this.userId, String);
 

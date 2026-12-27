@@ -6,11 +6,13 @@ import applyTagSynonymsJob from "../../lib/jobs/applyTagSynonyms";
 import Jobs from "../../lib/models/Jobs";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import applyTagSynonyms from "../../methods/applyTagSynonyms";
+import { loggedIn } from "../access";
 import enqueueJob from "../jobs/framework/enqueueJob";
 import withLock from "../withLock";
 import defineMethod from "./defineMethod";
 
 defineMethod(applyTagSynonyms, {
+  access: loggedIn,
   async run() {
     check(this.userId, String);
     if (

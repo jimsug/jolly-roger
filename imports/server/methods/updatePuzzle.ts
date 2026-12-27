@@ -1,39 +1,26 @@
-import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
-import type { Mongo } from "meteor/mongo";
 import Logger from "../../Logger";
-import Hunts from "../../lib/models/Hunts";
-import MeteorUsers from "../../lib/models/MeteorUsers";
 import type { PuzzleType } from "../../lib/models/Puzzles";
-import Puzzles from "../../lib/models/Puzzles";
-import { checkUserHasPermissionForAction } from "../../lib/permission_stubs";
+import Puzzles, { EditablePuzzle } from "../../lib/models/Puzzles";
 import updatePuzzle from "../../methods/updatePuzzle";
+import { huntAction, loggedIn } from "../access";
 import getOrCreateTagsByName from "../fork/getOrCreateTagsByName";
 import GlobalHooks from "../GlobalHooks";
 import { ensureDocument, puzzleDocumentName, renameDocument } from "../gdrive";
 import defineMethod from "./defineMethod";
 
 defineMethod(updatePuzzle, {
-  async run({
-    puzzleId,
-    title,
-    url,
-    tags,
-    expectedAnswerCount,
-    completedWithNoAnswer,
-  }) {
-    check(this.userId, String);
-
-    const oldPuzzle = await Puzzles.findOneAllowingDeletedAsync(puzzleId);
-    if (!oldPuzzle) {
+  async access(maybeUser, { puzzleId }) {
+    const { user } = loggedIn(maybeUser);
+    const puzzle = await Puzzles.findOneAllowingDeletedAsync(puzzleId);
+    if (!puzzle) {
       throw new Meteor.Error(404, "Unknown puzzle id");
     }
-    const hunt = await Hunts.findOneAsync(oldPuzzle.hunt);
-    checkUserHasPermissionForAction(
-      await MeteorUsers.findOneAsync(this.userId),
-      hunt,
-      "editPuzzles",
-    );
+    await huntAction("editPuzzles")(user, { huntId: puzzle.hunt });
+    return { user, puzzle };
+  },
+  async run({ puzzleId, tags, ...value }, { puzzle: oldPuzzle }) {
+    const { title, expectedAnswerCount, completedWithNoAnswer } = value;
 
     // Look up each tag by name and map them to tag IDs.
     const tagIds = await getOrCreateTagsByName(oldPuzzle.hunt, tags);
@@ -46,28 +33,25 @@ defineMethod(updatePuzzle, {
       completedWithNoAnswer,
     });
 
-    const update: Mongo.Modifier<PuzzleType> = {
-      $set: {
-        title,
-        expectedAnswerCount,
-        tags: tagIds,
-      },
+    // $set will not remove keys from a document, so any editable field that the
+    // caller left out has to go in $unset instead.
+    const toSet: { [key in keyof PuzzleType]?: any } = {
+      tags: tagIds,
     };
-    if (url) {
-      update.$set = { ...update.$set, url };
-    } else {
-      update.$unset = { ...update.$unset, url: "" };
-    }
-    if (completedWithNoAnswer) {
-      update.$set = { ...update.$set, completedWithNoAnswer };
-    } else {
-      update.$unset = { ...update.$unset, completedWithNoAnswer: "" };
-    }
+    const toUnset: { [key in keyof PuzzleType]?: "" } = {};
+    Object.keys(EditablePuzzle.shape).forEach((key: string) => {
+      const typedKey = key as keyof typeof EditablePuzzle.shape;
+      if (value[typedKey] === undefined) {
+        toUnset[typedKey] = "";
+      } else {
+        toSet[typedKey] = value[typedKey];
+      }
+    });
     // When the puzzle was solved, as far as the board's feeder order goes
     if (!!completedWithNoAnswer !== !!oldPuzzle.completedWithNoAnswer) {
-      update.$set = { ...update.$set, answersUpdatedAt: new Date() };
+      toSet.answersUpdatedAt = new Date();
     }
-    await Puzzles.updateAsync(puzzleId, update);
+    await Puzzles.updateAsync(puzzleId, { $set: toSet, $unset: toUnset });
 
     // Run any puzzle update hooks
     Meteor.defer(() => {

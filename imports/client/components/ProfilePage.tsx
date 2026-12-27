@@ -1,10 +1,11 @@
-import { Meteor } from "meteor/meteor";
-import { useSubscribe, useTracker } from "meteor/react-meteor-data";
+import { useTracker } from "meteor/react-meteor-data";
 import { Navigate, useParams } from "react-router";
 import APIKeys from "../../lib/models/APIKeys";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import apiKeysForSelf from "../../lib/publications/apiKeysForSelf";
+import profile from "../../lib/publications/profile";
 import { useBreadcrumb } from "../hooks/breadcrumb";
+import { useMeteorUserId } from "../hooks/useMeteorUser";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import OthersProfilePage from "./OthersProfilePage";
 import OwnProfilePage from "./OwnProfilePage";
@@ -18,7 +19,7 @@ const ResolvedProfilePage = ({
 }) => {
   const huntId = useParams<"huntId">().huntId;
 
-  const profileLoading = useSubscribe("profile", userId);
+  const profileLoading = useTypedSubscribe(profile, { userId });
   const apiKeysLoading = useTypedSubscribe(apiKeysForSelf);
   const loading = profileLoading() || apiKeysLoading();
 
@@ -50,13 +51,13 @@ const ResolvedProfilePage = ({
 
 const ProfilePage = () => {
   const userId = useParams<"userId">().userId!;
-  const self = useTracker(() => Meteor.userId()!, []);
+  const selfUserId = useMeteorUserId();
 
   if (userId === "me") {
-    return <Navigate to={`/users/${self}`} replace />;
+    return <Navigate to={`/users/${selfUserId}`} replace />;
   }
 
-  return <ResolvedProfilePage userId={userId} isSelf={userId === self} />;
+  return <ResolvedProfilePage userId={userId} isSelf={userId === selfUserId} />;
 };
 
 export default ProfilePage;

@@ -6,10 +6,12 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import previewTagSynonyms, {
   type TagSynonymPreview,
 } from "../../methods/previewTagSynonyms";
+import { loggedIn } from "../access";
 import planHuntTagSynonyms from "../planHuntTagSynonyms";
 import defineMethod from "./defineMethod";
 
 defineMethod(previewTagSynonyms, {
+  access: loggedIn,
   async run() {
     check(this.userId, String);
     if (

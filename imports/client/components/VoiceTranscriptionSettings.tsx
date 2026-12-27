@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import Button from "react-bootstrap/Button";
@@ -12,6 +11,7 @@ import Hunts from "../../lib/models/Hunts";
 import huntsAll from "../../lib/publications/huntsAll";
 import voiceDingwordVocabulary from "../../lib/publications/voiceDingwordVocabulary";
 import setVoiceDingwordSettings from "../../methods/setVoiceDingwordSettings";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import { storedCalibration } from "../voice/calibration";
 import useDeviceCheck from "../voice/useDeviceCheck";
@@ -34,26 +34,23 @@ const SET_UP_HASH = "#set-up-device";
 const VoiceTranscriptionSettings = () => {
   const { t } = useTranslation();
   const idPrefix = useId();
-  const { voiceTranscription, nudgeDismissed, disabled } = useTracker(() => {
-    const user = Meteor.user();
-    return {
-      voiceTranscription: !!user?.voiceTranscription,
-      nudgeDismissed: !!user?.voiceTranscriptionNudgeDismissed,
-      disabled:
-        Flags.active("disable.voice_dingwords") ||
-        Flags.active("disable.dingwords"),
-    };
-  }, []);
+  const user = useMeteorUser();
+  const voiceTranscription = !!user.voiceTranscription;
+  const nudgeDismissed = !!user.voiceTranscriptionNudgeDismissed;
+  const disabled = useTracker(
+    () =>
+      Flags.active("disable.voice_dingwords") ||
+      Flags.active("disable.dingwords"),
+    [],
+  );
   const device = useDeviceCheck();
 
   // Trying it, and reading aloud, use your own dingwords
-  const ownWords = useTracker(() => Meteor.user()?.dingwords ?? [], []);
-  const ownAliases = useTracker(() => {
-    const user = Meteor.user();
-    return (user?.dingwords ?? []).flatMap((word) =>
-      user ? aliasesFor(user, word) : [],
-    );
-  }, []);
+  const ownWords = useMemo(() => user.dingwords ?? [], [user]);
+  const ownAliases = useMemo(
+    () => (user.dingwords ?? []).flatMap((word) => aliasesFor(user, word)),
+    [user],
+  );
 
   // Teammates' words, from the hunts that allow voice dingwords
   useTypedSubscribe(voiceTranscription ? huntsAll : undefined);
@@ -61,14 +58,14 @@ const VoiceTranscriptionSettings = () => {
     () =>
       Hunts.find(
         {
-          _id: { $in: Meteor.user()?.hunts ?? [] },
+          _id: { $in: user.hunts ?? [] },
           allowVoiceDingwords: true,
         },
         { sort: { name: 1 } },
       )
         .fetch()
         .map(({ _id, name }) => ({ _id, name })),
-    [],
+    [user],
   );
   const [chosenHunt, setChosenHunt] = useState<string>();
   const huntId = chosenHunt ?? voiceHunts[0]?._id;

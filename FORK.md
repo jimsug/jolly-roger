@@ -26,8 +26,7 @@ upstream's changes. Upstream's README, DEVELOPMENT and docs describe the rest.
 - **Puzzles.** Notes posted from each sheet by a script (the Notes page),
   unlockable puzzles with interest votes, an expected answer count of -1 for
   unknown, titles guessed from URLs, a document cache so new puzzles get a
-  sheet at once (docs/fork-google-drive.md), and "add puzzle here" in group
-  headers.
+  sheet at once (docs/fork-google-drive.md).
 - **Hunts.** Archived hunts, a custom nav link, a More page, a separate
   Discord channel for new puzzles, invitations only for hunt owners unless the
   hunt allows more, and guess alerts on by default only for assigned
@@ -66,7 +65,7 @@ call).
 | New hunts                                             | `imports/server/fork/hunts.ts`                                                             | three calls in `createHunt.ts`                             |
 | Strings                                               | `imports/locales/fork/{en,zh}.json`, laid over upstream's at startup                       | none                                                       |
 | Client setup                                          | `imports/client/fork/index.ts`                                                             | one import in `client/main.ts`                             |
-| Routes                                                | `imports/client/components/fork/routes.tsx`                                                | spreads in `Routes.tsx`                                    |
+| Routes                                                | `imports/client/components/fork/routes.tsx`, `publicRoutes.tsx`                            | spreads in `AuthenticatedRoutes.tsx` and `Routes.tsx`      |
 | Components and hooks                                  | `imports/client/components/fork/<area>/`, `imports/client/hooks/fork/`                     | slots and hook calls                                       |
 | Tests                                                 | `tests/fork/{server,client}-main.ts`, `tests/unit/fork/`, `tests/acceptance/fork/`         | one import at the end of each upstream test main           |
 
@@ -83,9 +82,18 @@ diff at every merge:
 - `imports/lib/dingwordLogic.ts`: upstream's matching still runs in
   `ChatNotificationHooks`, but the fork's recipients (from
   `imports/lib/fork/dingwordMatch.ts`, with mutes and thread and card
-  audiences) replace its matches. When upstream's tokenizer (#3492) lands,
+  audiences) replace its matches. Upstream's tokenizer (#3492) has landed;
   typed chat should move onto it with the "Match start" setting as a thin
   layer, and the fork should only add its extra recipients.
+- Upstream's dingword digest (#3456) in `NotificationCenter.tsx`:
+  `forkChatToasts` (`fork/notifications`) gives every chat notification its
+  own toast, as the fork's carry mutes, thread replies and voice and
+  board-comment reasons. A digest could group on the `dingwords`,
+  `mentioned` and `reason` fields the fork already stores.
+- `Subscribers.publications.fetch` and `inc`: the puzzle page, chat people
+  and the puzzle list use the fork's `subscribers.inc`, `fetch` and
+  `fetchAll` in `imports/server/subscribers.ts`, which carry visibility,
+  side and focus. Only upstream's delete modal uses its typed `fetch`.
 - `usePuzzleForm` in `imports/client/components/PuzzleFormHelpers.tsx`: the
   puzzle modal and `/add-puzzle` use the fork's `useForkPuzzleForm`, which
   can't wrap upstream's hook as it stands (that needs a small upstream PR).
@@ -110,19 +118,11 @@ diff at every merge:
 As of December 2026. Trial merges of each PR (landed on upstream's main, then
 merged into the fork) give only these conflicts:
 
-- **#3456 dingword digest** (3 files): `NotificationCenter.tsx` moves its
-  guess-toast block, so re-add the fork's one-line Solver-mode check
-  (`fork.showsGuessAlerts`) there; `FirehosePage.tsx` moves flattening into
-  `flattenChatContent`, so the fork's puzzle-link case
-  (`fork/chat/firehosePuzzleLink`) goes in there; `docs/google-drive.md` is a
-  stamp. The fork's client imports `dismissChatNotification`, which the PR
-  renames. The digest could group on the `dingwords`, `mentioned` and
-  `reason` fields the fork already stores.
-- **#3492 dingword tokenizer** (4 files): as #3456, plus the profile page's
-  dingword field. Then move typed chat onto `splitWords`/`matchingDingwords`
-  with "Match start" as a thin layer (whole-word mode quotes unquoted
-  dingwords before matching), and keep voice folding and aliases in
-  `fork/dingwordMatch.ts`.
+- **#3456 dingword digest** and **#3492 dingword tokenizer** merged in
+  December 2026; the digest is kept out (see above). Still to do: move typed
+  chat onto `splitWords`/`matchingDingwords` with "Match start" as a thin
+  layer (whole-word mode quotes unquoted dingwords before matching), and keep
+  voice folding and aliases in `fork/dingwordMatch.ts`.
 - **#3489 liqe search** (2 files): `imports/client/fork/search.ts` stops
   compiling, as `compilePuzzleMatcher` takes a parsed query; port the fork's
   viewer-name, synonym and lock matching onto the query schema.

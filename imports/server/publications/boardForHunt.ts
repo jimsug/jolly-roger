@@ -3,9 +3,11 @@ import Documents from "../../lib/models/Documents";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Settings from "../../lib/models/Settings";
 import boardForHunt from "../../lib/publications/boardForHunt";
+import { loggedIn } from "../access";
 import definePublication from "./definePublication";
 
 definePublication(boardForHunt, {
+  access: loggedIn,
   async run({ huntId }) {
     if (!this.userId) {
       return [];

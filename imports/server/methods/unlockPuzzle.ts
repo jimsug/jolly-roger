@@ -10,6 +10,7 @@ import type { PuzzleType } from "../../lib/models/Puzzles";
 import Puzzles from "../../lib/models/Puzzles";
 import { Url } from "../../lib/typedModel/regexes";
 import unlockPuzzle from "../../methods/unlockPuzzle";
+import { loggedIn } from "../access";
 import assertNotWhiteboardPuzzle from "../assertNotWhiteboardPuzzle";
 import sendChatMessageWithThreads from "../fork/chat/sendChatMessageWithThreads";
 import GlobalHooks from "../GlobalHooks";
@@ -17,6 +18,7 @@ import { serverLanguage } from "../lang";
 import defineMethod from "./defineMethod";
 
 defineMethod(unlockPuzzle, {
+  access: loggedIn,
   async run({ puzzleId, url }) {
     check(this.userId, String);
     await assertNotWhiteboardPuzzle(puzzleId);

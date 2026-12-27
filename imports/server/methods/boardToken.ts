@@ -9,6 +9,7 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import Puzzles from "../../lib/models/Puzzles";
 import { primaryEmail } from "../../lib/models/User";
 import boardToken from "../../methods/boardToken";
+import { loggedIn } from "../access";
 import {
   BOARD_TOKEN_LIFETIME_MS,
   boardScope,
@@ -20,6 +21,7 @@ import {
 import defineMethod from "./defineMethod";
 
 defineMethod(boardToken, {
+  access: loggedIn,
   async run({ huntId, puzzleId }) {
     check(this.userId, String);
 

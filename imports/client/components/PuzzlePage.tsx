@@ -1,4 +1,4 @@
-import { Meteor } from "meteor/meteor";
+import type { Meteor } from "meteor/meteor";
 import { Random } from "meteor/random";
 import { useSubscribe, useTracker } from "meteor/react-meteor-data";
 import { faAngleDoubleDown } from "@fortawesome/free-solid-svg-icons/faAngleDoubleDown";
@@ -72,6 +72,8 @@ import {
   userHasPermissionForAction,
 } from "../../lib/permission_stubs";
 import chatMessagesForPuzzle from "../../lib/publications/chatMessagesForPuzzle";
+import enabledChatImagePublication from "../../lib/publications/enabledChatImage";
+import huntProfiles from "../../lib/publications/huntProfiles";
 import puzzleForPuzzlePage from "../../lib/publications/puzzleForPuzzlePage";
 import { computeSolvedness } from "../../lib/solvedness";
 import addPuzzleAnswer from "../../methods/addPuzzleAnswer";
@@ -92,6 +94,7 @@ import useBlockUpdate from "../hooks/useBlockUpdate";
 import type { Action, CallState } from "../hooks/useCallState";
 import useCallState from "../hooks/useCallState";
 import useDocumentTitle from "../hooks/useDocumentTitle";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import useObservedFind from "../hooks/useObservedFind";
 import useStickToBottom from "../hooks/useStickToBottom";
 import useSubscribeDisplayNames from "../hooks/useSubscribeDisplayNames";
@@ -456,27 +459,27 @@ const AnswerFormControl = styled(FormControl)`
 `;
 
 function hasNonTrivialContent(content: Descendant[]): boolean {
-  return (
-    content.length > 0 &&
-    (content[0]! as MessageElement).children.some((child) => {
-      return (
-        nodeIsImage(child) ||
-        nodeIsMention(child) ||
-        nodeIsRoleMention(child) ||
-        nodeIsPuzzle(child) ||
-        (nodeIsText(child) && child.text.trim().length > 0)
-      );
-    })
-  );
+  const [first] = content;
+  if (!first) return false;
+  if (!("children" in first)) return false;
+  return first.children.some((child) => {
+    return (
+      nodeIsImage(child) ||
+      nodeIsMention(child) ||
+      nodeIsRoleMention(child) ||
+      nodeIsPuzzle(child) ||
+      (nodeIsText(child) && child.text.trim().length > 0)
+    );
+  });
 }
 
 function hasLoadingImage(content: Descendant[]): boolean {
-  return (
-    content.length > 0 &&
-    (content[0]! as MessageElement).children.some((child) => {
-      return nodeIsImage(child) && child.status === "loading";
-    })
-  );
+  const [first] = content;
+  if (!first) return false;
+  if (!("children" in first)) return false;
+  return first.children.some((child) => {
+    return nodeIsImage(child) && child.status === "loading";
+  });
 }
 
 function slateToMessageContent(content: Descendant[]): ChatMessageContentType {
@@ -733,9 +736,8 @@ export const ChatHistoryMessage = React.memo(
     message,
     displayNames,
     isSystemMessage,
-    isHighlighted,
     suppressSender,
-    selfUserId,
+    selfUser,
     roles,
     users,
     isEditing,
@@ -747,9 +749,8 @@ export const ChatHistoryMessage = React.memo(
     message: FilteredChatMessageType;
     displayNames: Map<string, string>;
     isSystemMessage: boolean;
-    isHighlighted: boolean;
     suppressSender: boolean;
-    selfUserId: string;
+    selfUser: Meteor.User;
     roles: string[];
     users: Meteor.User[];
     isEditing?: boolean;
@@ -767,7 +768,8 @@ export const ChatHistoryMessage = React.memo(
 
     const { content } = message;
     const isDeleted = !content;
-    const isEditable = !isDeleted && message.sender === selfUserId;
+    const isEditable = !isDeleted && message.sender === selfUser._id;
+    const isHighlighted = messageDingsUser(message, selfUser);
 
     const handleEdit = useCallback(() => {
       onEdit?.(message);
@@ -790,7 +792,7 @@ export const ChatHistoryMessage = React.memo(
 
     const fork = Fork.useForkChatMessageExtras({
       message,
-      selfUserId,
+      selfUserId: selfUser._id,
       displayNames,
       roles,
       isEditing: !!isEditing,
@@ -852,7 +854,7 @@ export const ChatHistoryMessage = React.memo(
           <ChatMessage
             message={content}
             displayNames={displayNames}
-            selfUserId={selfUserId}
+            selfUserId={selfUser._id}
             roles={roles}
             isEdited={message.edited}
           />
@@ -993,16 +995,14 @@ const ChatHistory = React.memo(
               lastMessage.timestamp.getTime() + 60000 >
                 msg.timestamp.getTime() &&
               !msg.pinTs;
-            const isHighlighted = messageDingsUser(msg, selfUser);
             return (
               <ChatHistoryMessage
                 key={msg._id}
                 message={msg}
                 displayNames={displayNames}
                 isSystemMessage={msg.sender === undefined}
-                isHighlighted={isHighlighted}
                 suppressSender={suppressSender}
-                selfUserId={selfUser._id}
+                selfUser={selfUser}
                 roles={roles}
                 users={users}
                 isEditing={editingMessageId === msg._id}
@@ -1127,7 +1127,7 @@ const ChatInput = React.memo(
       e.target.value = "";
     }
 
-    useSubscribe("enabledChatImage");
+    useTypedSubscribe(enabledChatImagePublication);
     const enabledChatImage = useTracker(
       () => EnabledChatImage.findOne("enabledChatImage")?.enabled ?? false,
       [],
@@ -1211,7 +1211,7 @@ const ChatSection = React.memo(
     }, []);
 
     // We want to have hunt profile data around so we can autocomplete from multiple fields.
-    const profilesLoadingFunc = useSubscribe("huntProfiles", huntId);
+    const profilesLoadingFunc = useTypedSubscribe(huntProfiles, { huntId });
     const profilesLoading = profilesLoadingFunc();
     const users = useTracker(() => {
       return profilesLoading
@@ -1287,10 +1287,7 @@ const PuzzlePageMetadata = ({
 
   const hunt = useTracker(() => Hunts.findOne(huntId), [huntId]);
   const hasGuessQueue = hunt?.hasGuessQueue ?? false;
-  const canUpdate = useTracker(
-    () => userHasPermissionForAction(Meteor.user(), hunt, "editPuzzles"),
-    [hunt],
-  );
+  const canUpdate = userHasPermissionForAction(selfUser, hunt, "editPuzzles");
   const locked = Fork.useForkLockedPuzzle(puzzle, canUpdate);
 
   const allPuzzles = useTracker(
@@ -2202,15 +2199,9 @@ const PuzzleDeletedModal = ({
   huntId: string;
   replacedBy?: string;
 }) => {
-  const canUndestroy = useTracker(
-    () =>
-      userHasPermissionForAction(
-        Meteor.user(),
-        Hunts.findOne(huntId),
-        "deletePuzzles",
-      ),
-    [huntId],
-  );
+  const user = useMeteorUser();
+  const hunt = useTracker(() => Hunts.findOne(huntId), [huntId]);
+  const canUndestroy = userHasPermissionForAction(user, hunt, "deletePuzzles");
 
   const replacement = useTracker(
     () => Puzzles.findOneAllowingDeleted(replacedBy),
@@ -2315,16 +2306,15 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
   const puzzleId = props.puzzleIdOverride ?? routePuzzleId!;
   const idPrefix = useId();
 
-  // Add the current user to the collection of people viewing this puzzle.
   const subscribersTopic = `puzzle:${puzzleId}`;
 
-  // Get the _list_ of subscribers to this puzzle and the _count_ of subscribers
-  // for all puzzles (it's OK if the latter trickles in)
+  // fork: its own subscribers.fetch, which adds who is looking and where.
+  // Adding the current user to the viewers (subscribers.inc) waits until
+  // below, for what the fork sends with it.
   const subscribersLoading = useSubscribe(
     "subscribers.fetch",
     subscribersTopic,
   );
-  useSubscribe("subscribers.counts", { hunt: huntId });
 
   const displayNamesLoading = useSubscribeDisplayNames(huntId);
 
@@ -2402,12 +2392,11 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     () => Puzzles.findOneAllowingDeleted(puzzleId),
     [puzzleId],
   );
+  const selfUser = useMeteorUser();
   const bookmarked = useTracker(
-    () => !!Bookmarks.findOne({ puzzle: puzzleId, user: Meteor.userId()! }),
-    [puzzleId],
+    () => !!Bookmarks.findOne({ puzzle: puzzleId, user: selfUser._id }),
+    [puzzleId, selfUser._id],
   );
-
-  const selfUser = useTracker(() => Meteor.user()!, []);
 
   const { t } = useTranslation();
 
@@ -2439,7 +2428,13 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     dispatch,
     joinCall,
     joinElsewhere,
-  } = useCallState({ huntId, puzzleId, tabId, ...fork.callArgs });
+  } = useCallState({
+    huntId,
+    puzzleId,
+    tabId,
+    disabled: activePuzzle?.deleted ?? false,
+    ...fork.callArgs,
+  });
 
   const onResize = useCallback(() => {
     setIsDesktop(window.innerWidth >= MinimumDesktopWidth);
@@ -2650,6 +2645,7 @@ const PuzzlePage = React.memo((props: PuzzlePageProps) => {
     <MinimizedChatInfo
       huntId={huntId}
       puzzleId={puzzleId}
+      disabled={activePuzzle.deleted}
       callState={callState}
       callDispatch={dispatch}
       joinCall={joinCall}

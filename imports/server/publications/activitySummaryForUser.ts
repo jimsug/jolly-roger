@@ -9,6 +9,7 @@ import {
   type ActivityHistorySummary,
   type GraphedActivityKind,
 } from "../../lib/puzzleHistory";
+import { anyone } from "../access";
 import definePublication from "./definePublication";
 
 type ActivityCursor = {
@@ -41,6 +42,7 @@ function bucketFor(
 // week and hour, for the contribution graph. Call rows count whether or not
 // the user was speaking: being on the call is the activity.
 definePublication(activitySummaryForUser, {
+  access: anyone,
   async run() {
     const { userId } = this;
     if (!userId) {

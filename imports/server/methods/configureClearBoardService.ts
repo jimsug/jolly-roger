@@ -5,9 +5,11 @@ import { userMayConfigureBoard } from "../../lib/fork/permissions";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Settings from "../../lib/models/Settings";
 import configureClearBoardService from "../../methods/configureClearBoardService";
+import { loggedIn } from "../access";
 import defineMethod from "./defineMethod";
 
 defineMethod(configureClearBoardService, {
+  access: loggedIn,
   async run() {
     check(this.userId, String);
     if (!userMayConfigureBoard(await MeteorUsers.findOneAsync(this.userId))) {

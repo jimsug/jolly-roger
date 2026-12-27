@@ -1,25 +1,22 @@
-import isAdmin from "../../lib/isAdmin";
+import { firehoseSearchSelector } from "../../lib/firehoseSearch";
 import ChatMessages from "../../lib/models/ChatMessages";
-import MeteorUsers from "../../lib/models/MeteorUsers";
-import Puzzles from "../../lib/models/Puzzles";
 import chatMessagesForFirehose from "../../lib/publications/chatMessagesForFirehose";
+import { huntMember } from "../access";
 import definePublication from "./definePublication";
 
 definePublication(chatMessagesForFirehose, {
-  async run({ huntId }) {
-    if (!this.userId) {
-      return [];
-    }
-
-    const user = await MeteorUsers.findOneAsync(this.userId);
-    if (!user?.hunts?.includes(huntId)) {
-      return [];
-    }
-
-    // Deleted puzzles go to global admins only, as for puzzlesForHunt
-    return [
-      ChatMessages.find({ hunt: huntId }),
-      Puzzles[isAdmin(user) ? "findAllowingDeleted" : "find"]({ hunt: huntId }),
-    ];
+  access: huntMember,
+  run({ huntId, since, before, search }) {
+    return ChatMessages.find(
+      {
+        ...firehoseSearchSelector(search),
+        hunt: huntId,
+        timestamp: { $gte: since, ...(before && { $lt: before }) },
+      },
+      // newest first, so that if a page arrives in pieces, each piece is added
+      // above the previous one. The client can't keep your place if messages are
+      // added in the middle of the list.
+      { sort: { timestamp: -1 } },
+    );
   },
 });

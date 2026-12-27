@@ -1,9 +1,11 @@
 import { check } from "meteor/check";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import voiceDingwordReceivers from "../../methods/voiceDingwordReceivers";
+import { loggedIn } from "../access";
 import defineMethod from "./defineMethod";
 
 defineMethod(voiceDingwordReceivers, {
+  access: loggedIn,
   async run({ huntId }) {
     check(this.userId, String);
     const self = await MeteorUsers.findOneAsync(this.userId, {

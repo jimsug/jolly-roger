@@ -37,8 +37,6 @@ const listState = (
   setViewersShown: () => undefined,
   isOffsite: false,
   tagSynonyms: [],
-  addModal: { current: null },
-  addPuzzleCallback: undefined,
   singleMatch: createResultStore<PuzzleType | undefined>(undefined),
   ...fields,
 });
@@ -53,8 +51,6 @@ const renderControls = (state: ForkPuzzleListState) =>
               path="/hunts/:huntId/puzzles"
               element={
                 <PuzzleListControls
-                  huntId={HUNT_ID}
-                  tags={[]}
                   canUpdate={false}
                   canDestroy={false}
                   displayMode="group"
@@ -65,6 +61,7 @@ const renderControls = (state: ForkPuzzleListState) =>
                   onOperatorActionsHiddenChange={() => undefined}
                   searchString="cross"
                   onSearchStringChange={() => undefined}
+                  onAddPuzzle={() => undefined}
                 />
               }
             />

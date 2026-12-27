@@ -2,6 +2,7 @@ import Logger from "../../Logger";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import UserStatuses from "../../lib/models/UserStatuses";
 import userStatusForHuntApp from "../../lib/publications/userStatusForHuntApp";
+import { loggedIn } from "../access";
 import serverId from "../serverId";
 import definePublication from "./definePublication";
 
@@ -16,6 +17,7 @@ const rowOwners = new Map<string, object>();
 // stop handler marks the connection offline. The stop is what notices a
 // closed tab or a dropped connection as well as leaving the hunt.
 definePublication(userStatusForHuntApp, {
+  access: loggedIn,
   async run({ hunt, status }) {
     if (!this.userId) {
       return [];

@@ -4,9 +4,11 @@ import isReaction from "../../lib/isReaction";
 import ChatMessages from "../../lib/models/ChatMessages";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import setChatMessagePin from "../../methods/setChatMessagePin";
+import { loggedIn } from "../access";
 import defineMethod from "./defineMethod";
 
 defineMethod(setChatMessagePin, {
+  access: loggedIn,
   async run({ messageId, pinned }) {
     check(this.userId, String);
 

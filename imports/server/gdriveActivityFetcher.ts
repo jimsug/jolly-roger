@@ -12,13 +12,14 @@ import MeteorUsers from "../lib/models/MeteorUsers";
 import Settings from "../lib/models/Settings";
 import { PASSIVE_VIEWER_WINDOW_MS } from "../lib/presenceStatus";
 import roundedTime from "../lib/roundedTime";
+import { recordEngagement } from "./engagementRollup";
 import GoogleClient from "./googleClientRefresher";
 import ignoringDuplicateKeyErrors from "./ignoringDuplicateKeyErrors";
 import DriveActivityLatests from "./models/DriveActivityLatests";
 import recordPuzzleStatus from "./recordPuzzleStatus";
 import withLock, { PREEMPT_TIMEOUT } from "./withLock";
 
-async function recordDriveChanges(
+export async function recordDriveChanges(
   ts: Date,
   fileIds: string[],
   googleAccountIds: string[],
@@ -65,6 +66,17 @@ async function recordDriveChanges(
           user: user?._id,
         }),
       );
+
+      if (user) {
+        await recordEngagement({
+          user: user._id,
+          hunt: document.hunt,
+          puzzle,
+          signal: "docEdit",
+          at: ts,
+          increment: inserted !== undefined,
+        });
+      }
 
       // The first edit we see from a user in each activity bucket also makes
       // this the puzzle they're active on. Every poll re-reads the same

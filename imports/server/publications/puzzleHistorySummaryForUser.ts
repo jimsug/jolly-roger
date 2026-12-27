@@ -17,6 +17,7 @@ import {
   type PuzzleHistoryItem,
 } from "../../lib/puzzleHistory";
 import { computeSolvedness } from "../../lib/solvedness";
+import { loggedIn } from "../access";
 import definePublication from "./definePublication";
 
 type Activity = {
@@ -32,7 +33,7 @@ type ObservedPuzzle = {
   answers: string[];
   tags: string[];
   expectedAnswerCount: number;
-  completedWithNoAnswer?: boolean | undefined;
+  completedWithNoAnswer?: true | undefined;
   kind?: PuzzleType["kind"];
 };
 
@@ -478,6 +479,7 @@ class UserPuzzleHistoryAggregator {
 }
 
 definePublication(puzzleHistorySummaryForUser, {
+  access: loggedIn,
   async run() {
     if (!this.userId) {
       return [];

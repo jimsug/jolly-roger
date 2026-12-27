@@ -1,14 +1,10 @@
-import { check, Match } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import { Random } from "meteor/random";
 import Flags from "../Flags";
 import Logger from "../Logger";
 import type { GdriveMimeTypesType } from "../lib/GdriveMimeTypes";
-import GdriveMimeTypes from "../lib/GdriveMimeTypes";
-import Hunts from "../lib/models/Hunts";
-import MeteorUsers from "../lib/models/MeteorUsers";
 import Puzzles from "../lib/models/Puzzles";
-import { checkUserHasPermissionForAction } from "../lib/permission_stubs";
+import { Url } from "../lib/typedModel/regexes";
 import { deleteUnusedDocument } from "./fork/gdrive";
 import getOrCreateTagsByName from "./fork/getOrCreateTagsByName";
 import newPuzzleLock from "./fork/newPuzzleLock";
@@ -35,7 +31,7 @@ async function createDocumentAndInsertPuzzle(
   url: string | undefined,
   docType: GdriveMimeTypesType,
   completedWithNoAnswer: boolean | undefined,
-  lock: ReturnType<typeof newPuzzleLock>,
+  lock: Awaited<ReturnType<typeof newPuzzleLock>>,
 ): Promise<string> {
   // Look up each tag by name and map them to tag IDs.
   const tagIds = await getOrCreateTagsByName(huntId, tags);
@@ -48,7 +44,7 @@ async function createDocumentAndInsertPuzzle(
     tags: [...new Set(tagIds)],
     answers: [],
     url,
-    completedWithNoAnswer,
+    completedWithNoAnswer: completedWithNoAnswer ? (true as const) : undefined,
     ...lock,
   };
 
@@ -101,34 +97,13 @@ export default async function addPuzzle({
   locked?: boolean;
   lockedSummary?: string;
 }) {
-  const userId = Meteor.userId();
-
-  check(userId, String);
-  check(huntId, String);
-  check(url, Match.Optional(String));
-  check(tags, [String]);
-  check(expectedAnswerCount, Number);
-  check(
-    docType,
-    Match.OneOf(...(Object.keys(GdriveMimeTypes) as GdriveMimeTypesType[])),
-  );
-  check(allowDuplicateUrls, Match.Optional(Boolean));
-  check(completedWithNoAnswer, Match.Optional(Boolean));
+  if (url !== undefined && !Url.test(url)) {
+    throw new Meteor.Error(400, "Invalid puzzle URL");
+  }
   if (title === "") {
     throw new Meteor.Error(400, "Puzzle title is required");
   }
-
-  const hunt = await Hunts.findOneAsync(huntId);
-  if (!hunt) {
-    throw new Meteor.Error(404, "Unknown hunt id");
-  }
-
-  checkUserHasPermissionForAction(
-    await MeteorUsers.findOneAsync(userId),
-    hunt,
-    "editPuzzles",
-  );
-  const lock = newPuzzleLock(hunt, locked, lockedSummary);
+  const lock = await newPuzzleLock(huntId, locked, lockedSummary);
 
   // Before we do any writes, try an opportunistic check for duplicates. If a
   // puzzle with this URL already exists, we can short-circuit without

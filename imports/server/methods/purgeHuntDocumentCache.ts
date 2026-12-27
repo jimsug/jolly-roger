@@ -6,11 +6,13 @@ import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import { checkAdmin } from "../../lib/permission_stubs";
 import purgeHuntDocumentCacheMethod from "../../methods/purgeHuntDocumentCache";
+import { loggedIn } from "../access";
 import { checkClientOk } from "../gdrive";
 import enqueueJob from "../jobs/framework/enqueueJob";
 import defineMethod from "./defineMethod";
 
 defineMethod(purgeHuntDocumentCacheMethod, {
+  access: loggedIn,
   async run({ huntId }) {
     check(this.userId, String);
     checkAdmin(await MeteorUsers.findOneAsync(this.userId));

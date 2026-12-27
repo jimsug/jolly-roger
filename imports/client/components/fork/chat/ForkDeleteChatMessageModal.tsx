@@ -1,4 +1,4 @@
-import { Meteor } from "meteor/meteor";
+import type { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Alert from "react-bootstrap/Alert";
@@ -9,6 +9,7 @@ import styled from "styled-components";
 import { listAllRolesForHunt } from "../../../../lib/permission_stubs";
 import deleteChatMessage from "../../../../methods/deleteChatMessage";
 import deleteChatComment from "../../../../methods/fork/deleteChatComment";
+import { useMeteorUser } from "../../../hooks/useMeteorUser";
 import ChatMessage from "../../ChatMessage";
 import { useForkChat, useForkChatSelector } from "./ForkChatContext";
 
@@ -31,11 +32,12 @@ const ForkDeleteChatMessageModal = () => {
   const chat = useForkChat();
   const message = useForkChatSelector((s) => s.deleting);
   const displayNames = useForkChatSelector((s) => s.displayNames);
-  const selfUserId = useTracker(() => Meteor.userId() ?? "", []);
+  const selfUser = useMeteorUser();
+  const selfUserId = selfUser._id;
   const huntId = chat?.huntId;
   const roles = useTracker(
-    () => (huntId ? listAllRolesForHunt(Meteor.user(), { _id: huntId }) : []),
-    [huntId],
+    () => (huntId ? listAllRolesForHunt(selfUser, { _id: huntId }) : []),
+    [huntId, selfUser],
   );
   const onHide = chat?.cancelDelete ?? noop;
   const { t } = useTranslation();

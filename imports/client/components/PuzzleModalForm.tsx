@@ -64,11 +64,13 @@ const PuzzleModalForm = ({
     reset,
   }));
 
+  // Open via formRef rather than show, which changes whenever the hunt's tags
+  // do and would reopen the form each time
   useEffect(() => {
     if (showOnMount) {
-      show();
+      formRef.current?.show();
     }
-  }, [showOnMount, show]);
+  }, [showOnMount, formRef]);
 
   return (
     <Suspense

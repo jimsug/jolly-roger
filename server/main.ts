@@ -39,18 +39,17 @@ import "../imports/server/jobs/index";
 // Other stuff in the server folder
 import "../imports/server/accounts";
 import "../imports/server/api-init";
-import "../imports/server/chat-notifications";
 import "../imports/server/discord";
 import "../imports/server/gdriveActivityFetcher";
 import "../imports/server/assets";
 import "../imports/server/browserconfig";
 import "../imports/server/site-manifest";
 import "../imports/server/server-render";
-import "../imports/server/setup";
+import "../imports/server/cleanupUploadTokens";
 import "../imports/server/subscribers";
 import "../imports/server/users";
 import "../imports/server/mediasoup";
-import "../imports/server/mediasoup-api";
+import "../imports/server/mediasoupCleanup";
 import "../imports/server/i18n";
 
 // Everything the fork adds

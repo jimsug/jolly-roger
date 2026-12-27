@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Button from "react-bootstrap/Button";
@@ -7,6 +6,7 @@ import styled from "styled-components";
 import { aliasesFor } from "../../lib/fork/dingwordMatch";
 import setDingwordAliases from "../../methods/setDingwordAliases";
 import voiceModelLocation from "../../methods/voiceModelLocation";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import { addRewrite, markCalibrated } from "../voice/calibration";
 import { transcriberDevice } from "../voice/capability";
 import type { ReadingResult } from "../voice/readingScript";
@@ -169,16 +169,13 @@ const ReadingCheck = ({
     })();
   }, [step, sentences, promptWords, cleanUp, mode, onRead]);
 
+  const user = useMeteorUser();
   const keep = useCallback(
     (result: ReadingResult & { kind: "misheard" }) => {
       if (mode === "own") {
-        const user = Meteor.user();
         setDingwordAliases.call({
           dingword: result.word,
-          aliases: [
-            ...(user ? aliasesFor(user, result.word) : []),
-            result.heard,
-          ],
+          aliases: [...aliasesFor(user, result.word), result.heard],
         });
       } else {
         addRewrite(result.heard, result.word);
@@ -186,7 +183,7 @@ const ReadingCheck = ({
       setDone((d) => new Set([...d, result.word]));
       onRead?.();
     },
-    [mode, onRead],
+    [mode, onRead, user],
   );
 
   let body;

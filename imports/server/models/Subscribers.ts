@@ -19,8 +19,9 @@ export const Subscriber = withTimestamps(
 
 const Subscribers = new Model("jr_subscribers", Subscriber);
 Subscribers.addIndex({ server: 1 });
-Subscribers.addIndex({ "context.hunt": 1 });
 Subscribers.addIndex({ name: 1 });
+// fork: subscribers.fetchAll reads a whole hunt's viewers
+Subscribers.addIndex({ "context.hunt": 1 });
 export type SubscriberType = ModelType<typeof Subscribers>;
 
 export default Subscribers;

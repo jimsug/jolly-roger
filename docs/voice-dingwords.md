@@ -44,7 +44,7 @@ files:
   - imports/client/components/SetUpDeviceDialog.tsx
   - imports/client/components/VoiceSamplePanel.tsx
   - imports/client/voice/persistStorage.ts
-updated: 2026-12-22T10:30:00Z
+updated: 2026-12-28T00:00:00Z
 ---
 
 # Voice dingwords (plan)
@@ -77,7 +77,7 @@ speaker's browser (opted in, capable device)        server
                                                     (suppression, skip in-call)
                                                     dedupe, ChatNotification
                                                     with reason "voice"
-recipient: toast (or digest row), plus an OS notification if the tab is hidden
+recipient: toast, plus an OS notification if the tab is hidden
 ```
 
 The speaker transcribes their own mic, so each utterance is transcribed
@@ -127,9 +127,10 @@ fork-only, but it's shaped to match these open branches:
   `AudioConfig`. Voice settings live in their own component, mounted with
   one line. We do its `PREFERRED_AUDIO_DEVICE_STORAGE_KEY` move into
   `getAudioStream.ts` ourselves.
-- **`evan/dingwords-digest`.** Voice rows are ordinary dingword rows with a
-  `reason`, so they group into the digest. Their body is a small component
-  the digest row can reuse.
+- **`evan/dingwords-digest`.** Merged upstream, but the fork doesn't take
+  the digest: it keeps a toast per notification, voice ones included. Voice
+  rows are ordinary dingword rows with a `reason`, and their body is a small
+  component, so a grouped view could still take them later.
 - **`evan/attention-tracking`.** Later, "skip recipients in the call" could
   become "skip recipients looking at the puzzle".
 
@@ -885,9 +886,8 @@ Done after the phases above, 2026-12-09:
   in or not); with none it just transcribes, unprompted, which comes out a
   little rougher than in a call.
 
-Not done, waiting on upstream: converting the voice methods to
-`evan/zod-methods` (their arg schemas are already `z.strictObject`), and
-putting voice rows into `evan/dingwords-digest`'s grouped view.
+Not done: voice rows don't go into upstream's dingword digest, which the
+fork doesn't take.
 
 ## Profile and device set-up
 

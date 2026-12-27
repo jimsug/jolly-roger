@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faHouse } from "@fortawesome/free-solid-svg-icons/faHouse";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -10,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { userMayWritePuzzlesForHunt } from "../../../../lib/fork/permissions";
 import Hunts from "../../../../lib/models/Hunts";
+import { useMeteorUser } from "../../../hooks/useMeteorUser";
 import {
   UnlinkedServicesBadge,
   UnlinkedServicesDot,
@@ -54,9 +54,10 @@ export const OperatorMenuItems = ({ huntId }: { huntId: string }) => {
     () => (huntId ? Hunts.findOne(huntId) : undefined),
     [huntId],
   );
+  const user = useMeteorUser();
   const canSwitchOperatorMode = useTracker(
-    () => userMayWritePuzzlesForHunt(Meteor.user(), hunt),
-    [hunt],
+    () => userMayWritePuzzlesForHunt(user, hunt),
+    [user, hunt],
   );
   if (!huntId || !canSwitchOperatorMode) {
     return null;

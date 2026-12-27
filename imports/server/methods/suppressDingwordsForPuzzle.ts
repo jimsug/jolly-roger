@@ -8,10 +8,12 @@ import {
 import ChatNotifications from "../../lib/models/ChatNotifications";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import suppressDingwordsForPuzzle from "../../methods/suppressDingwordsForPuzzle";
+import { loggedIn } from "../access";
 import checkHuntPuzzleMembership from "../checkHuntPuzzleMembership";
 import defineMethod from "./defineMethod";
 
 defineMethod(suppressDingwordsForPuzzle, {
+  access: loggedIn,
   async run({ hunt, puzzle, dingword, dismissUntil }) {
     check(this.userId, String);
 

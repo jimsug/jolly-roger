@@ -2,10 +2,12 @@ import Hunts from "../../lib/models/Hunts";
 import PuzzleNotifications from "../../lib/models/PuzzleNotifications";
 import Puzzles from "../../lib/models/Puzzles";
 import puzzleNotificationsForSelf from "../../lib/publications/puzzleNotificationsForSelf";
+import { loggedIn } from "../access";
 import publishJoinedQuery from "../publishJoinedQuery";
 import definePublication from "./definePublication";
 
 definePublication(puzzleNotificationsForSelf, {
+  access: loggedIn,
   async run() {
     if (!this.userId) {
       return [];

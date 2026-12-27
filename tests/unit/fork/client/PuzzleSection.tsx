@@ -1,6 +1,12 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render as rtlRender,
+  screen,
+} from "@testing-library/react";
 import { assert } from "chai";
 import { MemoryRouter } from "react-router";
+import sinon from "sinon";
 import { ThemeProvider } from "styled-components";
 import {
   createResultStore,
@@ -14,6 +20,10 @@ import type { ForkPuzzleListSection } from "../../../../imports/lib/fork/forkPuz
 import type { PuzzleType } from "../../../../imports/lib/models/Puzzles";
 import type { TagType } from "../../../../imports/lib/models/Tags";
 import { computeSolvedness } from "../../../../imports/lib/solvedness";
+import { LoggedIn, stubMeteorUser } from "./loggedIn";
+
+const render = (ui: Parameters<typeof rtlRender>[0]) =>
+  rtlRender(ui, { wrapper: LoggedIn });
 
 const HUNT_ID = "puzzleSectionHunt";
 
@@ -65,9 +75,7 @@ const tagSection = (
 
 // Collapsed, so only the header renders
 // The list page's state, as far as a section's header reads it
-const listState = (
-  addPuzzleCallback: ((tagIds: string[]) => void) | undefined,
-): ForkPuzzleListState => ({
+const listState = (): ForkPuzzleListState => ({
   huntId: HUNT_ID,
   allowUnlockablePuzzles: false,
   lockedDisplayMode: "all",
@@ -76,18 +84,16 @@ const listState = (
   setViewersShown: () => undefined,
   isOffsite: false,
   tagSynonyms: [],
-  addModal: { current: null },
-  addPuzzleCallback,
   singleMatch: createResultStore<PuzzleType | undefined>(undefined),
 });
 
 const renderSection = (
   section: ForkPuzzleListSection,
   {
-    addPuzzleCallback,
+    onAddPuzzle,
     toggle = () => undefined,
   }: {
-    addPuzzleCallback?: (tagIds: string[]) => void;
+    onAddPuzzle?: (tags: string[]) => void;
     toggle?: (key: string) => void;
   } = {},
 ) => {
@@ -99,15 +105,16 @@ const renderSection = (
   return render(
     <ThemeProvider theme={lightTheme}>
       <MemoryRouter>
-        <ForkPuzzleListContext value={listState(addPuzzleCallback)}>
+        <ForkPuzzleListContext value={listState()}>
           <PuzzleSection
             section={section}
             collapse={collapse}
             bookmarked={new Set()}
-            allTags={[outerTag, tag]}
+            allTags={[outerTag, tag, twinTag]}
             canUpdate={false}
             canDestroy={false}
             requiredPermissionLevelToDestroy="operator"
+            onAddPuzzle={onAddPuzzle}
           />
         </ForkPuzzleListContext>
       </MemoryRouter>
@@ -116,8 +123,13 @@ const renderSection = (
 };
 
 describe("PuzzleSection", function () {
+  beforeEach(function () {
+    stubMeteorUser();
+  });
+
   afterEach(function () {
     cleanup();
+    sinon.restore();
   });
 
   it("counts unsolved puzzles in a mostly solved group", function () {
@@ -156,11 +168,11 @@ describe("PuzzleSection", function () {
     const added: string[][] = [];
     const toggled: string[] = [];
     renderSection(tagSection([puzzle("one", [])], [outerTag._id, tag._id]), {
-      addPuzzleCallback: (tagIds) => added.push(tagIds),
+      onAddPuzzle: (tags) => added.push(tags),
       toggle: (key) => toggled.push(key),
     });
     fireEvent.click(screen.getByRole("button", { name: /Add puzzle here/ }));
-    assert.deepEqual(added, [[outerTag._id, tag._id]]);
+    assert.deepEqual(added, [[outerTag.name, tag.name]]);
     // The button sits in the header, but doesn't also collapse the group
     assert.deepEqual(toggled, []);
   });
@@ -178,7 +190,7 @@ describe("PuzzleSection", function () {
         subsections: [],
         suppressedTagIds: [tag._id, twinTag._id],
       },
-      { addPuzzleCallback: (tagIds) => added.push(tagIds) },
+      { onAddPuzzle: (tags) => added.push(tags) },
     );
     assert.deepEqual(
       [...document.querySelectorAll<HTMLElement>("[data-tag-name]")].map(
@@ -188,7 +200,7 @@ describe("PuzzleSection", function () {
     );
     assert.lengthOf(screen.getAllByText("1 of 2 puzzles unsolved"), 1);
     fireEvent.click(screen.getByRole("button", { name: /Add puzzle here/ }));
-    assert.deepEqual(added, [[tag._id, twinTag._id]]);
+    assert.deepEqual(added, [[tag.name, twinTag.name]]);
   });
 
   it("offers no add button without somewhere to send it", function () {

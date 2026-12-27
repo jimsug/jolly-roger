@@ -1,51 +1,29 @@
 import type { RefObject } from "react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormControlProps } from "react-bootstrap/FormControl";
 import Overlay from "react-bootstrap/Overlay";
 import Tooltip from "react-bootstrap/Tooltip";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import PressEnterHint from "../../../PressEnterHint";
-import type { PuzzleModalFormHandle } from "../../../PuzzleModalForm";
 import { useForkPuzzleList, useSingleMatch } from "../context";
 
-// The fork's side of upstream's PuzzleListControls: lends the page the add
-// form, sizes the grid for the fork's toggles, and makes the filter box open
-// a lone match on Enter (with a hint saying so), take focus when a tag chip
-// changes the search, and mention viewers while they're shown.
+// The fork's side of upstream's PuzzleListControls: sizes the grid for the
+// fork's toggles, and makes the filter box open a lone match on Enter (with a
+// hint saying so), take focus when a tag chip changes the search, and mention
+// viewers while they're shown.
 export default function usePuzzleListControlsExtras({
-  huntId,
   searchString,
   searchBarRef,
-  addModalRef,
 }: {
-  huntId: string;
   searchString: string;
   searchBarRef: RefObject<HTMLInputElement | null>;
-  addModalRef: RefObject<PuzzleModalFormHandle | null>;
 }) {
   const { t } = useTranslation();
   const idPrefix = useId();
   const state = useForkPuzzleList();
+  const huntId = state?.huntId;
   const singleMatch = useSingleMatch();
-
-  const pageAddModal = state?.addModal;
-  useLayoutEffect(() => {
-    if (!pageAddModal) {
-      return undefined;
-    }
-    pageAddModal.current = addModalRef;
-    return () => {
-      pageAddModal.current = null;
-    };
-  }, [pageAddModal, addModalRef]);
 
   // Clicking a tag chip changes the search string, so put the cursor in the
   // filter box ready to refine it. Skipped on mount so loading the page
@@ -65,7 +43,7 @@ export default function usePuzzleListControlsExtras({
   const [searchFocused, setSearchFocused] = useState(false);
   const navigate = useNavigate();
   const onKeyDown: NonNullable<FormControlProps["onKeyDown"]> = (e) => {
-    if (e.key === "Enter" && singleMatch) {
+    if (e.key === "Enter" && singleMatch && huntId) {
       e.preventDefault();
       void navigate(`/hunts/${huntId}/puzzles/${singleMatch._id}`);
     }

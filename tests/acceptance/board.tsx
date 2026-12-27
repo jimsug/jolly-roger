@@ -29,6 +29,8 @@ const configureStubBoardService = new TypedMethod(
 
 if (Meteor.isServer) {
   const { createServer }: typeof import("node:http") = require("node:http");
+  const { anyone }: typeof import("../../imports/server/access") =
+    require("../../imports/server/access");
   const defineMethod: typeof import("../../imports/server/methods/defineMethod").default =
     require("../../imports/server/methods/defineMethod").default;
   const Settings: typeof import("../../imports/lib/models/Settings").default =
@@ -39,6 +41,7 @@ if (Meteor.isServer) {
   let base = "";
 
   defineMethod(configureStubBoardService, {
+    access: anyone,
     async run({ serviceUserId }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -87,6 +90,9 @@ if (Meteor.isClient) {
   const {
     lightTheme,
   }: typeof import("../../imports/client/theme") = require("../../imports/client/theme");
+  const {
+    MeteorUserProvider,
+  }: typeof import("../../imports/client/hooks/useMeteorUser") = require("../../imports/client/hooks/useMeteorUser");
   const typedSubscribe = require("../../imports/client/typedSubscribe")
     .default as typeof import("../../imports/client/typedSubscribe").default;
 
@@ -109,19 +115,21 @@ if (Meteor.isClient) {
   const renderPage = (huntId: string) =>
     render(
       <ThemeProvider theme={lightTheme}>
-        <MemoryRouter initialEntries={[`/hunts/${huntId}/board`]}>
-          <Routes>
-            <Route
-              path="/hunts/:huntId/board"
-              element={
-                <>
-                  <HuntNav />
-                  <BoardPage />
-                </>
-              }
-            />
-          </Routes>
-        </MemoryRouter>
+        <MeteorUserProvider>
+          <MemoryRouter initialEntries={[`/hunts/${huntId}/board`]}>
+            <Routes>
+              <Route
+                path="/hunts/:huntId/board"
+                element={
+                  <>
+                    <HuntNav />
+                    <BoardPage />
+                  </>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </MeteorUserProvider>
       </ThemeProvider>,
     );
 

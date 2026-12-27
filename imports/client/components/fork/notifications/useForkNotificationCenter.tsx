@@ -1,17 +1,19 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import type React from "react";
 import { cloneElement, useCallback } from "react";
 import { useLocation } from "react-router";
 import { notifiesOfGuessesByDefault } from "../../../../lib/fork/permissions";
+import type { ChatNotificationType } from "../../../../lib/models/ChatNotifications";
 import type { HuntType } from "../../../../lib/models/Hunts";
 import PuzzleNotifications from "../../../../lib/models/PuzzleNotifications";
 import type { PuzzleType } from "../../../../lib/models/Puzzles";
 import puzzleNotificationsForSelf from "../../../../lib/publications/puzzleNotificationsForSelf";
+import type partitionChatNotifications from "../../../chatNotificationGroups";
 import {
   useGuessQueueNotifications,
   useOperatorActionsHidden,
 } from "../../../hooks/persisted-state";
+import { useMeteorUser } from "../../../hooks/useMeteorUser";
 import useTypedSubscribe from "../../../hooks/useTypedSubscribe";
 import useVoiceDingOsNotifications from "../../../voice/useVoiceDingOsNotifications";
 import VoiceDingwordsNudge from "../../VoiceDingwordsNudge";
@@ -21,6 +23,17 @@ import PuzzleNotificationToast from "./PuzzleNotificationToast";
 // notifications (new puzzles, tag dings), voice dings as OS notifications,
 // the voice dingwords nudge, who gets guess alerts, and the order of the
 // stack.
+// Upstream folds dingword matches into one digest toast per puzzle. The
+// fork's toasts carry its mutes, thread replies and voice and board-comment
+// reasons, so each notification keeps a toast of its own; the digest could
+// later group on the dingwords, mentioned and reason fields instead.
+export const forkChatToasts = (
+  notifications: ChatNotificationType[],
+): ReturnType<typeof partitionChatNotifications> => ({
+  mentions: notifications,
+  dingwordGroups: [],
+});
+
 const useForkNotificationCenter = (disableDingwords: boolean) => {
   useVoiceDingOsNotifications();
   // The hunt whose pages these are, for the voice dingwords nudge
@@ -43,7 +56,7 @@ const useForkNotificationCenter = (disableDingwords: boolean) => {
   // already kept to hunts you chose or may operate, which this narrows.
   const [operatorActionsHidden] = useOperatorActionsHidden();
   const [guessQueueNotifications] = useGuessQueueNotifications();
-  const user = useTracker(() => Meteor.user(), []);
+  const user = useMeteorUser();
   const showsGuessAlerts = useCallback(
     (hunt: HuntType) =>
       !operatorActionsHidden[hunt._id] &&

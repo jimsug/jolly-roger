@@ -4,9 +4,11 @@ import Logger from "../../Logger";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import Tags from "../../lib/models/Tags";
 import removeTagAlias from "../../methods/removeTagAlias";
+import { loggedIn } from "../access";
 import defineMethod from "./defineMethod";
 
 defineMethod(removeTagAlias, {
+  access: loggedIn,
   async run({ tagId, alias }) {
     check(this.userId, String);
 

@@ -34,10 +34,13 @@ const queuedPurges = new TypedMethod(
 );
 
 if (Meteor.isServer) {
+  const { anyone }: typeof import("../../imports/server/access") =
+    require("../../imports/server/access");
   const defineMethod: typeof import("../../imports/server/methods/defineMethod").default =
     require("../../imports/server/methods/defineMethod").default;
 
   defineMethod(createUser, {
+    access: anyone,
     run({ email, password }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -48,6 +51,7 @@ if (Meteor.isServer) {
   });
 
   defineMethod(createHunt, {
+    access: anyone,
     async run({ name, memberIds }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -64,6 +68,7 @@ if (Meteor.isServer) {
   });
 
   defineMethod(queuedPurges, {
+    access: anyone,
     run({ huntId }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");

@@ -1,6 +1,7 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render as rtlRender, screen } from "@testing-library/react";
 import { assert } from "chai";
 import { MemoryRouter } from "react-router";
+import sinon from "sinon";
 import { ThemeProvider } from "styled-components";
 import {
   BoardCommentToast,
@@ -10,6 +11,10 @@ import { lightTheme } from "../../../../imports/client/theme";
 import type { ChatNotificationType } from "../../../../imports/lib/models/ChatNotifications";
 import type { HuntType } from "../../../../imports/lib/models/Hunts";
 import type { PuzzleType } from "../../../../imports/lib/models/Puzzles";
+import { LoggedIn, stubMeteorUser } from "./loggedIn";
+
+const render = (ui: Parameters<typeof rtlRender>[0]) =>
+  rtlRender(ui, { wrapper: LoggedIn });
 
 const HUNT_ID = "notificationCenterHunt";
 const common = {
@@ -60,8 +65,13 @@ const row: ChatNotificationType = {
 };
 
 describe("NotificationCenter", function () {
+  beforeEach(function () {
+    stubMeteorUser();
+  });
+
   afterEach(function () {
     cleanup();
+    sinon.restore();
   });
 
   it("shows a comment on a puzzle's card as a comment on that puzzle, from its sender", function () {

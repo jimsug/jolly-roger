@@ -7,6 +7,7 @@ import MeteorUsers from "../../lib/models/MeteorUsers";
 import Peers from "../../lib/models/mediasoup/Peers";
 import Puzzles from "../../lib/models/Puzzles";
 import reportCallSpeech from "../../methods/reportCallSpeech";
+import { anyone } from "../access";
 import { findDingwordRecipientsForEach } from "../findDingwordRecipients";
 import voiceDingwordsAllowed from "../voiceDingwordsAllowed";
 import defineMethod from "./defineMethod";
@@ -32,6 +33,7 @@ DDPRateLimiter.addRule(
 defineMethod(reportCallSpeech, {
   // Errors here say nothing about the words, since error reports go places
   // the words mustn't
+  access: anyone,
   async run({ huntId, puzzleId, windows }) {
     const speaker = this.userId;
     if (!speaker) {

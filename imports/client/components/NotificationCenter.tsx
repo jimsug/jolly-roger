@@ -1,12 +1,12 @@
 import { Meteor } from "meteor/meteor";
 import { OAuth } from "meteor/oauth";
-import { useSubscribe, useTracker } from "meteor/react-meteor-data";
+import { useTracker } from "meteor/react-meteor-data";
 import { ServiceConfiguration } from "meteor/service-configuration";
 import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
 import { faPuzzlePiece } from "@fortawesome/free-solid-svg-icons/faPuzzlePiece";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons/faSpinner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import React, { useCallback, useEffect, useId, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
 import Button from "react-bootstrap/Button";
 import Form from "react-bootstrap/Form";
 import OverlayTrigger from "react-bootstrap/OverlayTrigger";
@@ -39,30 +39,36 @@ import {
   userHasPermissionForAction,
 } from "../../lib/permission_stubs";
 import bookmarkNotificationsForSelf from "../../lib/publications/bookmarkNotificationsForSelf";
+import chatNotificationsForSelf from "../../lib/publications/chatNotificationsForSelf";
+import googleScriptInfo from "../../lib/publications/googleScriptInfo";
 import pendingAnnouncementsForSelf from "../../lib/publications/pendingAnnouncementsForSelf";
 import pendingGuessesForSelf from "../../lib/publications/pendingGuessesForSelf";
 import configureEnsureGoogleScript from "../../methods/configureEnsureGoogleScript";
 import dismissBookmarkNotification from "../../methods/dismissBookmarkNotification";
-import dismissChatNotification from "../../methods/dismissChatNotification";
+import dismissChatNotifications from "../../methods/dismissChatNotifications";
 import dismissPendingAnnouncement from "../../methods/dismissPendingAnnouncement";
 import linkUserDiscordAccount from "../../methods/linkUserDiscordAccount";
 import setGuessState from "../../methods/setGuessState";
 import { guessURL } from "../../model-helpers";
+import partitionChatNotifications from "../chatNotificationGroups";
 import { requestDiscordCredential } from "../discord";
 import GoogleScriptInfo from "../GoogleScriptInfo";
 import { useGuessQueueNotifications } from "../hooks/persisted-state";
 import { useBlockReasons } from "../hooks/useBlockUpdate";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import indexedDisplayNames from "../indexedDisplayNames";
 import AnnouncementToast from "./AnnouncementToast";
 import CalendarTime from "./CalendarTime";
 import ChatMessage from "./ChatMessage";
 import CopyToClipboardButton from "./CopyToClipboardButton";
+import DingwordDigest from "./DingwordDigest";
 import { GuessConfidence, GuessDirection } from "./guessDetails";
 import Markdown from "./Markdown";
 import PuzzleAnswer from "./PuzzleAnswer";
 import { MinimumDesktopWidth } from "./PuzzlePage";
 import SpinnerTimer from "./SpinnerTimer";
+import { NavBarHeight } from "./styling/constants";
 
 // The fork's toasts and additions, in their own import chunk so upstream's
 // list above merges cleanly
@@ -71,6 +77,7 @@ import {
   CappedAnnouncementToast,
   CappedToastBody,
   CorrectWithEditButton,
+  forkChatToasts,
   GuessAnswerRow,
   renderForkChatNotification,
   useForkBookmarkToast,
@@ -620,6 +627,11 @@ const ProfileMissingMessage = ({ onDismiss }: { onDismiss: () => void }) => {
   );
 };
 
+const StyledChatNotificationBody = styled(Toast.Body)`
+  max-height: 11rem;
+  overflow-y: auto;
+`;
+
 const ChatNotificationMessage = ({
   cn,
   hunt,
@@ -637,7 +649,7 @@ const ChatNotificationMessage = ({
 }) => {
   const id = cn._id;
   const dismiss = useCallback(
-    () => dismissChatNotification.call({ chatNotificationId: id }),
+    () => dismissChatNotifications.call({ chatNotificationIds: [id] }),
     [id],
   );
 
@@ -678,7 +690,7 @@ const ChatNotificationMessage = ({
           <CalendarTime date={cn.createdAt} />
         </StyledNotificationTimestamp>
       </Toast.Header>
-      <Toast.Body>
+      <StyledChatNotificationBody>
         <div>
           <ChatMessage
             message={cn.content}
@@ -687,7 +699,7 @@ const ChatNotificationMessage = ({
             roles={roles}
           />
         </div>
-      </Toast.Body>
+      </StyledChatNotificationBody>
     </Toast>
   );
 };
@@ -796,11 +808,32 @@ const ReloadRequiredNotification = ({ reasons }: { reasons: string[] }) => {
 };
 
 const StyledToastContainer = styled(ToastContainer)`
-  z-index: 1050;
+  /* just below Bootstrap's dropdowns (1000), so an open menu draws over the toasts */
+  z-index: 999;
+  display: flex;
+  flex-direction: column-reverse;
+
+  /* I like these toasts packed a little more efficiently */
+  gap: 0.5rem;
+  max-height: calc(
+    100dvh - env(safe-area-inset-top, 0px) - ${NavBarHeight} - 1px
+  );
+  overflow: hidden;
+
+  /* the padding keeps the fade above the toasts unless they overflow */
+  padding: 3rem 1rem 1rem;
+  mask-image: linear-gradient(to bottom, transparent, black 3rem);
+
+  > * {
+    flex-shrink: 0;
+  }
 
   > *:not(:last-child) {
-    /* I like these toasts packed a little more efficiently */
-    margin-bottom: 0.5rem;
+    margin-bottom: 0;
+  }
+
+  .toast {
+    --bs-toast-bg: var(--bs-body-bg);
   }
 `;
 
@@ -912,16 +945,17 @@ const CookieWarningMessage = ({ onDismiss }: { onDismiss: () => void }) => {
 };
 
 const NotificationCenter = () => {
+  const user = useMeteorUser();
   const googleEnabled = useTracker(() => {
     return (
       !Flags.active("disable.google") &&
       !!ServiceConfiguration.configurations.findOne({ service: "google" })
     );
   }, []);
-  const admin = useTracker(() => isAdmin(Meteor.user()), []);
-  const hasGoogleAccount = useTracker(() => !!Meteor.user()?.googleAccount, []);
+  const admin = isAdmin(user);
+  const hasGoogleAccount = !!user.googleAccount;
   const needsGoogleScriptInfo = googleEnabled && (admin || hasGoogleAccount);
-  useSubscribe(needsGoogleScriptInfo ? "googleScriptInfo" : undefined);
+  useTypedSubscribe(needsGoogleScriptInfo ? googleScriptInfo : undefined);
   const showUpdateGoogleScript = useTracker(() => {
     return admin && needsGoogleScriptInfo
       ? GoogleScriptInfo.findOne()?.outOfDate
@@ -951,8 +985,8 @@ const NotificationCenter = () => {
   );
 
   const disableDingwords = useTracker(() => Flags.active("disable.dingwords"));
-  const chatNotificationsLoading = useSubscribe(
-    disableDingwords ? undefined : "chatNotifications",
+  const chatNotificationsLoading = useTypedSubscribe(
+    disableDingwords ? undefined : chatNotificationsForSelf,
   );
   const fork = useForkNotificationCenter(disableDingwords);
 
@@ -969,16 +1003,9 @@ const NotificationCenter = () => {
       !Flags.active("disable.discord"),
     [],
   );
-  const { hasOwnProfile, discordConfiguredByUser } = useTracker(() => {
-    const user = Meteor.user()!;
-    return {
-      hasOwnProfile: !!user.displayName,
-      discordConfiguredByUser: !!user.discordAccount,
-    };
-  }, []);
-
-  const selfUserId = useTracker(() => Meteor.userId()!, []);
-  const self = useTracker(() => Meteor.user(), []);
+  const selfUserId = user._id;
+  const hasOwnProfile = !!user.displayName;
+  const discordConfiguredByUser = !!user.discordAccount;
   // Lookup tables to support guesses/pendingAnnouncements/chatNotifications/bookmarkNotifications
   const hunts = useTracker(
     () =>
@@ -1009,7 +1036,6 @@ const NotificationCenter = () => {
   );
   const guesses = useTracker(() => {
     if (loading) return [];
-    const user = Meteor.user();
     const shownHunts = [...hunts.values()]
       .filter(
         (hunt) =>
@@ -1039,16 +1065,23 @@ const NotificationCenter = () => {
     )
       .fetch()
       .filter((g) => puzzles.has(g.puzzle));
-  }, [loading, hunts, recentGuessEpoch, guessQueueNotifications, puzzles]);
+  }, [
+    loading,
+    user,
+    hunts,
+    recentGuessEpoch,
+    guessQueueNotifications,
+    puzzles,
+  ]);
   const pendingAnnouncements = useTracker(
     () =>
       loading
         ? []
         : PendingAnnouncements.find(
-            { user: Meteor.userId()! },
+            { user: selfUserId },
             { sort: { createdAt: 1 } },
           ).fetch(),
-    [loading],
+    [loading, selfUserId],
   );
   const chatNotifications = useTracker(
     () =>
@@ -1062,15 +1095,22 @@ const NotificationCenter = () => {
       ? []
       : BookmarkNotifications.find({}, { sort: { createdAt: 1 } }).fetch(),
   );
-  const rolesForChat = useTracker(() => {
+  const rolesForChat = useMemo(() => {
     const hunts = new Set(chatNotifications.map((cn) => cn.hunt));
     const roles = new Map(
       [...hunts].map((huntId) => {
-        return [huntId, listAllRolesForHunt(Meteor.user(), { _id: huntId })];
+        return [huntId, listAllRolesForHunt(user, { _id: huntId })];
       }),
     );
     return roles;
-  }, [chatNotifications]);
+  }, [chatNotifications, user]);
+  const { mentions, dingwordGroups } = useMemo(
+    () =>
+      // fork: a toast for each, rather than upstream's digest
+      forkChatToasts(chatNotifications) ??
+      partitionChatNotifications(chatNotifications, selfUserId, rolesForChat),
+    [chatNotifications, selfUserId, rolesForChat],
+  );
 
   const [hideUpdateGoogleScriptMessage, setHideUpdateGoogleScriptMessage] =
     useState(false);
@@ -1133,6 +1173,9 @@ const NotificationCenter = () => {
   }
 
   // Build a list of uninstantiated messages with their props, then create them
+  //
+  // The first message goes in the bottom corner and the rest stack up above it,
+  // so put the most important messages first.
   const messages = [] as React.JSX.Element[];
 
   if (pendingUpdate && blockReasons.length > 0) {
@@ -1191,7 +1234,7 @@ const NotificationCenter = () => {
         puzzle={puzzle}
         hunt={hunt}
         guesser={displayNames.get(g.createdBy) ?? "???"}
-        canOperate={userHasPermissionForAction(self, hunt, "operateGuessQueue")}
+        canOperate={userHasPermissionForAction(user, hunt, "operateGuessQueue")}
         onDismiss={dismissGuess}
       />,
     );
@@ -1210,7 +1253,7 @@ const NotificationCenter = () => {
     );
   });
 
-  chatNotifications.forEach((cn) => {
+  mentions.forEach((cn) => {
     const hunt = hunts.get(cn.hunt);
     const puzzle = puzzles.get(cn.puzzle);
     if (!hunt || !puzzle) return;
@@ -1241,13 +1284,20 @@ const NotificationCenter = () => {
     );
   });
 
+  messages.push(
+    <DingwordDigest
+      key="dingwords"
+      groups={dingwordGroups}
+      hunts={hunts}
+      puzzles={puzzles}
+      displayNames={displayNames}
+    />,
+  );
+
   return (
     <>
       {cookieCheckFrames}
-      <StyledToastContainer
-        position="bottom-end"
-        className="p-3 position-fixed"
-      >
+      <StyledToastContainer position="bottom-end" className="position-fixed">
         {fork.arrange(messages, { hunts, puzzles })}
       </StyledToastContainer>
     </>

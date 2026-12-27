@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import React, { useCallback, useMemo } from "react";
 import Alert from "react-bootstrap/Alert";
@@ -22,6 +21,7 @@ import undestroyHunt from "../../methods/undestroyHunt";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import useForkHuntSubscriptions from "../hooks/fork/useForkHuntSubscriptions";
 import useDocumentTitle from "../hooks/useDocumentTitle";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import HuntPuzzlesLoadingContext from "./HuntPuzzlesLoadingContext";
 import Markdown from "./Markdown";
@@ -69,18 +69,14 @@ const HuntDeletedError = React.memo(
 const HuntMemberError = React.memo(
   ({ hunt, canJoin }: { hunt: HuntType; canJoin: boolean }) => {
     const { t } = useTranslation();
-
+    const user = useMeteorUser();
     const join = useCallback(() => {
-      const user = Meteor.user();
-      if (!user) {
-        return;
-      }
       const email = primaryEmail(user);
       if (!email) {
         return;
       }
       addHuntUser.call({ huntId: hunt._id, email });
-    }, [hunt._id]);
+    }, [hunt._id, user]);
 
     const joinButton = useMemo(() => {
       if (canJoin) {
@@ -127,16 +123,12 @@ const HuntApp = React.memo(() => {
   const loading = huntLoading();
 
   const hunt = useTracker(() => Hunts.findOneAllowingDeleted(huntId), [huntId]);
-  const { member, canUndestroy, canJoin, mustAcceptTerms } = useTracker(() => {
-    const user = Meteor.user();
-    const termsAccepted = user?.huntTermsAcceptedAt?.[huntId] ?? false;
-    return {
-      member: user?.hunts?.includes(huntId) ?? false,
-      canUndestroy: userMayUpdateHunt(user, hunt),
-      canJoin: userHasPermissionForAction(user, hunt, "inviteUsers"),
-      mustAcceptTerms: hunt?.termsOfUse && !termsAccepted,
-    };
-  }, [huntId, hunt]);
+  const user = useMeteorUser();
+  const member = user.hunts?.includes(huntId) ?? false;
+  const canUndestroy = userMayUpdateHunt(user, hunt);
+  const canJoin = userHasPermissionForAction(user, hunt, "inviteUsers");
+  const termsAccepted = user.huntTermsAcceptedAt?.[huntId] ?? false;
+  const mustAcceptTerms = hunt?.termsOfUse && !termsAccepted;
 
   const acceptTerms = useCallback(
     () => acceptUserHuntTerms.call({ huntId }),

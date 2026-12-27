@@ -1,6 +1,7 @@
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
 import boardPeopleForHunt from "../../lib/publications/boardPeopleForHunt";
+import { loggedIn } from "../access";
 import definePublication from "./definePublication";
 
 const PERSON_FIELDS = {
@@ -21,6 +22,7 @@ const huntFields = ({
   );
 
 definePublication(boardPeopleForHunt, {
+  access: loggedIn,
   async run({ huntId }) {
     if (!this.userId) {
       return [];

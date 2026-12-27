@@ -6,6 +6,7 @@ import voiceDingwordVocabulary, {
   VOICE_DINGWORD_VOCABULARY_COLLECTION,
   vocabularyId,
 } from "../../lib/publications/voiceDingwordVocabulary";
+import { anyone } from "../access";
 import voiceDingwordsAllowed from "../voiceDingwordsAllowed";
 import definePublication from "./definePublication";
 
@@ -42,6 +43,7 @@ export function inTurns(lists: string[][]): string[] {
 // while its own gate (the same settings) is open, so a change there tears the
 // subscription down, and reportCallSpeech checks everything again anyway.
 definePublication(voiceDingwordVocabulary, {
+  access: anyone,
   async run({ huntId, puzzleId }) {
     const self = this.userId;
     if (!self) {

@@ -1,4 +1,9 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render as rtlRender,
+  screen,
+} from "@testing-library/react";
 import { assert } from "chai";
 import sinon from "sinon";
 import ReadingCheck from "../../../../imports/client/components/ReadingCheck";
@@ -6,6 +11,10 @@ import VoiceSamplePanel from "../../../../imports/client/components/VoiceSampleP
 import Transcriber from "../../../../imports/client/voice/Transcriber";
 import voiceModelLocation from "../../../../imports/methods/voiceModelLocation";
 import voiceSamplePassage from "../../../../imports/methods/voiceSamplePassage";
+import { LoggedIn, stubMeteorUser } from "../../fork/client/loggedIn";
+
+const render = (ui: Parameters<typeof rtlRender>[0]) =>
+  rtlRender(ui, { wrapper: LoggedIn });
 
 // Reading aloud and recording a voice sample load the model while the
 // reader reads. Stopping either before it has loaded (Cancel, or leaving
@@ -22,6 +31,7 @@ describe("stopping a reading while the model loads", function () {
   let audioContext: AudioContext;
 
   beforeEach(function () {
+    stubMeteorUser();
     unhandled = [];
     window.addEventListener("unhandledrejection", onUnhandled);
     sinon

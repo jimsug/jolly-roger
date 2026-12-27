@@ -1,14 +1,7 @@
 import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import type React from "react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import Alert from "react-bootstrap/Alert";
 import Col from "react-bootstrap/Col";
 import FormCheck from "react-bootstrap/FormCheck";
@@ -24,12 +17,14 @@ import guessTitleFromUrl from "../../../../lib/guessTitleFromUrl";
 import Hunts from "../../../../lib/models/Hunts";
 import { recentTagName } from "../../../../lib/recentTags";
 import { tagsAfterEdit } from "../../../../lib/tagNames";
+import { Url } from "../../../../lib/typedModel/regexes";
 import { useAddPuzzleHuntRecentTags } from "../../../hooks/persisted-state";
 import useTagSynonyms from "../../../hooks/useTagSynonyms";
 import LabelledRadioGroup from "../../LabelledRadioGroup";
 import type {
   PuzzleModalFormSubmitPayload,
   UsePuzzleFormArgs,
+  UsePuzzleFormDefaults,
   UsePuzzleFormResult,
 } from "../../PuzzleFormHelpers";
 import { PuzzleModalFormSubmitState } from "../../PuzzleFormHelpers";
@@ -50,13 +45,9 @@ export interface ForkPuzzleFormSubmitPayload
   lockedSummary?: string;
 }
 
-// Fields to fill in as the form opens, e.g. a group's tags when adding a
-// puzzle to it, or the page the bookmarklet was clicked on
-export type PuzzleModalFormPrefill = {
-  title?: string;
-  url?: string;
-  tagIds?: string[];
-};
+// Fields to fill in as the form opens, e.g. a group's tags (by name) when
+// adding a puzzle to it, or the page the bookmarklet was clicked on
+export type PuzzleModalFormPrefill = UsePuzzleFormDefaults;
 
 export interface UseForkPuzzleFormArgs
   extends Omit<UsePuzzleFormArgs, "onSubmit"> {
@@ -109,7 +100,9 @@ const useForkPuzzleForm = ({
 
   const [title, setTitle] = useState(puzzle?.title ?? defaultTitle);
   const [url, setUrl] = useState(puzzle?.url ?? defaults?.url ?? "");
-  const [tags, setTags] = useState(puzzle ? tagNamesForIds(puzzle.tags) : []);
+  const [tags, setTags] = useState(
+    puzzle ? tagNamesForIds(puzzle.tags) : (defaults?.tags ?? []),
+  );
   const [docType, setDocType] = useState<GdriveMimeTypesType | undefined>(
     puzzle ? undefined : "spreadsheet",
   );
@@ -117,7 +110,7 @@ const useForkPuzzleForm = ({
     puzzle ? puzzle.expectedAnswerCount : 1,
   );
   const [considerCompletedWithNoAnswer, setConsiderCompletedWithNoAnswer] =
-    useState(puzzle?.completedWithNoAnswer);
+    useState<boolean | undefined>(puzzle?.completedWithNoAnswer);
   const [locked, setLocked] = useState(puzzle?.locked ?? false);
   const [lockedSummary, setLockedSummary] = useState(
     puzzle?.lockedSummary ?? "",
@@ -157,13 +150,6 @@ const useForkPuzzleForm = ({
   // adds and removes what the edit did (see tagsAfterEdit). Unset when the
   // tags were replaced by a prefill.
   const tagsBefore = useRef<string[] | undefined>(undefined);
-  // prime() reads the tag names through a ref so that it stays the same
-  // function, as otherwise showOnMount would reopen the form whenever the
-  // hunt's tags change.
-  const tagNamesForIdsRef = useRef(tagNamesForIds);
-  useEffect(() => {
-    tagNamesForIdsRef.current = tagNamesForIds;
-  }, [tagNamesForIds]);
 
   const onTitleChange: NonNullable<FormControlProps["onChange"]> = useCallback(
     (event) => {
@@ -265,6 +251,10 @@ const useForkPuzzleForm = ({
     }
   }, [urlDirty, puzzle, url]);
 
+  // Mirror the server-side validation so a malformed URL gets a useful error
+  // instead of a generic failure.
+  const urlInvalid = currentUrl !== "" && !Url.test(currentUrl);
+
   const currentTags = useMemo(() => {
     if (!tagsDirty && puzzle) {
       return tagNamesForIds(puzzle.tags);
@@ -336,6 +326,16 @@ const useForkPuzzleForm = ({
 
   const submit = useCallback(
     (callback?: () => void) => {
+      if (urlInvalid) {
+        setErrorMessage(
+          t(
+            "puzzle.edit.invalidUrl",
+            "Enter a full URL including the domain, like https://example.com/puzzle.",
+          ),
+        );
+        setSubmitState(PuzzleModalFormSubmitState.FAILED);
+        return;
+      }
       setSubmitState(PuzzleModalFormSubmitState.SUBMITTING);
       const payload: ForkPuzzleFormSubmitPayload = {
         huntId,
@@ -343,7 +343,9 @@ const useForkPuzzleForm = ({
         url: currentUrl !== "" ? currentUrl : undefined, // Make sure we send undefined if url is falsy
         tags: tagsToSave(),
         expectedAnswerCount: currentExpectedAnswerCount,
-        completedWithNoAnswer: currentConsiderCompletedWithNoAnswer,
+        completedWithNoAnswer: currentConsiderCompletedWithNoAnswer
+          ? true
+          : undefined,
       };
       if (docType) {
         payload.docType = docType;
@@ -410,6 +412,7 @@ const useForkPuzzleForm = ({
       huntId,
       currentTitle,
       currentUrl,
+      urlInvalid,
       currentTags,
       tagsToSave,
       propsTags,
@@ -429,7 +432,7 @@ const useForkPuzzleForm = ({
   const reset = useCallback(() => {
     setTitle(puzzle?.title ?? defaultTitle);
     setUrl(puzzle?.url ?? defaults?.url ?? "");
-    setTags(puzzle ? tagNamesForIds(puzzle.tags) : []);
+    setTags(puzzle ? tagNamesForIds(puzzle.tags) : (defaults?.tags ?? []));
     setExpectedAnswerCount(puzzle ? puzzle.expectedAnswerCount : 1);
     setDocType(puzzle ? undefined : "spreadsheet");
     setConsiderCompletedWithNoAnswer(puzzle?.completedWithNoAnswer);
@@ -449,7 +452,14 @@ const useForkPuzzleForm = ({
     lastGuessedTitle.current = puzzle ? undefined : defaultTitleGuess;
     tagsPrefilled.current = false;
     tagsBefore.current = undefined;
-  }, [puzzle, defaultTitle, defaultTitleGuess, defaults?.url, tagNamesForIds]);
+  }, [
+    puzzle,
+    defaultTitle,
+    defaultTitleGuess,
+    defaults?.url,
+    defaults?.tags,
+    tagNamesForIds,
+  ]);
 
   const prime = useCallback((prefill?: PuzzleModalFormPrefill) => {
     if (prefill?.title !== undefined) {
@@ -468,8 +478,10 @@ const useForkPuzzleForm = ({
         lastGuessedTitle.current = guessed;
       }
     }
-    if (prefill?.tagIds !== undefined) {
-      setTags(tagNamesForIdsRef.current([...new Set(prefill.tagIds)]));
+    // Upstream's list opens the form with no tags for its own Add button, which
+    // here leaves alone whatever tags someone already typed
+    if (prefill?.tags !== undefined && prefill.tags.length > 0) {
+      setTags([...new Set(prefill.tags)]);
       setTagsDirty(true);
       tagsPrefilled.current = true;
       tagsBefore.current = undefined;
@@ -571,6 +583,9 @@ const useForkPuzzleForm = ({
             disabled={disableForm}
             onChange={onUrlChange}
             value={currentUrl}
+            isInvalid={
+              submitState === PuzzleModalFormSubmitState.FAILED && urlInvalid
+            }
           />
           {allowDuplicateUrlsCheckbox}
         </Col>

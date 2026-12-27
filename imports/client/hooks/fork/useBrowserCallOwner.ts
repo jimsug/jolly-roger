@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import type React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +11,7 @@ import type {
 import { raiseFindMeNotification } from "../../browserCall";
 import { useBrowserCallTab } from "../useBrowserCall";
 import type { Action, CallState } from "../useCallState";
+import { useMeteorUser } from "../useMeteorUser";
 import useSpeakingPeers from "../useSpeakingPeers";
 import type { JoinCallOptions } from "./callReducer";
 import { isInCall } from "./callReducer";
@@ -66,6 +66,7 @@ export default function useBrowserCallOwner({
   joinCall: (options?: JoinCallOptions) => void;
 }) {
   const inCall = isInCall(state);
+  const self = useMeteorUser();
   const browserCallTab = useBrowserCallTab();
   const { t } = useTranslation();
 
@@ -98,20 +99,17 @@ export default function useBrowserCallOwner({
     if (!inCall) {
       return { people: [], speakingKeys: [] };
     }
-    const self = Meteor.user();
-    const selfPerson: BrowserCallPerson[] = self
-      ? [
-          {
-            userId: self._id,
-            displayName: self.displayName ?? "",
-            discordAccount: self.discordAccount,
-            isSelf: true,
-            muted: effectivelyMuted,
-            deafened,
-            speaking: false,
-          },
-        ]
-      : [];
+    const selfPerson: BrowserCallPerson[] = [
+      {
+        userId: self._id,
+        displayName: self.displayName ?? "",
+        discordAccount: self.discordAccount,
+        isSelf: true,
+        muted: effectivelyMuted,
+        deafened,
+        speaking: false,
+      },
+    ];
     const others = state.otherPeers.map((peer): BrowserCallPerson => {
       const user = MeteorUsers.findOne(peer.createdBy);
       return {
@@ -131,7 +129,7 @@ export default function useBrowserCallOwner({
         ...state.otherPeers.map((peer) => peer._id),
       ],
     };
-  }, [inCall, state.otherPeers, effectivelyMuted, deafened]);
+  }, [inCall, state.otherPeers, effectivelyMuted, deafened, self]);
 
   const browserCallState = useMemo(
     (): BrowserCallState => ({

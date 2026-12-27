@@ -5,6 +5,8 @@ import { assert } from "chai";
 import sinon from "sinon";
 import MeteorUsers from "../../../../imports/lib/models/MeteorUsers";
 import Peers from "../../../../imports/lib/models/mediasoup/Peers";
+import Puzzles from "../../../../imports/lib/models/Puzzles";
+import mediasoupMetadataAll from "../../../../imports/lib/publications/mediasoupMetadataAll";
 import { PRESENCE_BATCH_MS } from "../../../../imports/server/BatchedPublisher";
 import Subscribers from "../../../../imports/server/models/Subscribers";
 import serverId from "../../../../imports/server/serverId";
@@ -24,8 +26,8 @@ describe("subscriber presence", function () {
   let huntId: string;
   let memberId: string;
   let outsiderId: string;
-  const puzzleId = Random.id();
-  const topic = `puzzle:${puzzleId}`;
+  let puzzleId: string;
+  let topic: string;
 
   const addSubscriber = (user: string, visible: boolean | string) =>
     Subscribers.insertAsync({
@@ -53,6 +55,16 @@ describe("subscriber presence", function () {
     await MeteorUsers.updateAsync(outsiderId, {
       $set: { displayName: "Outsider", hunts: [] },
     });
+    puzzleId = await asUser(memberId, () =>
+      Puzzles.insertAsync({
+        hunt: huntId,
+        title: "Presence puzzle",
+        tags: [],
+        answers: [],
+        expectedAnswerCount: 1,
+      }),
+    );
+    topic = `puzzle:${puzzleId}`;
   });
 
   let subs: StubSubscription[] = [];
@@ -75,12 +87,14 @@ describe("subscriber presence", function () {
   const liveChangeTimeout = PRESENCE_BATCH_MS * 5;
 
   describe("subscribers.inc", function () {
-    it("only records a puzzle topic that names a puzzle", async function () {
-      const context = { puzzle: puzzleId, hunt: huntId, visible: true };
+    it("only records a hunt member on a puzzle that exists", async function () {
+      const context = { visible: true };
       for (const name of [
         "puzzle:__proto__",
         "puzzle:constructor",
         `${topic}x`,
+        `puzzle:${Random.id()}`,
+        "operators",
       ]) {
         await publishHandler("subscribers.inc").call(
           stub(memberId),
@@ -88,52 +102,23 @@ describe("subscriber presence", function () {
           context,
         );
       }
-      assert.equal(await Subscribers.find({}).countAsync(), 0);
-
       await publishHandler("subscribers.inc").call(
-        stub(memberId),
+        stub(outsiderId),
         topic,
         context,
       );
-      await publishHandler("subscribers.inc").call(
-        stub(memberId),
-        "operators",
-        { [huntId]: true },
-      );
-      assert.sameMembers(
-        (await Subscribers.find({}).fetchAsync()).map((s) => s.name),
-        [topic, "operators"],
-      );
-    });
-  });
+      assert.equal(await Subscribers.find({}).countAsync(), 0);
 
-  describe("subscribers.counts", function () {
-    it("sends the first counts at once and a burst of arrivals as one change", async function () {
-      await addSubscriber(memberId, true);
-      const sub = stub(memberId);
-      const changed = sinon.spy(sub, "changed");
-      await publishHandler("subscribers.counts").call(sub, { hunt: huntId });
-      const counts = sub.published("subscribers.counts");
-      assert.equal(
-        counts.get(topic)?.value,
-        1,
-        "The first snapshot isn't held back",
-      );
-
-      // Three more people open the puzzle at once
-      await withWriteFence(async () => {
-        for (let i = 0; i < 3; i++) {
-          await addSubscriber(Random.id(), true);
-        }
+      // The hunt comes from the puzzle, whatever the client says
+      await publishHandler("subscribers.inc").call(stub(memberId), topic, {
+        ...context,
+        hunt: Random.id(),
       });
-      await waitForAssertion(() => {
-        assert.equal(counts.get(topic)?.value, 4);
-      }, liveChangeTimeout);
-      assert.equal(
-        changed.callCount,
-        1,
-        "One change for the burst, not one per arrival",
-      );
+      const rows = await Subscribers.find({}).fetchAsync();
+      assert.lengthOf(rows, 1);
+      assert.equal(rows[0]!.name, topic);
+      assert.equal(rows[0]!.context.hunt, huntId);
+      assert.equal(rows[0]!.context.puzzle, puzzleId);
     });
   });
 
@@ -186,6 +171,18 @@ describe("subscriber presence", function () {
       await waitForAssertion(() => {
         assert.isFalse(published.has(`${topic}:${memberId}`));
       }, liveChangeTimeout);
+    });
+
+    it("publishes nothing to non-members or anonymous subscribers", async function () {
+      await addSubscriber(memberId, true);
+      for (const userId of [outsiderId, null]) {
+        const sub = stub(userId);
+        assert.deepEqual(
+          await publishHandler("subscribers.fetch").call(sub, topic),
+          [],
+        );
+        assert.equal(sub.published("subscribers").size, 0);
+      }
     });
   });
 
@@ -278,7 +275,7 @@ describe("subscriber presence", function () {
     });
   });
 
-  describe("mediasoup:metadataAll", function () {
+  describe("Mediasoup.publications.metadataAll", function () {
     it("publishes the hunt's peers to members only", async function () {
       await asUser(memberId, () =>
         Peers.insertAsync({
@@ -303,9 +300,9 @@ describe("subscriber presence", function () {
         }),
       );
 
-      const cursor = await publishHandler("mediasoup:metadataAll").call(
+      const cursor = await publishHandler(mediasoupMetadataAll.name).call(
         stub(memberId),
-        huntId,
+        { huntId },
       );
       const peers = await cursor.fetchAsync();
       assert.lengthOf(peers, 1);
@@ -317,14 +314,15 @@ describe("subscriber presence", function () {
         "Only what the solver column needs; a peer's tab id stays private",
       );
 
-      await assert.isRejected(
-        publishHandler("mediasoup:metadataAll").call(stub(outsiderId), huntId),
-        /Not a member/,
-      );
-      await assert.isRejected(
-        publishHandler("mediasoup:metadataAll").call(stub(null), huntId),
-        /Not logged in/,
-      );
+      // Refused access reads as an empty result
+      for (const userId of [outsiderId, null]) {
+        assert.deepEqual(
+          await publishHandler(mediasoupMetadataAll.name).call(stub(userId), {
+            huntId,
+          }),
+          [],
+        );
+      }
     });
   });
 });

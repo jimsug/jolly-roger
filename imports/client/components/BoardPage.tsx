@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { useCallback, useState } from "react";
 import Alert from "react-bootstrap/Alert";
@@ -17,6 +16,7 @@ import deleteBoard from "../../methods/deleteBoard";
 import ensureBoard from "../../methods/ensureBoard";
 import { focusBoardComment } from "../boardFrame";
 import { useBreadcrumb } from "../hooks/breadcrumb";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
 import type { BoardFocus } from "./board/BoardFocusContext";
 import BoardFocusContext from "./board/BoardFocusContext";
@@ -113,14 +113,15 @@ const RemoveBoardButton = ({ huntId }: { huntId: string }) => {
 
 const EmptyBoard = ({ huntId }: { huntId: string }) => {
   const { t } = useTranslation();
+  const user = useMeteorUser();
   const { hunt, canCreate, configured } = useTracker(() => {
     const current = Hunts.findOne(huntId);
     return {
       hunt: current,
-      canCreate: userMayWritePuzzlesForHunt(Meteor.user(), current),
+      canCreate: userMayWritePuzzlesForHunt(user, current),
       configured: !!Settings.findOne({ name: "board.service" }),
     };
-  }, [huntId]);
+  }, [huntId, user]);
   const archived = !!hunt?.isArchived;
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string>();
@@ -211,14 +212,11 @@ const BoardPage = () => {
       }),
     [huntId],
   );
-  const { user, canRemove } = useTracker(() => {
-    const current = Meteor.user();
+  const user = useMeteorUser();
+  const canRemove = useTracker(() => {
     const hunt = Hunts.findOne(huntId);
-    return {
-      user: current,
-      canRemove: userMayWritePuzzlesForHunt(current, hunt) && !hunt?.isArchived,
-    };
-  }, [huntId]);
+    return userMayWritePuzzlesForHunt(user, hunt) && !hunt?.isArchived;
+  }, [huntId, user]);
 
   if (disabled) {
     return (
@@ -230,7 +228,7 @@ const BoardPage = () => {
   if (loading()) {
     return <div>{t("common.loading", "loading")}...</div>;
   }
-  if (!board || !user) {
+  if (!board) {
     return <EmptyBoard huntId={huntId} />;
   }
 

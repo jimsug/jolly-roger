@@ -1,10 +1,10 @@
-import { check } from "meteor/check";
 import { Meteor } from "meteor/meteor";
 import Logger from "../../Logger";
 import Hunts from "../../lib/models/Hunts";
 import MeteorUsers from "../../lib/models/MeteorUsers";
-import { addUserToRoles, checkAdmin } from "../../lib/permission_stubs";
+import { addUserToRoles } from "../../lib/permission_stubs";
 import createHunt from "../../methods/createHunt";
+import { admin } from "../access";
 import addUsersToDiscordRole from "../addUsersToDiscordRole";
 import {
   finishSettingUpForkHunt,
@@ -29,19 +29,17 @@ const DEFAULT_TAGS = [
 ];
 
 defineMethod(createHunt, {
-  async run({ initialTags, ...arg }) {
-    check(this.userId, String);
-    checkAdmin(await MeteorUsers.findOneAsync(this.userId));
-
+  access: admin,
+  async run({ initialTags, ...arg }, { user }) {
     Logger.info("Creating a new hunt", arg);
 
     const huntId = await Hunts.insertAsync(arg);
     // Make the creator a member
-    await MeteorUsers.updateAsync(this.userId, {
+    await MeteorUsers.updateAsync(user._id, {
       $addToSet: { hunts: huntId },
     });
     // Make the creator hunt_owner/operator
-    await addUserToRoles(this.userId, huntId, ["hunt_owner", "operator"]);
+    await addUserToRoles(user._id, huntId, ["hunt_owner", "operator"]);
 
     await setUpForkHunt(huntId);
 

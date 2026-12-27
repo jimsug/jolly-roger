@@ -19,6 +19,15 @@ enum AudioConfigStatus {
   STREAMING = "streaming",
 }
 
+type AudioConfigState =
+  | { status: AudioConfigStatus.IDLE | AudioConfigStatus.REQUESTING_STREAM }
+  | { status: AudioConfigStatus.STREAM_ERROR; error: string }
+  | {
+      status: AudioConfigStatus.STREAMING;
+      stream: MediaStream;
+      audioContext: AudioContext;
+    };
+
 export const PREFERRED_AUDIO_DEVICE_STORAGE_KEY = "preferredAudioDevice";
 
 const AudioSelfTest = styled.div`
@@ -46,7 +55,9 @@ const Spectrogram = styled.div`
 // The fork's microphone settings go just below the input device. Upstream's
 // tailwind branch deletes this file: they go after its AudioDeviceSelector.
 const AudioConfig = ({ children }: { children?: React.ReactNode }) => {
-  const [status, setStatus] = useState(AudioConfigStatus.IDLE);
+  const [state, setState] = useState<AudioConfigState>({
+    status: AudioConfigStatus.IDLE,
+  });
   const [preferredDeviceId, setPreferredDeviceId] = useState<
     string | undefined
   >(() => {
@@ -56,11 +67,6 @@ const AudioConfig = ({ children }: { children?: React.ReactNode }) => {
   });
   const [knownDevices, setKnownDevices] = useState<MediaDeviceInfo[]>([]);
   const [loopback, setLoopback] = useState(false);
-  const [stream, setStream] = useState<MediaStream | undefined>(undefined);
-  const [audioContext, setAudioContext] = useState<AudioContext | undefined>(
-    undefined,
-  );
-  const [error, setError] = useState<string | undefined>(undefined);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -134,7 +140,7 @@ const AudioConfig = ({ children }: { children?: React.ReactNode }) => {
     (_e: React.MouseEvent<HTMLButtonElement>) => {
       void (async () => {
         if (navigator.mediaDevices) {
-          setStatus(AudioConfigStatus.REQUESTING_STREAM);
+          setState({ status: AudioConfigStatus.REQUESTING_STREAM });
           const freshPreferredAudioDeviceId =
             localStorage.getItem(PREFERRED_AUDIO_DEVICE_STORAGE_KEY) ??
             undefined;
@@ -143,21 +149,18 @@ const AudioConfig = ({ children }: { children?: React.ReactNode }) => {
           try {
             mediaStream = await getAudioStream(freshPreferredAudioDeviceId);
           } catch (e) {
-            setStatus(AudioConfigStatus.STREAM_ERROR);
-            setError(`Couldn't get local microphone: ${(e as Error).message}`);
+            setState({
+              status: AudioConfigStatus.STREAM_ERROR,
+              error: `Couldn't get local microphone: ${(e as Error).message}`,
+            });
             return;
           }
 
-          const AudioContext =
-            window.AudioContext ||
-            (window as { webkitAudioContext?: AudioContext })
-              .webkitAudioContext;
-          const newAudioContext = new AudioContext();
-          // Be sure to set audioContext *before* setting status to STREAMING, lest we try
-          // to pass an undefined audioContext to a child component
-          setStream(mediaStream);
-          setAudioContext(newAudioContext);
-          setStatus(AudioConfigStatus.STREAMING);
+          setState({
+            status: AudioConfigStatus.STREAMING,
+            stream: mediaStream,
+            audioContext: new AudioContext(),
+          });
 
           // Hook up stream to loopback element.  Don't worry, it starts out muted.
           const audio = audioRef.current;
@@ -172,10 +175,11 @@ const AudioConfig = ({ children }: { children?: React.ReactNode }) => {
           // for additional background.
           updateDeviceList();
         } else {
-          setStatus(AudioConfigStatus.STREAM_ERROR);
-          setError(
-            "Couldn't get local microphone: browser denies access on non-HTTPS origins",
-          );
+          setState({
+            status: AudioConfigStatus.STREAM_ERROR,
+            error:
+              "Couldn't get local microphone: browser denies access on non-HTTPS origins",
+          });
         }
       })();
     },
@@ -184,14 +188,13 @@ const AudioConfig = ({ children }: { children?: React.ReactNode }) => {
 
   const onStopButtonClicked = useCallback(
     (_e: React.MouseEvent<HTMLButtonElement>) => {
-      if (stream) {
-        stream.getTracks().forEach((t) => t.stop());
+      if (state.status === AudioConfigStatus.STREAMING) {
+        state.stream.getTracks().forEach((t) => t.stop());
       }
-      setStatus(AudioConfigStatus.IDLE);
-      setStream(undefined);
+      setState({ status: AudioConfigStatus.IDLE });
       setLoopback(false);
     },
-    [stream],
+    [state],
   );
 
   const toggleLoopback = useCallback(() => {
@@ -249,7 +252,9 @@ const AudioConfig = ({ children }: { children?: React.ReactNode }) => {
       </FormGroup>
       {children}
 
-      {error ? <Alert variant="danger">{error}</Alert> : null}
+      {state.status === AudioConfigStatus.STREAM_ERROR ? (
+        <Alert variant="danger">{state.error}</Alert>
+      ) : null}
       <p>
         {t(
           "profile.audioConfig.testAudio.intro",
@@ -293,7 +298,7 @@ const AudioConfig = ({ children }: { children?: React.ReactNode }) => {
         </li>
       </ul>
 
-      {status !== AudioConfigStatus.STREAMING ? (
+      {state.status !== AudioConfigStatus.STREAMING ? (
         <Button variant="secondary" onClick={onStartButtonClicked}>
           {t("profile.audioConfig.testAudio.start", "Start")}
         </Button>
@@ -338,12 +343,12 @@ const AudioConfig = ({ children }: { children?: React.ReactNode }) => {
           <div>-100dBFS</div>
         </SpectrogramYAxisLabels>
         <Spectrogram>
-          {status === AudioConfigStatus.STREAMING && (
+          {state.status === AudioConfigStatus.STREAMING && (
             <Spectrum
               width={600}
               height={400}
-              audioContext={audioContext!}
-              stream={stream!}
+              audioContext={state.audioContext}
+              stream={state.stream}
               barCount={128}
               throttleFps={60}
               barFloor={0}

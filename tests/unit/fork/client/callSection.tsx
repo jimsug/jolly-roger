@@ -1,12 +1,13 @@
 import {
   cleanup,
   fireEvent,
-  render,
+  render as rtlRender,
   screen,
   within,
 } from "@testing-library/react";
 import { assert } from "chai";
 import type React from "react";
+import sinon from "sinon";
 import { ThemeProvider } from "styled-components";
 import type { VoiceTranscriptionControls } from "../../../../imports/client/components/fork/call";
 import {
@@ -18,6 +19,10 @@ import {
 } from "../../../../imports/client/components/fork/call";
 import { lightTheme } from "../../../../imports/client/theme";
 import type { PeerType } from "../../../../imports/lib/models/mediasoup/Peers";
+import { LoggedIn, stubMeteorUser } from "./loggedIn";
+
+const render = (ui: Parameters<typeof rtlRender>[0]) =>
+  rtlRender(ui, { wrapper: LoggedIn });
 
 const peer = (id: string, muted: boolean): PeerType => ({
   _id: id,
@@ -39,8 +44,13 @@ const themed = (children: React.ReactNode) => (
 );
 
 describe("CallSection's fork slots", function () {
+  beforeEach(function () {
+    stubMeteorUser();
+  });
+
   afterEach(function () {
     cleanup();
+    sinon.restore();
   });
 
   it("lists unmuted callers first, each group in its own order", function () {

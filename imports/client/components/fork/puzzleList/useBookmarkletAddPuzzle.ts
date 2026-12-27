@@ -11,7 +11,7 @@ import type { PuzzleModalFormHandle } from "../../PuzzleModalForm";
 export default function useBookmarkletAddPuzzle(
   huntId: string,
   allPuzzles: PuzzleType[],
-  addModal: RefObject<RefObject<PuzzleModalFormHandle | null> | null>,
+  addModal: RefObject<PuzzleModalFormHandle | null>,
 ) {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -35,7 +35,7 @@ export default function useBookmarkletAddPuzzle(
       return;
     }
     // Only operators have the add form; for anyone else the list just loads
-    const form = addModal.current?.current;
+    const form = addModal.current;
     if (form) {
       form.reset();
       form.show({

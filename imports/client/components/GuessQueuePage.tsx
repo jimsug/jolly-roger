@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
 import { faEraser } from "@fortawesome/free-solid-svg-icons/faEraser";
@@ -40,6 +39,7 @@ import { compileForkGuessMatcher as compileGuessMatcher } from "../fork/search";
 import { useBreadcrumb } from "../hooks/breadcrumb";
 import { useGuessQueueNotificationsForHunt } from "../hooks/persisted-state";
 import useFocusRefOnFindHotkey from "../hooks/useFocusRefOnFindHotkey";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import useObservedFind from "../hooks/useObservedFind";
 import useSearchString from "../hooks/useSearchString";
 import useTypedSubscribe from "../hooks/useTypedSubscribe";
@@ -419,10 +419,8 @@ const GuessQueuePage = () => {
     () => (loading ? new Map<string, string>() : indexedDisplayNames()),
     [loading],
   );
-  const canEdit = useTracker(
-    () => userHasPermissionForAction(Meteor.user(), hunt, "operateGuessQueue"),
-    [hunt],
-  );
+  const user = useMeteorUser();
+  const canEdit = userHasPermissionForAction(user, hunt, "operateGuessQueue");
   const notifyByDefault = useGuessQueueNotifyByDefault(hunt);
   const showNotifications = explicitShowNotifications ?? notifyByDefault;
   const [shownGuesses, stateFilter] = useGuessStateFilter();

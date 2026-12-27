@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { faBullhorn } from "@fortawesome/free-solid-svg-icons/faBullhorn";
 import { faFaucet } from "@fortawesome/free-solid-svg-icons/faFaucet";
@@ -12,7 +11,6 @@ import { useTranslation } from "react-i18next";
 import { NavLink, useParams } from "react-router";
 import styled, { css } from "styled-components";
 import Hunts from "../../lib/models/Hunts";
-import { userHasPermissionForAction } from "../../lib/permission_stubs";
 import useForkHuntNav from "./fork/huntNav/useForkHuntNav";
 import { mediaBreakpointDown } from "./styling/responsive";
 
@@ -149,15 +147,10 @@ const huntNavUi = {
 
 const HuntNav = () => {
   const huntId = useParams<"huntId">().huntId!;
-  const hunt = useTracker(() => Hunts.findOne(huntId)!, [huntId]);
-  const { canUpdate } = useTracker(() => {
-    return {
-      canUpdate: userHasPermissionForAction(Meteor.user(), hunt, "editPuzzles"),
-    };
-  }, [hunt]);
+  const hunt = useTracker(() => Hunts.findOne(huntId), [huntId]);
   const { t } = useTranslation();
   // The fork's bar (fork/huntNav) stands in for the one below
-  const forkNav = useForkHuntNav(huntId, hunt, canUpdate, huntNavUi);
+  const forkNav = useForkHuntNav(huntId, hunt, huntNavUi);
   if (forkNav) return forkNav;
 
   if (huntId && hunt) {
@@ -222,18 +215,16 @@ const HuntNav = () => {
           </StyledPuzzleListLinkLabel>
         </StyledPuzzleListLinkAnchor>
 
-        {/* Show firehose link only to users that may update puzzles */}
-        {canUpdate && (
-          <StyledPuzzleListLinkAnchor
-            to={`/hunts/${huntId}/firehose`}
-            title={t("chat.firehose.title", "Firehose")}
-          >
-            <MenuIcon icon={faFaucet} />
-            <StyledPuzzleListLinkLabel>
-              {t("chat.firehose.title", "Firehose")}
-            </StyledPuzzleListLinkLabel>
-          </StyledPuzzleListLinkAnchor>
-        )}
+        <StyledPuzzleListLinkAnchor
+          to={`/hunts/${huntId}/firehose`}
+          title={t("chat.firehose.title", "Firehose")}
+        >
+          <MenuIcon icon={faFaucet} />
+          <StyledPuzzleListLinkLabel>
+            {t("chat.firehose.title", "Firehose")}
+          </StyledPuzzleListLinkLabel>
+        </StyledPuzzleListLinkAnchor>
+
         {huntLink}
       </JRLinkList>
     );

@@ -90,7 +90,13 @@ server](https://webrtc.org/getting-started/turn-server) for robust audio chat
   connectivity. To list several URLs, separate them with commas (e.g.
   `turn:turn.example.com:80,turn:turn.example.com:443?transport=tcp`).
 
-- `$TURN_SECRET` - the secret needed to authenticate with `$TURN_SERVER`.
+- `$TURN_SECRET` - the secret shared with `$TURN_SERVER`, used to generate
+  short-lived credentials for each connection (`use-auth-secret` in coturn).
+
+- `$TURN_USERNAME` and `$TURN_CREDENTIAL` - a fixed username and password for
+  `$TURN_SERVER`, for TURN servers that don't support a shared secret. Ignored if
+  `$TURN_SECRET` is set. Prefer `$TURN_SECRET` where possible: these are sent to
+  the browser of everyone who joins a call, and work until you change them.
 
 - `$TURN_USERNAME` - if your `$TURN_SERVER` doesn't use a shared secret (as
   hosted TURN services often don't), the static username to use instead.

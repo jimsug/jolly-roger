@@ -8,10 +8,14 @@ import {
   huntsUserIsOperatorFor,
   addUserToRole as serverAddUserToRole,
 } from "../../imports/lib/permission_stubs";
+import allProfiles from "../../imports/lib/publications/allProfiles";
+import avatars from "../../imports/lib/publications/avatars";
+import displayNames from "../../imports/lib/publications/displayNames";
+import huntRoles from "../../imports/lib/publications/huntRoles";
 import TypedMethod from "../../imports/methods/TypedMethod";
 import createUserForTest from "../lib/createUserForTest";
 import resetDatabase from "../lib/resetDatabase";
-import { stabilize, subscribeAsync } from "./lib";
+import { stabilize } from "./lib";
 
 // To make these tests easier to setup, use these methods to punch through most
 // of our normal permissions. They don't even require that you be logged in.
@@ -39,10 +43,13 @@ const setUserCustomAvatar = new TypedMethod(
 );
 
 if (Meteor.isServer) {
+  const { anyone }: typeof import("../../imports/server/access") =
+    require("../../imports/server/access");
   const defineMethod: typeof import("../../imports/server/methods/defineMethod").default =
     require("../../imports/server/methods/defineMethod").default;
 
   defineMethod(addUserToRole, {
+    access: anyone,
     async run({ userId, scope, role }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -53,6 +60,7 @@ if (Meteor.isServer) {
   });
 
   defineMethod(createHunt, {
+    access: anyone,
     async run({ name }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -69,6 +77,7 @@ if (Meteor.isServer) {
   });
 
   defineMethod(joinHunt, {
+    access: anyone,
     async run({ huntId, userId }) {
       await MeteorUsers.updateAsync(userId, {
         $addToSet: { hunts: { $each: [huntId] } },
@@ -77,6 +86,7 @@ if (Meteor.isServer) {
   });
 
   defineMethod(setUserCustomAvatar, {
+    access: anyone,
     async run({ userId, customAvatar }) {
       if (!Meteor.isAppTest) {
         throw new Meteor.Error(500, "This code must not run in production");
@@ -88,6 +98,9 @@ if (Meteor.isServer) {
 }
 
 if (Meteor.isClient) {
+  const typedSubscribe = require("../../imports/client/typedSubscribe")
+    .default as typeof import("../../imports/client/typedSubscribe").default;
+
   describe("user profile publishes", function () {
     describe("displayNames", function () {
       it("behaves correctly", async function () {
@@ -128,7 +141,7 @@ if (Meteor.isClient) {
           "password",
         );
 
-        let huntSub = await subscribeAsync("displayNames", huntId);
+        let huntSub = await typedSubscribe.async(displayNames, { huntId });
 
         assert.sameMembers(
           await MeteorUsers.find(
@@ -141,7 +154,9 @@ if (Meteor.isClient) {
 
         huntSub.stop();
         await stabilize();
-        huntSub = await subscribeAsync("displayNames", otherHuntId);
+        huntSub = await typedSubscribe.async(displayNames, {
+          huntId: otherHuntId,
+        });
 
         assert.sameMembers(
           await MeteorUsers.find(
@@ -222,7 +237,7 @@ if (Meteor.isClient) {
           "password",
         );
 
-        let huntSub = await subscribeAsync("avatars", huntId);
+        let huntSub = await typedSubscribe.async(avatars, { huntId });
 
         assert.sameMembers(
           (
@@ -239,7 +254,7 @@ if (Meteor.isClient) {
 
         huntSub.stop();
         await stabilize();
-        huntSub = await subscribeAsync("avatars", otherHuntId);
+        huntSub = await typedSubscribe.async(avatars, { huntId: otherHuntId });
 
         assert.sameMembers(
           (
@@ -315,7 +330,7 @@ if (Meteor.isClient) {
           "password",
         );
 
-        await subscribeAsync("allProfiles");
+        await typedSubscribe.async(allProfiles);
 
         let u3 = await MeteorUsers.findOneAsync(differentHuntUserId);
         assert.isUndefined(
@@ -422,9 +437,9 @@ if (Meteor.isClient) {
           "jolly-roger@deathandmayhem.com",
           "password",
         );
-        await subscribeAsync("huntRoles", huntId);
-        await subscribeAsync("huntRoles", otherHuntId);
-        await subscribeAsync("huntRoles", outsideHuntId);
+        await typedSubscribe.async(huntRoles, { huntId });
+        await typedSubscribe.async(huntRoles, { huntId: otherHuntId });
+        await typedSubscribe.async(huntRoles, { huntId: outsideHuntId });
 
         const userIsOperatorForAnyHunt = (u: Meteor.User) =>
           huntsUserIsOperatorFor(u).size > 0;

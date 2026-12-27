@@ -1,4 +1,3 @@
-import { Meteor } from "meteor/meteor";
 import { useTracker } from "meteor/react-meteor-data";
 import { useCallback, useId } from "react";
 import Button from "react-bootstrap/Button";
@@ -11,6 +10,7 @@ import Flags from "../../Flags";
 import { aliasesFor } from "../../lib/fork/dingwordMatch";
 import setDingwordAliases from "../../methods/setDingwordAliases";
 import setVoiceDingwordSettings from "../../methods/setVoiceDingwordSettings";
+import { useMeteorUser } from "../hooks/useMeteorUser";
 import SaveStatus, { LabelRow, useSaveStatus } from "./SaveStatus";
 
 // The × that removes an alias or a fix: a fair target round a small mark
@@ -34,18 +34,19 @@ export const Nested = styled.div`
 const VoiceDingsReceiveSettings = () => {
   const { t } = useTranslation();
   const idPrefix = useId();
-  const { voiceDingwords, ownAliases, disabled } = useTracker(() => {
-    const user = Meteor.user();
-    return {
-      voiceDingwords: !!user?.voiceDingwords,
-      ownAliases: (user?.dingwords ?? [])
-        .map((word) => ({ word, aliases: user ? aliasesFor(user, word) : [] }))
+  const user = useMeteorUser();
+  const { voiceDingwords, ownAliases, disabled } = useTracker(
+    () => ({
+      voiceDingwords: !!user.voiceDingwords,
+      ownAliases: (user.dingwords ?? [])
+        .map((word) => ({ word, aliases: aliasesFor(user, word) }))
         .filter((a) => a.aliases.length > 0),
       disabled:
         Flags.active("disable.voice_dingwords") ||
         Flags.active("disable.dingwords"),
-    };
-  }, []);
+    }),
+    [user],
+  );
   const [switchStatus, trackSwitch] = useSaveStatus();
   const [aliasesStatus, trackAliases] = useSaveStatus();
 
