@@ -16,21 +16,16 @@ export default function generateTurnConfig(
   }
   const urls = JSON.stringify(servers);
 
-  // Hosted TURN services tend to hand out a fixed username and credential
-  // rather than sharing a secret
-  const turnUsername = env.TURN_USERNAME;
-  const turnCredential = env.TURN_CREDENTIAL;
-  if (turnUsername && turnCredential) {
-    return {
-      urls,
-      username: turnUsername,
-      credential: turnCredential,
-    };
-  }
-
   const turnSecret = env.TURN_SECRET;
   if (!turnSecret) {
-    return undefined;
+    // Fixed credentials never expire and are visible to everyone who joins a
+    // call, so only use them if we can't generate short-lived ones.
+    const username = env.TURN_USERNAME;
+    const credential = env.TURN_CREDENTIAL;
+    if (!username || !credential) {
+      return undefined;
+    }
+    return { urls, username, credential };
   }
 
   // Generate a username/credential that the TURN server will accept.

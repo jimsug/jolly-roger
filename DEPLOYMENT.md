@@ -98,12 +98,6 @@ server](https://webrtc.org/getting-started/turn-server) for robust audio chat
   `$TURN_SECRET` is set. Prefer `$TURN_SECRET` where possible: these are sent to
   the browser of everyone who joins a call, and work until you change them.
 
-- `$TURN_USERNAME` - if your `$TURN_SERVER` doesn't use a shared secret (as
-  hosted TURN services often don't), the static username to use instead.
-
-- `$TURN_CREDENTIAL` - with `$TURN_USERNAME`, the static credential (password)
-  to use. When both are set, `$TURN_SECRET` is ignored.
-
 Also see the other environment variables defined by [Meteor
 core](https://docs.meteor.com/environment-variables) and other packages.
 
