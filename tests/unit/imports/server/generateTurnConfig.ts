@@ -38,7 +38,7 @@ describe("generateTurnConfig", function () {
     );
   });
 
-  it("uses static credentials when both are set", function () {
+  it("uses static credentials when both are set and there's no shared secret", function () {
     const env = {
       TURN_SERVER: "turn:turn.example.com:443",
       TURN_USERNAME: "user",
@@ -49,10 +49,23 @@ describe("generateTurnConfig", function () {
       username: "user",
       credential: "password",
     });
-    // and in preference to a shared secret
-    assert.deepEqual(
-      generateTurnConfig({ ...env, TURN_SECRET: "sekrit" }),
-      generateTurnConfig(env),
+  });
+
+  it("prefers a shared secret to static credentials", function () {
+    const config = generateTurnConfig({
+      TURN_SERVER: "turn:turn.example.com:443",
+      TURN_SECRET: "sekrit",
+      TURN_USERNAME: "user",
+      TURN_CREDENTIAL: "password",
+    });
+    assert.isDefined(config);
+    assert.notEqual(config.username, "user");
+    assert.equal(
+      config.credential,
+      crypto
+        .createHmac("sha1", "sekrit")
+        .update(config.username)
+        .digest("base64"),
     );
   });
 
